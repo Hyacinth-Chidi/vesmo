@@ -33,6 +33,9 @@ type Client struct {
 	BackoffMin, BackoffMax time.Duration
 	// UserAgent, when non-empty, is sent as the User-Agent header.
 	UserAgent string
+	// CallTimeout bounds an ordinary call including its body read (default 30s);
+	// StreamTimeout bounds a streamed call (default 5m).
+	CallTimeout, StreamTimeout time.Duration
 
 	base    string
 	key     KeyFunc
@@ -49,7 +52,9 @@ func New(baseURL string, key KeyFunc, rps float64, hc *http.Client) *Client {
 		baseURL = "https://5sim.net/v1"
 	}
 	if hc == nil {
-		hc = &http.Client{Timeout: 30 * time.Second}
+		tr := http.DefaultTransport.(*http.Transport).Clone()
+		tr.ResponseHeaderTimeout = 30 * time.Second
+		hc = &http.Client{Transport: tr}
 	}
 	lim := rate.Inf
 	if rps > 0 {
@@ -57,6 +62,7 @@ func New(baseURL string, key KeyFunc, rps float64, hc *http.Client) *Client {
 	}
 	return &Client{
 		BackoffMin: 2 * time.Second, BackoffMax: 60 * time.Second,
+		CallTimeout: 30 * time.Second, StreamTimeout: 5 * time.Minute,
 		base: strings.TrimRight(baseURL, "/"), key: key, hc: hc,
 		limiter: rate.NewLimiter(lim, 5),
 	}
@@ -103,32 +109,36 @@ func (c *Client) onSuccess() {
 func transport(err error) error { return fmt.Errorf("%w: %w", ErrTransport, err) }
 
 // send performs a GET. On 2xx it returns the response with its body unread
-// (caller closes it); on any other status it returns the classified error.
-func (c *Client) send(ctx context.Context, user bool, path string, q url.Values) (*http.Response, error) {
+// plus the cancel for the per-call deadline (caller must call it after closing
+// the body); on any other status it returns the classified error.
+func (c *Client) send(ctx context.Context, user bool, path string, q url.Values, timeout time.Duration) (*http.Response, context.CancelFunc, error) {
 	var key string
 	if user {
 		k, err := c.key(ctx)
 		if errors.Is(err, secrets.ErrNotSet) || (err == nil && k == "") {
-			return nil, ErrNoAPIKey
+			return nil, nil, ErrNoAPIKey
 		}
 		if err != nil {
-			return nil, fmt.Errorf("fivesim: reading API key: %w", err)
+			return nil, nil, fmt.Errorf("fivesim: reading API key: %w", err)
 		}
 		key = k
 	}
 	if err := c.waitCooldown(ctx); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := c.limiter.Wait(ctx); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	u := c.base + path
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
+	// The deadline starts after cool-down/limiter waits and covers the body read.
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil, fmt.Errorf("fivesim: building request: %w", err)
+		cancel()
+		return nil, nil, fmt.Errorf("fivesim: building request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
 	if key != "" {
@@ -139,16 +149,18 @@ func (c *Client) send(ctx context.Context, user bool, path string, q url.Values)
 	}
 	resp, err := c.hc.Do(req)
 	if err != nil {
-		return nil, transport(err)
+		cancel()
+		return nil, nil, transport(err)
 	}
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		c.onSuccess()
-		return resp, nil
+		return resp, cancel, nil
 	}
+	defer cancel()
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
-		return nil, transport(err)
+		return nil, nil, transport(err)
 	}
 	text := string(body)
 	if key != "" {
@@ -161,15 +173,16 @@ func (c *Client) send(ctx context.Context, user bool, path string, q url.Values)
 	if errors.Is(err, ErrRateLimited) {
 		c.onRateLimited()
 	}
-	return nil, err
+	return nil, nil, err
 }
 
 // do performs a GET and returns the whole 2xx body.
 func (c *Client) do(ctx context.Context, user bool, path string, q url.Values) ([]byte, error) {
-	resp, err := c.send(ctx, user, path, q)
+	resp, cancel, err := c.send(ctx, user, path, q, c.CallTimeout)
 	if err != nil {
 		return nil, err
 	}
+	defer cancel()
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
@@ -178,14 +191,26 @@ func (c *Client) do(ctx context.Context, user bool, path string, q url.Values) (
 	return body, nil
 }
 
+type cancelBody struct {
+	io.ReadCloser
+	cancel context.CancelFunc
+	once   sync.Once
+}
+
+func (b *cancelBody) Close() (err error) {
+	b.once.Do(func() { err = b.ReadCloser.Close(); b.cancel() })
+	return err
+}
+
 // doStream is the guest-only streaming variant of do: the 2xx body is returned
-// unread and the caller must close it.
+// unread and the caller must close it (Close is idempotent and releases the
+// per-call deadline).
 func (c *Client) doStream(ctx context.Context, path string, q url.Values) (io.ReadCloser, error) {
-	resp, err := c.send(ctx, false, path, q)
+	resp, cancel, err := c.send(ctx, false, path, q, c.StreamTimeout)
 	if err != nil {
 		return nil, err
 	}
-	return resp.Body, nil
+	return &cancelBody{ReadCloser: resp.Body, cancel: cancel}, nil
 }
 
 func decode(body []byte, v any) error {
