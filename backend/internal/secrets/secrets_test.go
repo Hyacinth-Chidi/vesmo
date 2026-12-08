@@ -92,7 +92,10 @@ func TestCiphertextBoundToName(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE secrets SET nonce=a.nonce, ciphertext=a.ciphertext FROM secrets a WHERE a.name='a' AND secrets.name='b'`); err != nil {
 		t.Fatal(err)
 	}
-	s2, _ := New(pool, key)
+	s2, err := New(pool, key)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := s2.Get(ctx, "b"); !errors.Is(err, ErrDecrypt) {
 		t.Fatalf("want ErrDecrypt, got %v", err)
 	}
@@ -120,22 +123,30 @@ func TestMasked(t *testing.T) {
 	}
 }
 
+func TestBadEncryptionKey(t *testing.T) {
+	pool := dbtest.New(t)
+	if _, err := New(pool, newKey(t, 16)); !errors.Is(err, ErrBadEncryptionKey) {
+		t.Fatalf("want ErrBadEncryptionKey, got %v", err)
+	}
+	if _, err := New(pool, "!!notbase64"); !errors.Is(err, ErrBadEncryptionKey) {
+		t.Fatalf("want ErrBadEncryptionKey, got %v", err)
+	}
+}
+
 func TestSetInvalidatesCache(t *testing.T) {
 	s, _, _ := newStore(t)
 	ctx := context.Background()
-	s.Set(ctx, "k", "first-value", "admin")
-	if v, _ := s.Get(ctx, "k"); v != "first-value" {
-		t.Fatalf("got %q", v)
+	if err := s.Set(ctx, "k", "first-value", "admin"); err != nil {
+		t.Fatal(err)
 	}
-	s.Set(ctx, "k", "second-value", "admin")
-	if v, _ := s.Get(ctx, "k"); v != "second-value" {
-		t.Fatalf("got %q", v)
+	if v, err := s.Get(ctx, "k"); err != nil || v != "first-value" {
+		t.Fatalf("got %q, %v", v, err)
 	}
-	// cache expiry and Delete
-	base := time.Now()
-	s.now = func() time.Time { return base.Add(time.Minute) }
-	if v, _ := s.Get(ctx, "k"); v != "second-value" {
-		t.Fatalf("got %q", v)
+	if err := s.Set(ctx, "k", "second-value", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.Get(ctx, "k"); err != nil || v != "second-value" {
+		t.Fatalf("got %q, %v", v, err)
 	}
 	if err := s.Delete(ctx, "k"); err != nil {
 		t.Fatal(err)
@@ -145,12 +156,55 @@ func TestSetInvalidatesCache(t *testing.T) {
 	}
 }
 
-func TestBadEncryptionKey(t *testing.T) {
-	pool := dbtest.New(t)
-	if _, err := New(pool, newKey(t, 16)); !errors.Is(err, ErrBadEncryptionKey) {
-		t.Fatalf("want ErrBadEncryptionKey, got %v", err)
+func TestCacheServesThenExpires(t *testing.T) {
+	_, pool, key := newStore(t)
+	ctx := context.Background()
+	s1, err := New(pool, key)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := New(pool, "!!notbase64"); !errors.Is(err, ErrBadEncryptionKey) {
-		t.Fatalf("want ErrBadEncryptionKey, got %v", err)
+	s2, err := New(pool, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Now()
+	s1.now = func() time.Time { return clock }
+	if err := s2.Set(ctx, "k", "value-one", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s1.Get(ctx, "k"); err != nil || v != "value-one" {
+		t.Fatalf("got %q, %v", v, err)
+	}
+	if err := s2.Set(ctx, "k", "value-two", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := s1.Get(ctx, "k"); v != "value-one" {
+		t.Fatalf("cache should serve old value, got %q", v)
+	}
+	clock = clock.Add(29 * time.Second)
+	if v, _ := s1.Get(ctx, "k"); v != "value-one" {
+		t.Fatalf("before TTL should still be cached, got %q", v)
+	}
+	clock = clock.Add(2 * time.Second)
+	if v, err := s1.Get(ctx, "k"); err != nil || v != "value-two" {
+		t.Fatalf("after TTL want value-two, got %q, %v", v, err)
+	}
+}
+
+func TestSetRejectsShortValue(t *testing.T) {
+	s, pool, _ := newStore(t)
+	ctx := context.Background()
+	if err := s.Set(ctx, "k", "1234567", "admin"); !errors.Is(err, ErrValueTooShort) {
+		t.Fatalf("want ErrValueTooShort, got %v", err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM secrets`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("nothing should be stored, n=%d err=%v", n, err)
+	}
+	if err := s.Set(ctx, "k", "12345678", "admin"); err != nil {
+		t.Fatal(err)
+	}
+	if m, _, err := s.Masked(ctx, "k"); err != nil || m != "••••5678" {
+		t.Fatalf("got %q, %v", m, err)
 	}
 }

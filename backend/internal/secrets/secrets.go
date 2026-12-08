@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,10 +23,13 @@ const FiveSimAPIKey = "fivesim_api_key"
 
 const cacheTTL = 30 * time.Second
 
+const minValueLen = 8
+
 var (
 	ErrNotSet           = errors.New("secrets: not set")
 	ErrBadEncryptionKey = errors.New("secrets: encryption key must be base64 of exactly 32 bytes")
 	ErrDecrypt          = errors.New("secrets: decrypt failed")
+	ErrValueTooShort    = errors.New("secrets: value too short (min 8 characters)")
 )
 
 type cacheEntry struct {
@@ -64,6 +68,9 @@ func New(db *pgxpool.Pool, encryptionKeyB64 string) (*Store, error) {
 func (s *Store) Set(ctx context.Context, name, value, updatedBy string) error {
 	if value == "" {
 		return errors.New("secrets: empty value")
+	}
+	if utf8.RuneCountInString(value) < minValueLen {
+		return ErrValueTooShort
 	}
 	nonce := make([]byte, s.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
