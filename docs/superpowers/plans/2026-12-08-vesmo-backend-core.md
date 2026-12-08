@@ -502,7 +502,8 @@ func VerifyBalances(ctx, q db.Querier) ([]Mismatch, error)
   - Sign by kind: `purchase` and `reversal` must be < 0; `topup`, `bonus` and `refund` must be > 0; `adjustment` must be ≠ 0. Anything else gives `ErrInvalidEntry`.
   - `purchase` and `refund` need OrderID; `topup` and `reversal` need PaymentID; `adjustment` needs AdminID and a non-empty Reason.
   - Insert the entry, then `UPDATE users SET balance = balance + amount ... RETURNING balance`.
-  - A resulting balance < 0 gives `ErrInsufficient`, **except for `reversal`**, which may go negative.
+  - **Entries that add credits (amount > 0) always succeed**, even on a negative balance, so a top-up or refund after a reversal is never refused.
+  - An entry that removes credits and leaves a balance < 0 gives `ErrInsufficient`, **except for `reversal`**, which may go negative.
   - A unique violation gives `ErrDuplicate`.
 
 - [ ] **Step 1: Write the failing tests:**
