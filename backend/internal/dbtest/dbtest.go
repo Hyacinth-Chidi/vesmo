@@ -39,18 +39,11 @@ func New(t *testing.T) *pgxpool.Pool {
 	}
 	conn.Close(ctx)
 
-	cfg, err := pgxpool.ParseConfig(url)
-	if err != nil {
-		t.Fatalf("dbtest: parse config: %v", err)
-	}
-	cfg.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		t.Fatalf("dbtest: pool: %v", err)
-	}
-
+	var pool *pgxpool.Pool
 	t.Cleanup(func() {
-		pool.Close()
+		if pool != nil {
+			pool.Close()
+		}
 		c, err := pgx.Connect(context.Background(), url)
 		if err != nil {
 			t.Errorf("dbtest: cleanup connect: %v", err)
@@ -61,6 +54,16 @@ func New(t *testing.T) *pgxpool.Pool {
 			t.Errorf("dbtest: drop schema: %v", err)
 		}
 	})
+
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatalf("dbtest: parse config: %v", err)
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	pool, err = pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("dbtest: pool: %v", err)
+	}
 
 	if err := db.Migrate(ctx, pool); err != nil {
 		t.Fatalf("dbtest: migrate: %v", err)
