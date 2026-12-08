@@ -38,10 +38,16 @@ func clamp(v *big.Int) int64 {
 	return v.Int64()
 }
 
-// CreditPrice = max(MinPriceCredits, ceil(cost*FX*(10000+markup) / (10000*10000*CreditValue))).
+// CreditPrice = max(MinPriceCredits, 1, ceil(cost*FX*(10000+markup) / (10000*10000*CreditValue))).
+// It never returns less than 1 credit, even for unconfigured settings. Call it
+// and MaxCost with the same settings and markup.
 func CreditPrice(cost money.USD4, s Settings, markupBP int64) money.Credits {
+	floor := s.MinPriceCredits
+	if floor < 1 {
+		floor = 1
+	}
 	if !s.Configured() {
-		return s.MinPriceCredits
+		return floor
 	}
 	if cost < 0 {
 		cost = 0
@@ -56,21 +62,22 @@ func CreditPrice(cost money.USD4, s Settings, markupBP int64) money.Credits {
 	num.Sub(num, big.NewInt(1))
 	num.Quo(num, den)
 	price := money.Credits(clamp(num))
-	if price < s.MinPriceCredits {
-		return s.MinPriceCredits
+	if price < floor {
+		return floor
 	}
 	return price
 }
 
 // MaxCost = floor(credits*10000*10000*CreditValue / (FX*(10000+markup))): the
-// largest 5SIM dollar cost a credit price covers.
-func MaxCost(credits money.Credits, s Settings, markupBP int64) money.USD4 {
+// largest 5SIM dollar cost a credit price covers. ok is false when there is no
+// usable positive cap (unconfigured settings, markup <= -100%, credits <= 0, or
+// a result that truncates to 0); callers must refuse to sell in that case and
+// never send "no maxPrice" to 5SIM. When ok is true the value is > 0. Call it
+// and CreditPrice with the same settings and markup.
+func MaxCost(credits money.Credits, s Settings, markupBP int64) (money.USD4, bool) {
 	f := factor(markupBP)
-	if !s.Configured() || f == 0 {
-		return 0
-	}
-	if credits < 0 {
-		credits = 0
+	if !s.Configured() || f == 0 || credits <= 0 {
+		return 0, false
 	}
 	num := big.NewInt(int64(credits))
 	num.Mul(num, big.NewInt(100_000_000))
@@ -78,5 +85,9 @@ func MaxCost(credits money.Credits, s Settings, markupBP int64) money.USD4 {
 	den := big.NewInt(int64(s.FXKoboPerUSD))
 	den.Mul(den, big.NewInt(f))
 	num.Quo(num, den)
-	return money.USD4(clamp(num))
+	v := money.USD4(clamp(num))
+	if v <= 0 {
+		return 0, false
+	}
+	return v, true
 }
