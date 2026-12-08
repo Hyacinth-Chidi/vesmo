@@ -1,0 +1,10 @@
+# SDD scratch
+.superpowers/
+
+# secrets
+*.env
+.env*
+
+# build / runtime output
+backend/bin/
+phase0/results/
