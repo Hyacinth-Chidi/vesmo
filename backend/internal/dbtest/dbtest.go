@@ -1,0 +1,69 @@
+// Package dbtest gives tests an isolated, migrated schema in a real Postgres.
+package dbtest
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"os"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"vesmo/internal/db"
+)
+
+// New returns a pool whose search_path is a fresh migrated schema, dropped on cleanup.
+func New(t *testing.T) *pgxpool.Pool {
+	t.Helper()
+	url := os.Getenv("TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+
+	b := make([]byte, 4)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	schema := "t_" + hex.EncodeToString(b)
+
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		t.Fatalf("dbtest: connect: %v", err)
+	}
+	if _, err := conn.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+		conn.Close(ctx)
+		t.Fatalf("dbtest: create schema: %v", err)
+	}
+	conn.Close(ctx)
+
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		t.Fatalf("dbtest: parse config: %v", err)
+	}
+	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatalf("dbtest: pool: %v", err)
+	}
+
+	t.Cleanup(func() {
+		pool.Close()
+		c, err := pgx.Connect(context.Background(), url)
+		if err != nil {
+			t.Errorf("dbtest: cleanup connect: %v", err)
+			return
+		}
+		defer c.Close(context.Background())
+		if _, err := c.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE"); err != nil {
+			t.Errorf("dbtest: drop schema: %v", err)
+		}
+	})
+
+	if err := db.Migrate(ctx, pool); err != nil {
+		t.Fatalf("dbtest: migrate: %v", err)
+	}
+	return pool
+}
