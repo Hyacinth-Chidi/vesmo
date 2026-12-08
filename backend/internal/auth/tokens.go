@@ -1,0 +1,172 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/jackc/pgx/v5"
+
+	"vesmo/internal/db"
+)
+
+const (
+	accessTTL  = 15 * time.Minute
+	refreshTTL = 30 * 24 * time.Hour
+)
+
+// Tokens is an access/refresh pair returned to the client.
+type Tokens struct {
+	AccessToken     string
+	AccessExpiresAt time.Time
+	RefreshToken    string
+}
+
+// Claims are the verified contents of an access token.
+type Claims struct{ UserID int64 }
+
+func hashToken(tok string) []byte {
+	h := sha256.Sum256([]byte(tok))
+	return h[:]
+}
+
+func (s *Service) newAccessToken(userID int64) (string, time.Time, error) {
+	now := s.Now()
+	exp := now.Add(accessTTL)
+	c := jwt.RegisteredClaims{
+		Subject:   strconv.FormatInt(userID, 10),
+		IssuedAt:  jwt.NewNumericDate(now),
+		ExpiresAt: jwt.NewNumericDate(exp),
+	}
+	str, err := jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString(s.JWTSecret)
+	if err != nil {
+		return "", time.Time{}, fmt.Errorf("auth: sign access token: %w", err)
+	}
+	return str, exp, nil
+}
+
+// Authenticate verifies an access token (HS256 only) and returns its claims.
+func (s *Service) Authenticate(accessToken string) (Claims, error) {
+	p := jwt.NewParser(
+		jwt.WithValidMethods([]string{"HS256"}),
+		jwt.WithTimeFunc(s.Now),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuedAt(),
+	)
+	var rc jwt.RegisteredClaims
+	tok, err := p.ParseWithClaims(accessToken, &rc, func(*jwt.Token) (any, error) { return s.JWTSecret, nil })
+	if err != nil || !tok.Valid {
+		return Claims{}, ErrInvalidToken
+	}
+	id, err := strconv.ParseInt(rc.Subject, 10, 64)
+	if err != nil || id <= 0 {
+		return Claims{}, ErrInvalidToken
+	}
+	return Claims{UserID: id}, nil
+}
+
+// issueTokens creates a new access token and a stored refresh token; it returns the new refresh row id.
+func (s *Service) issueTokens(ctx context.Context, q db.Querier, userID int64) (Tokens, int64, error) {
+	access, exp, err := s.newAccessToken(userID)
+	if err != nil {
+		return Tokens{}, 0, err
+	}
+	raw := make([]byte, 32)
+	if _, err := rand.Read(raw); err != nil {
+		return Tokens{}, 0, fmt.Errorf("auth: random: %w", err)
+	}
+	refresh := base64.RawURLEncoding.EncodeToString(raw)
+	var id int64
+	err = q.QueryRow(ctx,
+		`INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1,$2,$3) RETURNING id`,
+		userID, hashToken(refresh), s.Now().Add(refreshTTL)).Scan(&id)
+	if err != nil {
+		return Tokens{}, 0, fmt.Errorf("auth: store refresh token: %w", err)
+	}
+	return Tokens{AccessToken: access, AccessExpiresAt: exp, RefreshToken: refresh}, id, nil
+}
+
+func (s *Service) revokeAll(ctx context.Context, q db.Querier, userID int64) error {
+	_, err := q.Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE user_id = $1 AND revoked_at IS NULL`, userID, s.Now())
+	if err != nil {
+		return fmt.Errorf("auth: revoke tokens: %w", err)
+	}
+	return nil
+}
+
+// Refresh rotates a refresh token. Presenting one that was already rotated or
+// revoked is treated as theft: every session of that user is revoked.
+func (s *Service) Refresh(ctx context.Context, refreshToken string) (Tokens, error) {
+	var out Tokens
+	var verdict error
+	err := db.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		var (
+			id, userID int64
+			expires    time.Time
+			revoked    *time.Time
+		)
+		err := tx.QueryRow(ctx,
+			`SELECT id, user_id, expires_at, revoked_at FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE`,
+			hashToken(refreshToken)).Scan(&id, &userID, &expires, &revoked)
+		if errors.Is(err, pgx.ErrNoRows) {
+			verdict = ErrInvalidToken
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("auth: load refresh token: %w", err)
+		}
+		if revoked != nil {
+			// Reuse: revoke everything, and commit that despite returning an error.
+			if err := s.revokeAll(ctx, tx, userID); err != nil {
+				return err
+			}
+			verdict = ErrInvalidToken
+			return nil
+		}
+		if !s.Now().Before(expires) {
+			verdict = ErrInvalidToken
+			return nil
+		}
+		var blocked *time.Time
+		if err := tx.QueryRow(ctx, `SELECT blocked_at FROM users WHERE id = $1`, userID).Scan(&blocked); err != nil {
+			return fmt.Errorf("auth: load user: %w", err)
+		}
+		if blocked != nil {
+			verdict = ErrBlocked
+			return nil
+		}
+		t, newID, err := s.issueTokens(ctx, tx, userID)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2, replaced_by = $3 WHERE id = $1`, id, s.Now(), newID); err != nil {
+			return fmt.Errorf("auth: rotate refresh token: %w", err)
+		}
+		out = t
+		return nil
+	})
+	if err != nil {
+		return Tokens{}, err
+	}
+	if verdict != nil {
+		return Tokens{}, verdict
+	}
+	return out, nil
+}
+
+// Logout revokes one refresh token. Unknown tokens are ignored.
+func (s *Service) Logout(ctx context.Context, refreshToken string) error {
+	_, err := s.DB.Exec(ctx,
+		`UPDATE refresh_tokens SET revoked_at = $2 WHERE token_hash = $1 AND revoked_at IS NULL`,
+		hashToken(refreshToken), s.Now())
+	if err != nil {
+		return fmt.Errorf("auth: logout: %w", err)
+	}
+	return nil
+}
