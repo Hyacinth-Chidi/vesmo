@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -83,8 +85,13 @@ func TestErrorMapping(t *testing.T) {
 		{"401", 401, "", fivesim.ErrUnauthorized},
 		{"429", 429, "", fivesim.ErrRateLimited},
 		{"503", 503, "busy", fivesim.ErrRateLimited},
+		{"502 html", 502, "<html>bad gateway</html>", fivesim.ErrTransport},
+		{"504 empty", 504, "", fivesim.ErrTransport},
+		{"524 origin timeout", 524, "origin timeout", fivesim.ErrTransport},
+		{"500 text", 500, "Internal Server Error", fivesim.ErrTransport},
 		{"500 empty", 500, "", fivesim.ErrTransport},
 		{"502 empty", 502, "  \n", fivesim.ErrTransport},
+		{"500 known body", 500, "no free phones", fivesim.ErrNoFreePhones},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -353,10 +360,49 @@ func TestBuy2xxKnownErrorBody(t *testing.T) {
 	}
 }
 
-func TestCancel2xxGarbageIsAmbiguousCheckIsPlain(t *testing.T) {
+func TestCancel2xxGarbageIsAmbiguous(t *testing.T) {
 	s := fivesimtest.NewServer(t)
 	s.OnAction("cancel", func(int64) (int, string) { return 200, "garbage" })
 	if _, err := newClient(s).Cancel(context.Background(), 1); !errors.Is(err, fivesim.ErrTransport) {
 		t.Fatal(err)
+	}
+}
+
+func TestUnknown5xxIsAmbiguousKeepsAPIError(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"502 html", 502, "<html>bad gateway</html>"},
+		{"504 empty", 504, ""},
+		{"524 origin timeout", 524, "origin timeout"},
+		{"500 text", 500, "Internal Server Error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := fivesimtest.NewServer(t)
+			s.OnBuy(func(_, _, _, _ string) (int, string) { return tc.status, tc.body })
+			_, err := newClient(s).BuyActivation(context.Background(), "c", "o", "p", 0)
+			if !errors.Is(err, fivesim.ErrTransport) {
+				t.Fatalf("got %v", err)
+			}
+			var ae *fivesim.APIError
+			if !errors.As(err, &ae) || ae.Status != tc.status {
+				t.Fatalf("APIError not recoverable: %v", err)
+			}
+			if tc.body != "" && ae.Body != tc.body {
+				t.Fatalf("body %q", ae.Body)
+			}
+		})
+	}
+}
+
+func TestCheck2xxGarbageIsPlainError(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("garbage")) }))
+	defer ts.Close()
+	c := fivesim.New(ts.URL, func(context.Context) (string, error) { return testKey, nil }, 1000, nil)
+	_, err := c.Check(context.Background(), 1)
+	if err == nil || errors.Is(err, fivesim.ErrTransport) {
+		t.Fatalf("Check must return a plain non-ambiguous error, got %v", err)
 	}
 }
