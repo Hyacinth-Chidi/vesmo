@@ -44,7 +44,6 @@ var bodyErrors = map[string]error{
 
 // classify maps a non-2xx response to an error. body is the raw response text.
 func classify(status int, body string) error {
-	norm := strings.ToLower(strings.TrimSpace(body))
 	switch {
 	case status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable:
 		return ErrRateLimited
@@ -53,11 +52,17 @@ func classify(status int, body string) error {
 	case status == http.StatusNotFound:
 		return ErrOrderNotFound
 	}
-	if err, ok := bodyErrors[norm]; ok {
+	if err := knownError(body); err != nil {
 		return err
 	}
-	if status >= 500 && norm == "" {
-		return fmt.Errorf("%w: HTTP %d with empty body", ErrTransport, status)
+	if status >= 500 {
+		// gateway/CDN pages and bare 5xx: the origin may have acted.
+		return fmt.Errorf("%w: %w", ErrTransport, &APIError{Status: status, Body: body})
 	}
 	return &APIError{Status: status, Body: body}
+}
+
+// knownError returns the sentinel for a known 5SIM error body, or nil.
+func knownError(body string) error {
+	return bodyErrors[strings.ToLower(strings.TrimSpace(body))]
 }

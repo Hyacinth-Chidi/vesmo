@@ -274,16 +274,28 @@ func (w wireOrder) order() (Order, error) {
 	return o, nil
 }
 
-func (c *Client) orderCall(ctx context.Context, path string, q url.Values) (Order, error) {
+// orderCall: when mutating, a 2xx means 5SIM acted, so an unparseable body is
+// ambiguous (ErrTransport) rather than a definite failure.
+func (c *Client) orderCall(ctx context.Context, path string, q url.Values, mutating bool) (Order, error) {
 	body, err := c.do(ctx, true, path, q)
 	if err != nil {
 		return Order{}, err
 	}
+	if kerr := knownError(string(body)); kerr != nil {
+		return Order{}, kerr
+	}
 	var w wireOrder
 	if err := decode(body, &w); err != nil {
+		if mutating {
+			return Order{}, transport(err)
+		}
 		return Order{}, err
 	}
-	return w.order()
+	o, err := w.order()
+	if err != nil && mutating {
+		return Order{}, transport(err)
+	}
+	return o, err
 }
 
 // BuyActivation buys a one-time number. maxPrice 0 sends no maxPrice param.
@@ -293,11 +305,11 @@ func (c *Client) BuyActivation(ctx context.Context, country, operator, product s
 		q = url.Values{"maxPrice": {money.FormatUSD4(maxPrice)}}
 	}
 	p := "/user/buy/activation/" + url.PathEscape(country) + "/" + url.PathEscape(operator) + "/" + url.PathEscape(product)
-	return c.orderCall(ctx, p, q)
+	return c.orderCall(ctx, p, q, true)
 }
 
 func (c *Client) action(ctx context.Context, verb string, id int64) (Order, error) {
-	return c.orderCall(ctx, "/user/"+verb+"/"+strconv.FormatInt(id, 10), nil)
+	return c.orderCall(ctx, "/user/"+verb+"/"+strconv.FormatInt(id, 10), nil, verb != "check")
 }
 
 func (c *Client) Check(ctx context.Context, id int64) (Order, error) {

@@ -326,3 +326,37 @@ func TestProfileAndCountriesAndOrders(t *testing.T) {
 		t.Fatalf("query %v", q)
 	}
 }
+
+func buy200(t *testing.T, body string) error {
+	s := fivesimtest.NewServer(t)
+	s.OnBuy(func(_, _, _, _ string) (int, string) { return 200, body })
+	_, err := newClient(s).BuyActivation(context.Background(), "c", "o", "p", 0)
+	return err
+}
+
+func TestBuy2xxMalformedPriceIsAmbiguous(t *testing.T) {
+	err := buy200(t, strings.Replace(docsBuy, `"price":21`, `"price":98.71000000000001`, 1))
+	if !errors.Is(err, fivesim.ErrTransport) {
+		t.Fatal(err)
+	}
+}
+
+func TestBuy2xxNonJSONIsAmbiguous(t *testing.T) {
+	if err := buy200(t, "<html>oops"); !errors.Is(err, fivesim.ErrTransport) {
+		t.Fatal(err)
+	}
+}
+
+func TestBuy2xxKnownErrorBody(t *testing.T) {
+	if err := buy200(t, "no free phones"); !errors.Is(err, fivesim.ErrNoFreePhones) {
+		t.Fatal(err)
+	}
+}
+
+func TestCancel2xxGarbageIsAmbiguousCheckIsPlain(t *testing.T) {
+	s := fivesimtest.NewServer(t)
+	s.OnAction("cancel", func(int64) (int, string) { return 200, "garbage" })
+	if _, err := newClient(s).Cancel(context.Background(), 1); !errors.Is(err, fivesim.ErrTransport) {
+		t.Fatal(err)
+	}
+}
