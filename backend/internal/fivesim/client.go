@@ -102,8 +102,9 @@ func (c *Client) onSuccess() {
 
 func transport(err error) error { return fmt.Errorf("%w: %w", ErrTransport, err) }
 
-// do performs a GET and returns the 2xx body.
-func (c *Client) do(ctx context.Context, user bool, path string, q url.Values) ([]byte, error) {
+// send performs a GET. On 2xx it returns the response with its body unread
+// (caller closes it); on any other status it returns the classified error.
+func (c *Client) send(ctx context.Context, user bool, path string, q url.Values) (*http.Response, error) {
 	var key string
 	if user {
 		k, err := c.key(ctx)
@@ -140,14 +141,14 @@ func (c *Client) do(ctx context.Context, user bool, path string, q url.Values) (
 	if err != nil {
 		return nil, transport(err)
 	}
+	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		c.onSuccess()
+		return resp, nil
+	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
 		return nil, transport(err)
-	}
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		c.onSuccess()
-		return body, nil
 	}
 	text := string(body)
 	if key != "" {
@@ -161,6 +162,30 @@ func (c *Client) do(ctx context.Context, user bool, path string, q url.Values) (
 		c.onRateLimited()
 	}
 	return nil, err
+}
+
+// do performs a GET and returns the whole 2xx body.
+func (c *Client) do(ctx context.Context, user bool, path string, q url.Values) ([]byte, error) {
+	resp, err := c.send(ctx, user, path, q)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return nil, transport(err)
+	}
+	return body, nil
+}
+
+// doStream is the guest-only streaming variant of do: the 2xx body is returned
+// unread and the caller must close it.
+func (c *Client) doStream(ctx context.Context, path string, q url.Values) (io.ReadCloser, error) {
+	resp, err := c.send(ctx, false, path, q)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Body, nil
 }
 
 func decode(body []byte, v any) error {

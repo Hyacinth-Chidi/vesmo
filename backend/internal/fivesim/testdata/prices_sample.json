@@ -1,0 +1,8 @@
+{"nigeria":{"whatsapp":{"virtual2":{"cost":0.2769,"count":0,"rate":0},
+                        "virtual34":{"cost":0.2769,"count":2299967,"rate":0,"rate24":0}},
+            "telegram":{"virtual34":{"cost":0.32,"count":5000}}},
+ "usa":{"whatsapp":{"virtual8":{"cost":0.85,"count":26329,"rate":22.92,"rate1":22.92},
+                    "virtual28":{"cost":1.9231,"count":23124,"rate":6.36},
+                    "virtual58":{"cost":6.6,"count":0}}},
+ "england":{"facebook":{"vodafone":{"cost":21,"count":10,"rate":99.99}},
+            "telegram":{"virtual2":{"cost":0.5,"count":0}}}}
