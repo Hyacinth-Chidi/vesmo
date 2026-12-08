@@ -82,8 +82,10 @@ func validate(e Entry) error {
 
 // Post appends e and updates the user's balance atomically inside the caller's
 // transaction, returning the new balance. The balance update is a single
-// row-locked UPDATE, so concurrent posts for one user serialise and a
-// non-reversal entry can never take the balance below zero.
+// row-locked UPDATE, so concurrent posts for one user serialise. Rule: entries
+// that add credits (amount > 0) always succeed, even on a negative balance; an
+// entry that removes credits and leaves the balance below zero gives
+// ErrInsufficient, except a reversal, which may cross zero.
 //
 // On any error (ErrInsufficient, ErrDuplicate, ErrUnknownUser, or other) the
 // caller MUST roll back the transaction: after a failed statement Postgres
@@ -96,7 +98,7 @@ func Post(ctx context.Context, tx pgx.Tx, e Entry) (money.Credits, error) {
 	var bal money.Credits
 	err := tx.QueryRow(ctx,
 		`UPDATE users SET balance = balance + $1
-		  WHERE id = $2 AND (balance + $1 >= 0 OR $3)
+		  WHERE id = $2 AND ($1 > 0 OR balance + $1 >= 0 OR $3)
 		  RETURNING balance`,
 		int64(e.Amount), e.UserID, e.Kind == KindReversal).Scan(&bal)
 	if errors.Is(err, pgx.ErrNoRows) {

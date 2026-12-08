@@ -199,3 +199,39 @@ func TestConcurrentPurchasesNeverNegative(t *testing.T) {
 		t.Fatalf("mm=%v err=%v", mm, err)
 	}
 }
+
+func TestCreditsAllowedOnNegativeBalance(t *testing.T) {
+	pool := dbtest.New(t)
+	u := newUser(t, pool, "a@x.com")
+	steps := []struct {
+		e    ledger.Entry
+		want money.Credits
+		err  error
+	}{
+		{ledger.Entry{UserID: u, Kind: ledger.KindBonus, Amount: 10}, 10, nil},
+		{ledger.Entry{UserID: u, Kind: ledger.KindReversal, Amount: -30, PaymentID: i64(9)}, -20, nil},
+		{ledger.Entry{UserID: u, Kind: ledger.KindTopup, Amount: 5, PaymentID: i64(10)}, -15, nil},
+		{ledger.Entry{UserID: u, Kind: ledger.KindRefund, Amount: 5, OrderID: i64(1)}, -10, nil},
+		{ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -1, OrderID: i64(2)}, 0, ledger.ErrInsufficient},
+		{ledger.Entry{UserID: u, Kind: ledger.KindAdjustment, Amount: -1, AdminID: i64(1), Reason: "x"}, 0, ledger.ErrInsufficient},
+	}
+	for i, s := range steps {
+		bal, err := post(t, pool, s.e)
+		if s.err != nil {
+			if !errors.Is(err, s.err) {
+				t.Fatalf("step %d: err = %v", i, err)
+			}
+			continue
+		}
+		if err != nil || bal != s.want {
+			t.Fatalf("step %d: bal=%d err=%v", i, bal, err)
+		}
+	}
+	if b := balance(t, pool, u); b != -10 {
+		t.Fatalf("balance = %d", b)
+	}
+	mm, err := ledger.VerifyBalances(context.Background(), pool)
+	if err != nil || len(mm) != 0 {
+		t.Fatalf("mm=%v err=%v", mm, err)
+	}
+}
