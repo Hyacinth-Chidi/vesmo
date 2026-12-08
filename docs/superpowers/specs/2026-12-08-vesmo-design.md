@@ -36,7 +36,7 @@ Vesmo is an Android app where a customer picks a service (WhatsApp, Telegram, Go
 ### Anti-goals (failures even if everything "works")
 - **A customer loses credits on a number that never delivered a code.** Refunds must be automatic and reliable, including after server restarts.
 - **The owner loses money on an order** because a sale was priced below 5SIM's cost.
-- **The 5SIM API key leaks.** It lives only on the server, never in the app or admin panel.
+- **The 5SIM API key leaks.** It lives only on the server, stored encrypted in the database (§12). It never reaches the app, and the admin panel only ever shows it masked.
 - **One customer (or a bug) drains the 5SIM balance** or wrecks the 5SIM account rating.
 - **Waiting for the code feels confusing or slow.** This is the moment the product exists for.
 
@@ -345,6 +345,10 @@ Visual design is left for a later design pass with the owner.
 - **Customers:** search, detail, ledger, manual credit adjustment (reason required), block or unblock.
 - **Payments:** Korapay and Google Play payments, their statuses, mismatches, reversals, and Korapay purchases not yet reported to Google.
 - **Reconciliation:** unresolved items from §8.6.
+- **System settings (owner):** the **5SIM API key** is entered and replaced here, not in a server file.
+  - It is shown masked (last 4 characters only), with a "Test connection" button that reads the 5SIM balance.
+  - **Korapay keys and Google Play credentials are managed the same way (call).**
+  - Changes take effect within about 30 seconds without a restart, and every change is audit-logged.
 - **Admin users:** separate admin accounts with **two-factor login (call)**. Every admin action goes to an audit log.
 
 ## 12. Deployment
@@ -353,7 +357,15 @@ Visual design is left for a later design pass with the owner.
 - **nginx** (already on the VPS) serves this project too (owner). It reverse-proxies `api.virtualsms.app` to the Go binary and serves the static admin and landing page.
   - `.app` domains require HTTPS, so certificates are needed for every hostname (e.g. Let's Encrypt via certbot).
   - Details are settled at deployment time.
-- **Secrets** (5SIM key, Korapay keys, Google Play service-account credentials, Firebase credentials, DB password) live in an environment file readable only by the service. They are never in the repo, the app or the admin bundle.
+- **Provider keys are database-managed (owner).**
+  - The 5SIM API key, Korapay keys and Google Play / Firebase credentials are **system settings** stored in the database, set from the admin panel (§11.3).
+  - They are encrypted with AES-256-GCM before storage, so a database backup or leak does not expose them.
+  - **If no 5SIM key is set yet:** the catalogue still works, because 5SIM's price list is public. Buying is refused with "temporarily unavailable" and the owner is alerted.
+- **Only three values stay in the server's environment**, because the server needs them before it can read the database:
+  - the database address
+  - the sign-in token secret
+  - the **settings encryption key**, which unlocks the stored provider keys
+  These sit in a file readable only by the service, never in the repo, the app or the admin bundle.
 - Logs: structured. A health endpoint is used for uptime checks.
 
 ## 13. Phase 0: test 5SIM's money behaviour first
@@ -378,6 +390,7 @@ The results update the reference doc. If they contradict §8 or §9, the design 
 | Korapay may treat this business category as restricted | Payments blocked | **Owner confirms with Korapay** during merchant onboarding. The provider interface makes switching possible. |
 | 5SIM terms on reselling unknown | Account closure | **Owner checks 5SIM terms / asks support.** Ask about partner or referral pricing too. |
 | 5SIM account rating falls from customer cancels | All purchases refused | Cancel limits (§8.4), alerting on `not enough rating`. |
+| 5SIM's API becomes unusable for us (blocked, terms, closure) | No numbers to sell | The number supplier sits behind one interface in the backend (the orders code never calls 5SIM directly), so another provider can be plugged in. **The owner's rule: alternatives must be direct number providers, not other resellers.** |
 | 5SIM balance runs out | All purchases fail | Low-balance alerts, urgent alert on first `not enough user balance`. |
 | Naira weakens sharply | Margin shrinks | Owner updates exchange rate in admin; prices recompute. |
 | Abuse (stolen cards, fraud accounts) | Chargebacks | Email verification, order limits, admin block. More controls if needed. |

@@ -108,4 +108,4 @@ git commit -m "chore: add phase0 5SIM probe script"
   - Is there a minimum cancel wait?
   - Are TIMEOUT and BANNED refunded automatically?
   - Does the orders list show live SMS?
-- [ ] **Step 10: Report.** Tell the owner the findings in plain words. If anything contradicts the spec, stop and revise the spec before backend Task 7 (orders) begins.
+- [ ] **Step 10: Report.** Tell the owner the findings in plain words. If anything contradicts the spec, stop and revise the spec before backend Task 9 (orders, buying) begins.

@@ -27,7 +27,11 @@
 
 ## Global Constraints
 
-- **The 5SIM API key comes only from `FIVESIM_API_KEY`.** It is never logged, returned or stored in the DB.
+- **The 5SIM API key is a database-managed system secret (owner's decision).**
+  - It is stored AES-256-GCM-encrypted in the `secrets` table (Task 2b), never in env or config files.
+  - It is read through `secrets.Store`, so changes apply within 30 s without a restart.
+  - It is never logged or returned in plain text; displays use the masked form.
+- **The server environment holds only** `DATABASE_URL`, `JWT_SECRET` and `SETTINGS_ENCRYPTION_KEY` (base64 of 32 random bytes).
 - **No floats in the money path.**
   - `money.Credits`, `money.Kobo` and `money.USD4` (1 unit = $0.0001) are `int64`.
   - 5SIM decimals are parsed from JSON number text, never via `float64`.
@@ -80,6 +84,7 @@ backend/
   internal/db/migrate.go         Migrate(ctx, pool)
   internal/dbtest/dbtest.go      per-test schema + migrations
   internal/money/money.go        Credits, Kobo, USD4, ParseUSD4, FormatUSD4
+  internal/secrets/secrets.go    encrypted system secrets (5SIM key; later payment keys)
   internal/fivesim/client.go     5SIM HTTP client + limiter/backoff
   internal/fivesim/types.go      Order, SMS, Profile, Country, Offer
   internal/fivesim/errors.go     error mapping
@@ -186,6 +191,46 @@ INSERT INTO settings DEFAULT VALUES;
 - [ ] **Step 4:** Run the test. Expected: PASS.
 - [ ] **Step 5: Commit** `feat(money): integer money types and 5SIM decimal parsing`
 
+### Task 2b: Encrypted system secrets
+
+**Files:** Create `backend/internal/db/migrations/00002_secrets.sql`, `backend/internal/secrets/secrets.go`; Test `backend/internal/secrets/secrets_test.go`
+
+**Interfaces:**
+- **Migration:** `secrets(name text PRIMARY KEY, nonce bytea NOT NULL, ciphertext bytea NOT NULL, last4 text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(), updated_by text NOT NULL)`
+- Produces:
+
+```go
+const FiveSimAPIKey = "fivesim_api_key"
+var ErrNotSet, ErrBadEncryptionKey, ErrDecrypt error
+type Store struct{ /* DB, aead, cache */ }
+func New(db *pgxpool.Pool, encryptionKeyB64 string) (*Store, error) // key must decode to exactly 32 bytes, else ErrBadEncryptionKey
+func (s *Store) Set(ctx context.Context, name, value, updatedBy string) error
+func (s *Store) Get(ctx context.Context, name string) (string, error)       // ErrNotSet; cached 30 s; Set invalidates the cache entry
+func (s *Store) Masked(ctx context.Context, name string) (masked string, updatedAt time.Time, err error) // "••••" + last4
+func (s *Store) Delete(ctx context.Context, name string) error
+```
+
+- **Encryption:**
+  - AES-256-GCM with a fresh random 12-byte nonce per `Set`
+  - **additional authenticated data = `name`**, so a ciphertext copied onto a different secret name fails to decrypt
+  - `last4` = the last 4 characters of the value (the whole value if it is shorter)
+  - empty values are rejected
+- **Nothing here logs values.**
+
+- [ ] **Step 1: Write the failing tests:**
+  - `TestSetGetRoundTrip`
+  - `TestCiphertextHasNoPlaintext`: the stored `ciphertext` bytes do not contain the value
+  - `TestWrongKeyCannotDecrypt`: a second `Store` with a different key gets `ErrDecrypt`
+  - `TestCiphertextBoundToName`: copying row A's nonce and ciphertext onto row B by SQL makes `Get(B)` return `ErrDecrypt`
+  - `TestGetNotSet`
+  - `TestMasked`: `"abcdef123456"` gives `"••••3456"`
+  - `TestSetInvalidatesCache`
+  - `TestBadEncryptionKey`: a 16-byte key gives `ErrBadEncryptionKey`
+- [ ] **Step 2:** Run `go test ./internal/secrets/`. Expected: FAIL.
+- [ ] **Step 3:** Implement with `crypto/aes` + `crypto/cipher`.
+- [ ] **Step 4:** Run. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(secrets): AES-GCM encrypted system secrets store`
+
 ### Task 3: 5SIM client and fake server
 
 **Files:**
@@ -203,7 +248,9 @@ type SMS     struct { CreatedAt, Date time.Time; Sender, Text, Code string }
 type Order   struct { ID int64; Phone, Operator, Product, Country, Status string
                       Price money.USD4; CreatedAt, Expires time.Time; SMS []SMS }
 
-func New(baseURL, apiKey string, rps float64, hc *http.Client) *Client
+type KeyFunc func(ctx context.Context) (string, error)   // prod: secretsStore.Get(ctx, secrets.FiveSimAPIKey)
+func New(baseURL string, key KeyFunc, rps float64, hc *http.Client) *Client
+// /guest/* calls never call KeyFunc. /user/* calls do; if it returns secrets.ErrNotSet (or ""), they fail with ErrNoAPIKey without any HTTP request.
 func (c *Client) Profile(ctx) (Profile, error)
 func (c *Client) Countries(ctx) ([]Country, error)               // GET /guest/countries; Name = text_en, ISO/Prefix = first key of iso/prefix maps
 func (c *Client) BuyActivation(ctx, country, operator, product string, maxPrice money.USD4) (Order, error) // maxPrice 0 → no maxPrice param
@@ -225,6 +272,7 @@ func (c *Client) ListOrders(ctx, limit, offset int) ([]Order, error) // /user/or
   - `ErrHostingOrder` ← "hosting order"
   - `ErrServerOffline` ← "server offline"
   - `ErrUnauthorized` ← 401
+  - `ErrNoAPIKey`: no key configured (from `KeyFunc`), no request sent
   - `ErrRateLimited` ← 429 or 503
   - `*APIError{Status int; Body string}` for any other non-2xx
   - `ErrTransport` (wrapping the cause) for network or timeout errors, or a 5xx with an empty body. **This is the "ambiguous" error class.**
@@ -256,6 +304,8 @@ func OrderJSON(o fivesim.Order) string                           // 5SIM wire fo
   - `TestRateLimitedCooldown`: with BackoffMin=10ms, the fake answers 429 then 200. The first call returns `ErrRateLimited`, and the second succeeds no earlier than 10ms later.
   - `TestTransportErrorIsAmbiguous`: a server that closes the connection gives `errors.Is(err, fivesim.ErrTransport)`.
   - `TestAPIKeyNotInErrors`: the key string does not appear in `err.Error()` for any error.
+  - `TestNoAPIKey`: with a `KeyFunc` returning `secrets.ErrNotSet`, `Profile` returns `ErrNoAPIKey` and the fake saw 0 `/user/` calls, while `Countries` (guest) still works.
+  - `TestKeyReadPerCall`: changing what `KeyFunc` returns between two calls makes the second request carry the new `Authorization` header (no restart needed).
 - [ ] **Step 2:** Run `go test ./internal/fivesim/...`. Expected: FAIL.
 - [ ] **Step 3:** Implement types, errors, client and fake server.
 - [ ] **Step 4:** Run `go test ./internal/fivesim/...`. Expected: PASS.
@@ -337,7 +387,7 @@ MaxCost     = floor( credits × 10000 × 10000 × CreditValue / (FX × (10000 + 
 ### Task 6: Catalogue store, refresh and listings
 
 **Files:**
-- Create: `backend/internal/db/migrations/00002_catalog.sql`, `backend/internal/catalog/{store.go,refresh.go,names.go}`
+- Create: `backend/internal/db/migrations/00003_catalog.sql`, `backend/internal/catalog/{store.go,refresh.go,names.go}`
 - Test: `backend/internal/catalog/catalog_test.go`
 
 **Interfaces:**
@@ -421,7 +471,7 @@ func (r *Refresher) Run(ctx) error   // refresh immediately, then every Every; l
 ### Task 7: Users and ledger
 
 **Files:**
-- Create: `backend/internal/db/migrations/00003_users_ledger.sql`, `backend/internal/ledger/ledger.go`
+- Create: `backend/internal/db/migrations/00004_users_ledger.sql`, `backend/internal/ledger/ledger.go`
 - Test: `backend/internal/ledger/ledger_test.go`
 
 **Interfaces:**
@@ -470,7 +520,7 @@ func VerifyBalances(ctx, q db.Querier) ([]Mismatch, error)
 ### Task 8: Accounts and sign-in
 
 **Files:**
-- Create: `backend/internal/db/migrations/00004_auth.sql`, `backend/internal/auth/{service.go,tokens.go}`, `backend/internal/mail/mail.go`
+- Create: `backend/internal/db/migrations/00005_auth.sql`, `backend/internal/auth/{service.go,tokens.go}`, `backend/internal/mail/mail.go`
 - Test: `backend/internal/auth/service_test.go`
 
 **Decision (call, not in spec):** email verification and password reset use **6-digit codes typed into the app** (15 min TTL, max 5 attempts per code), not links. That way no web page is needed.
@@ -538,7 +588,7 @@ var ErrEmailTaken, ErrWeakPassword, ErrBadCredentials, ErrBlocked, ErrInvalidTok
 - If `maxPrice` with `operator=any` was **not** enforced, change `Buy` to purchase the specific cheapest in-stock operator from `offers` (no `maxPrice`). Also add `Operator` to `catalog.Listing`, and update `TestBuyPassesMaxCost` to assert the operator instead.
 
 **Files:**
-- Create: `backend/internal/db/migrations/00005_orders.sql`, `backend/internal/notify/notify.go`, `backend/internal/orders/service.go`
+- Create: `backend/internal/db/migrations/00006_orders.sql`, `backend/internal/notify/notify.go`, `backend/internal/orders/service.go`
 - Test: `backend/internal/orders/buy_test.go`
 
 **Interfaces:**
@@ -596,6 +646,7 @@ func (s *Service) List(ctx, userID int64, activeOnly bool, beforeID int64, limit
   4. **Transaction 2, on error:**
      - `ErrNoFreePhones` → `FAILED` + refund, return `ErrNoNumbers`
      - `ErrNotEnoughBalance` and `ErrNotEnoughRating` → `FAILED` + refund + `Alert("fivesim-balance"|"fivesim-rating", ...)`, return `ErrUnavailable`
+     - `ErrNoAPIKey` / `ErrUnauthorized` → `FAILED` + refund + `Alert("fivesim-key", ...)`, return `ErrUnavailable`. Test `TestBuyNoAPIKeyRefundsAndAlerts`.
      - any other non-ambiguous error → `FAILED` + refund + Alert, return `ErrUnavailable`
      - `ErrTransport` / `ErrRateLimited` / `ErrServerOffline` → **leave `CREATED`** (recovery decides) and return `ErrUnavailable`
 
@@ -693,7 +744,7 @@ func (p *Poller) Tick(ctx) (checked int, err error)
 
 ### Task 12: Reconciler
 
-**Files:** Create `backend/internal/orders/reconcile.go`, `backend/internal/db/migrations/00006_reconcile.sql`; Test `backend/internal/orders/reconcile_test.go`
+**Files:** Create `backend/internal/orders/reconcile.go`, `backend/internal/db/migrations/00007_reconcile.sql`; Test `backend/internal/orders/reconcile_test.go`
 
 **Interfaces:**
 - **Migration:** `reconcile_items(id bigserial PK, kind text NOT NULL, ref text NOT NULL, detail text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), resolved_at timestamptz, UNIQUE(kind, ref))`
@@ -703,7 +754,7 @@ func (p *Poller) Tick(ctx) (checked int, err error)
 type Reconciler struct { Svc *Service; Log *slog.Logger }
 func (r *Reconciler) RecoverCreated(ctx) error   // CREATED older than 1 min
 func (r *Reconciler) SyncRecent(ctx) error       // ListOrders(100,0) vs our orders
-func (r *Reconciler) CheckBalance(ctx) error     // Profile; Alert "fivesim-low-balance" when Balance < settings.LowBalance
+func (r *Reconciler) CheckBalance(ctx) error     // Profile; Alert "fivesim-low-balance" when Balance < settings.LowBalance; Alert "fivesim-key" on ErrNoAPIKey/ErrUnauthorized
 func (r *Reconciler) VerifyLedger(ctx) error     // ledger.VerifyBalances; each mismatch → reconcile_items kind "ledger"
 func (r *Reconciler) Run(ctx, recoverEvery, syncEvery, balanceEvery, ledgerEvery time.Duration) error
 ```
@@ -831,9 +882,11 @@ Extend `FiveSim` with `Profile(ctx) (fivesim.Profile, error)`.
 | `DATABASE_URL` | required |
 | `HTTP_ADDR` | `127.0.0.1:8080` |
 | `FIVESIM_BASE_URL` | `https://5sim.net/v1` |
-| `FIVESIM_API_KEY` | required for `serve` |
 | `FIVESIM_RPS` | `20` |
 | `JWT_SECRET` | required, ≥ 32 bytes |
+| `SETTINGS_ENCRYPTION_KEY` | required; base64 of 32 bytes (unlocks DB-stored provider keys) |
+
+There is **no** `FIVESIM_API_KEY` env var. The key lives in the `secrets` table (Task 2b).
 | `GOOGLE_CLIENT_IDS` | comma-separated; Google sign-in is disabled if empty |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | LogMailer used if `SMTP_HOST` is empty |
 | `CATALOG_REFRESH` | `10m` |
@@ -854,10 +907,15 @@ Extend `FiveSim` with `Profile(ctx) (fivesim.Profile, error)`.
   - `vesmo credits grant --email E --credits N --reason R`
     - posts a `bonus` entry
     - **for testing before payments exist (Plan 1B)**
+  - `vesmo secrets set fivesim-api-key`: reads the value from **stdin**, never from a flag, so it stays out of shell history. Stored via `secrets.Store.Set` with updatedBy `cli`.
+  - `vesmo secrets show`: masked values and update times only
+  - `vesmo secrets keygen`: prints a fresh base64 32-byte value for `SETTINGS_ENCRYPTION_KEY`
+  - The admin panel (Plans 1B/2) replaces the CLI as the normal way to manage secrets.
+  - `serve` builds the 5SIM client with `KeyFunc` = `secretsStore.Get(ctx, secrets.FiveSimAPIKey)`.
 
 - [ ] **Step 1: Write the failing test** `TestServeSmoke`:
   - start `serve` in-process against `TEST_DATABASE_URL`, with `FIVESIM_BASE_URL` pointed at the fake (serving `prices_sample.json`) and `HTTP_ADDR=127.0.0.1:0`
-  - run `settings set --fx-ngn 1500 --credit-value-ngn 5.50`
+  - run `settings set --fx-ngn 1500 --credit-value-ngn 5.50`, and `secrets set fivesim-api-key` with stdin `test-key`. The fake asserts `Authorization: Bearer test-key`.
   - register, `credits grant 1000`, then `GET /v1/catalog/services/whatsapp/countries` shows `usa` at 302
   - buy it; the fake delivers an SMS; within 3 poll intervals (POLL_INTERVAL=50ms) `GET /v1/orders/{id}` shows `COMPLETED` with the code
   - cancel the context; the process exits cleanly within 11 s
