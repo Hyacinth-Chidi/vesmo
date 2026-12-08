@@ -309,6 +309,8 @@ Each order stores:
 ### 11.1 Customer accounts
 - **Guests can browse everything.** Signing in is required only to buy or top up **(owner)**.
 - Sign-in methods **(call, approved):** **email + password** (email verified before first top-up) and **Sign in with Google**.
+  - Google sign-in is accepted only when Google reports the email as verified. An unverified Google email never creates or links an account.
+  - Linking Google to an existing account whose email was never verified clears that account's password and signs out its sessions. This protects against someone pre-registering a victim's email.
 - Tokens: short-lived access token plus refresh token. Passwords hashed with a modern algorithm (argon2id or bcrypt).
 - Push notifications via **Firebase Cloud Messaging** (Firebase is also needed for Google sign-in).
 - An email provider is needed for verification and password reset (§15).
