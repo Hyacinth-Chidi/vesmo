@@ -207,3 +207,25 @@ func TestPlayPurchaseEndpoint(t *testing.T) {
 		t.Fatalf("unknown product: %d %v", r.status, r.body)
 	}
 }
+
+func TestPlayWebhookRoute(t *testing.T) {
+	e := setupPayments(t)
+	post := func(auth string) int {
+		req, _ := http.NewRequest("POST", e.srv.URL+"/v1/webhooks/play", strings.NewReader(`{"message":{"data":"e30=","messageId":"m1"}}`))
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	if s := post(""); s != 401 {
+		t.Fatalf("no bearer = %d", s)
+	}
+	if s := post("Bearer tok"); s != 503 {
+		t.Fatalf("unconfigured = %d", s)
+	}
+}

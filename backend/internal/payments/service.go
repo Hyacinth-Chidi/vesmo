@@ -44,7 +44,8 @@ type SecretGetter interface {
 type Service struct {
 	DB      *pgxpool.Pool
 	Korapay KorapayAPI
-	Play    Play // optional until Google Play is configured
+	Play    Play         // optional until Google Play is configured
+	Push    PushVerifier // verifies Play notification pushes
 	Secrets SecretGetter
 	Alert   notify.Alerter // optional
 	Now     func() time.Time
@@ -98,6 +99,13 @@ func getPayment(ctx context.Context, q db.Querier, where string, args ...any) (P
 		return Payment{}, fmt.Errorf("payments: get: %w", err)
 	}
 	return p, nil
+}
+
+func (s *Service) now() time.Time {
+	if s.Now == nil {
+		return time.Now()
+	}
+	return s.Now()
 }
 
 func (s *Service) log() *slog.Logger {

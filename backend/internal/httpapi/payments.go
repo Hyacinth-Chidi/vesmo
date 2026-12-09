@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -199,4 +200,32 @@ func (a *api) playPurchase(w http.ResponseWriter, r *http.Request) {
 		paymentJSON
 		Balance int64 `json:"balance"`
 	}{toPaymentJSON(p), bal})
+}
+
+// playWebhook receives Google Play real-time notifications via Pub/Sub push.
+func (a *api) playWebhook(w http.ResponseWriter, r *http.Request) {
+	bearer, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || strings.TrimSpace(bearer) == "" {
+		writeError(w, http.StatusUnauthorized, "bad_signature", "Missing token.", nil)
+		return
+	}
+	if !a.paymentsReady(w) {
+		return
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "bad_request", "Request too large.", nil)
+		return
+	}
+	switch err := a.Payments.HandleRTDN(r.Context(), strings.TrimSpace(bearer), body); {
+	case err == nil:
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	case errors.Is(err, payments.ErrBadSignature):
+		writeError(w, http.StatusUnauthorized, "bad_signature", "Invalid token.", nil)
+	case errors.Is(err, payments.ErrUnavailable), errors.Is(err, payments.ErrPlayNotConfigured):
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "Not configured.", nil)
+	default:
+		a.Log.ErrorContext(r.Context(), "httpapi: play webhook", "err", err)
+		writeError(w, http.StatusInternalServerError, "internal", "Try again.", nil)
+	}
 }

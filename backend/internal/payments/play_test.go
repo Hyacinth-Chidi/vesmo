@@ -220,3 +220,5 @@ func TestConsumeRetry(t *testing.T) {
 		t.Fatalf("not consumed by retry (%v)", fp.consumed)
 	}
 }
+
+func creditsOf(n int64) money.Credits { return money.Credits(n) }

@@ -10,6 +10,7 @@ import (
 const (
 	SweepEvery   = 5 * time.Minute
 	ConsumeEvery = 5 * time.Minute
+	VoidedEvery  = 6 * time.Hour
 )
 
 // Worker runs the payment background jobs.
@@ -28,6 +29,7 @@ func (w *Worker) jobs() []job {
 	return []job{
 		{"sweep pending payments", SweepEvery, w.Svc.SweepPending},
 		{"consume play purchases", ConsumeEvery, w.Svc.ConsumePending},
+		{"poll voided play purchases", VoidedEvery, w.Svc.PollVoided},
 	}
 }
 

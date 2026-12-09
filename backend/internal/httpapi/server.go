@@ -64,6 +64,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /v1/payments/{id}", a.authed(a.getPayment))
 	mux.HandleFunc("POST /v1/payments/{id}/check", a.authed(a.checkPayment))
 	mux.HandleFunc("POST /v1/webhooks/korapay", a.korapayWebhook)
+	mux.HandleFunc("POST /v1/webhooks/play", a.playWebhook)
 
 	mux.HandleFunc("POST /v1/auth/register", lim(a.register))
 	mux.HandleFunc("POST /v1/auth/login", lim(a.login))
