@@ -32,6 +32,7 @@ type FiveSim interface {
 	Cancel(ctx context.Context, id int64) (fivesim.Order, error)
 	Ban(ctx context.Context, id int64) (fivesim.Order, error)
 	ListOrders(ctx context.Context, limit, offset int) ([]fivesim.Order, error)
+	Profile(ctx context.Context) (fivesim.Profile, error)
 }
 
 type Service struct {
@@ -300,22 +301,7 @@ func (s *Service) failBuy(ctx context.Context, o Order, callErr error) error {
 	if key, msg := alertFor(callErr); key != "" {
 		s.alert(ctx, key, msg)
 	}
-	err := db.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx,
-			`UPDATE orders SET status = 'FAILED', updated_at = now() WHERE id = $1 AND status = 'CREATED'`, o.ID)
-		if err != nil {
-			return fmt.Errorf("orders: fail: %w", err)
-		}
-		if tag.RowsAffected() != 1 {
-			return errSettled
-		}
-		if err := addEvent(ctx, tx, o.ID, StatusCreated, StatusFailed, truncate(callErr.Error(), 500)); err != nil {
-			return err
-		}
-		_, err = ledger.Post(ctx, tx, ledger.Entry{UserID: o.UserID, Kind: ledger.KindRefund,
-			Amount: o.Credits, OrderID: &o.ID})
-		return err
-	})
+	err := s.markFailed(ctx, o, truncate(callErr.Error(), 500))
 	if err != nil {
 		// Still CREATED and charged; the reconciler fails and refunds it.
 		s.log().ErrorContext(ctx, "orders: refund after failed buy not recorded; order left CREATED for recovery",
@@ -327,6 +313,27 @@ func (s *Service) failBuy(ctx context.Context, o Order, callErr error) error {
 		return ErrNoNumbers
 	}
 	return fmt.Errorf("%w (5SIM: %v)", ErrUnavailable, callErr)
+}
+
+// markFailed moves a CREATED order to FAILED and refunds it in one
+// transaction. It returns errSettled when the order was no longer CREATED.
+func (s *Service) markFailed(ctx context.Context, o Order, note string) error {
+	return db.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx,
+			`UPDATE orders SET status = 'FAILED', updated_at = now() WHERE id = $1 AND status = 'CREATED'`, o.ID)
+		if err != nil {
+			return fmt.Errorf("orders: fail: %w", err)
+		}
+		if tag.RowsAffected() != 1 {
+			return errSettled
+		}
+		if err := addEvent(ctx, tx, o.ID, StatusCreated, StatusFailed, note); err != nil {
+			return err
+		}
+		_, err = ledger.Post(ctx, tx, ledger.Entry{UserID: o.UserID, Kind: ledger.KindRefund,
+			Amount: o.Credits, OrderID: &o.ID})
+		return err
+	})
 }
 
 // alertFor picks the owner alert for a definite buy failure ("" = none).
