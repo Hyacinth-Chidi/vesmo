@@ -110,10 +110,11 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Tokens, err
 			id, userID int64
 			expires    time.Time
 			revoked    *time.Time
+			replacedBy *int64
 		)
 		err := tx.QueryRow(ctx,
-			`SELECT id, user_id, expires_at, revoked_at FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE`,
-			hashToken(refreshToken)).Scan(&id, &userID, &expires, &revoked)
+			`SELECT id, user_id, expires_at, revoked_at, replaced_by FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE`,
+			hashToken(refreshToken)).Scan(&id, &userID, &expires, &revoked, &replacedBy)
 		if errors.Is(err, pgx.ErrNoRows) {
 			verdict = ErrInvalidToken
 			return nil
@@ -122,9 +123,13 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Tokens, err
 			return fmt.Errorf("auth: load refresh token: %w", err)
 		}
 		if revoked != nil {
-			// Reuse: revoke everything, and commit that despite returning an error.
-			if err := s.revokeAll(ctx, tx, userID); err != nil {
-				return err
+			// A token that was already rotated is being replayed: likely
+			// theft, so revoke every session (committed despite the error).
+			// A token revoked by logout or a password reset is just dead.
+			if replacedBy != nil {
+				if err := s.revokeAll(ctx, tx, userID); err != nil {
+					return err
+				}
 			}
 			verdict = ErrInvalidToken
 			return nil

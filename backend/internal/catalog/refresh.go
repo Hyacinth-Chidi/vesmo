@@ -79,6 +79,9 @@ func (s *Store) Refresh(ctx context.Context, src PriceSource) (int, error) {
 	}
 	n := 0
 	err = db.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		if err := lockCatalogue(ctx, tx); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM offers`); err != nil {
 			return fmt.Errorf("catalog: clear offers: %w", err)
 		}
@@ -95,6 +98,11 @@ func (s *Store) Refresh(ctx context.Context, src PriceSource) (int, error) {
 			return fmt.Errorf("catalog: copy offers: %w", err)
 		}
 		n = int(cnt)
+		if n == 0 {
+			// 5SIM always lists six-figure offer counts; an empty list is a
+			// glitch, and committing it would empty the shop.
+			return errors.New("catalog: 5SIM returned an empty price list; keeping the current catalogue")
+		}
 
 		b := &pgx.Batch{}
 		for _, c := range countries {

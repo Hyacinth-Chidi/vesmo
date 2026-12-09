@@ -38,7 +38,22 @@ type listingRow struct {
 // a server-side cursor (FETCH in chunks) so that reads and COPY inserts can
 // interleave on the single transaction connection without holding all offers
 // or listings in memory; only one (product, country) group is held at a time.
+// catalogueLockKey is the transaction-scoped advisory lock that serialises
+// everything rewriting offers/listings (refresh, admin re-pricing), across
+// processes. Arbitrary constant.
+const catalogueLockKey = 0x7665736d6f01 // "vesmo" + 1
+
+func lockCatalogue(ctx context.Context, tx pgx.Tx) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, int64(catalogueLockKey)); err != nil {
+		return fmt.Errorf("catalog: lock: %w", err)
+	}
+	return nil
+}
+
 func rebuildTx(ctx context.Context, tx pgx.Tx) error {
+	if err := lockCatalogue(ctx, tx); err != nil {
+		return err
+	}
 	set, err := LoadSettings(ctx, tx)
 	if err != nil {
 		return err

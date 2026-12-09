@@ -3,6 +3,7 @@ package mail
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -38,7 +39,12 @@ type SMTPMailer struct {
 	Port       int
 	User, Pass string
 	From       string
+	Timeout    time.Duration // whole conversation; defaultSMTPTimeout when 0
 }
+
+// defaultSMTPTimeout bounds one send so a stuck mail server cannot hang a
+// sign-up or password-reset request.
+const defaultSMTPTimeout = 20 * time.Second
 
 var errHeaderInjection = errors.New("mail: CR/LF not allowed in header fields")
 
@@ -51,12 +57,64 @@ func (m SMTPMailer) Send(ctx context.Context, to, subject, body string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	addr := net.JoinHostPort(m.Host, strconv.Itoa(m.Port))
-	var auth smtp.Auth
-	if m.User != "" {
-		auth = smtp.PlainAuth("", m.User, m.Pass, m.Host)
+	timeout := m.Timeout
+	if timeout <= 0 {
+		timeout = defaultSMTPTimeout
 	}
-	return smtp.SendMail(addr, auth, m.From, []string{to}, msg)
+	deadline := time.Now().Add(timeout)
+	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
+		deadline = d
+	}
+	addr := net.JoinHostPort(m.Host, strconv.Itoa(m.Port))
+	conn, err := (&net.Dialer{Deadline: deadline}).DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return fmt.Errorf("mail: dial %s: %w", addr, err)
+	}
+	defer conn.Close()
+	// One deadline for the whole conversation: net/smtp has no timeouts of its own.
+	if err := conn.SetDeadline(deadline); err != nil {
+		return fmt.Errorf("mail: deadline: %w", err)
+	}
+	c, err := smtp.NewClient(conn, m.Host)
+	if err != nil {
+		return fmt.Errorf("mail: greeting: %w", err)
+	}
+	defer c.Close()
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: m.Host, MinVersion: tls.VersionTLS12}); err != nil {
+			return fmt.Errorf("mail: starttls: %w", err)
+		}
+	}
+	if m.User != "" {
+		if err := c.Auth(smtp.PlainAuth("", m.User, m.Pass, m.Host)); err != nil {
+			return fmt.Errorf("mail: auth: %w", err)
+		}
+	}
+	if err := c.Mail(envelopeAddr(m.From)); err != nil {
+		return fmt.Errorf("mail: from: %w", err)
+	}
+	if err := c.Rcpt(envelopeAddr(to)); err != nil {
+		return fmt.Errorf("mail: rcpt: %w", err)
+	}
+	w, err := c.Data()
+	if err != nil {
+		return fmt.Errorf("mail: data: %w", err)
+	}
+	if _, err := w.Write(msg); err != nil {
+		return fmt.Errorf("mail: write: %w", err)
+	}
+	if err := w.Close(); err != nil {
+		return fmt.Errorf("mail: send: %w", err)
+	}
+	return c.Quit()
+}
+
+// envelopeAddr extracts the bare address from "Name <addr>" for SMTP commands.
+func envelopeAddr(s string) string {
+	if i, j := strings.LastIndex(s, "<"), strings.LastIndex(s, ">"); i >= 0 && j > i {
+		return s[i+1 : j]
+	}
+	return strings.TrimSpace(s)
 }
 
 // buildMessage renders an RFC 5322 message with CRLF line endings.
