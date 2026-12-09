@@ -386,6 +386,14 @@ func TestBuy2xxKnownErrorBody(t *testing.T) {
 	}
 }
 
+// Real 5SIM (Phase 0, 2026-12-09): a buy refused by maxPrice answers
+// 200 "no free phones, max price" and charges nothing — a definite answer.
+func TestBuy2xxNoFreePhonesMaxPrice(t *testing.T) {
+	if err := buy200(t, "no free phones, max price"); !errors.Is(err, fivesim.ErrNoFreePhones) {
+		t.Fatal(err)
+	}
+}
+
 func TestCancel2xxGarbageIsAmbiguous(t *testing.T) {
 	s := fivesimtest.NewServer(t)
 	s.OnAction("cancel", func(int64) (int, string) { return 200, "garbage" })

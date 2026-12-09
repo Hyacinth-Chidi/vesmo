@@ -64,5 +64,14 @@ func classify(status int, body string) error {
 
 // knownError returns the sentinel for a known 5SIM error body, or nil.
 func knownError(body string) error {
-	return bodyErrors[strings.ToLower(strings.TrimSpace(body))]
+	b := strings.ToLower(strings.TrimSpace(body))
+	if err := bodyErrors[b]; err != nil {
+		return err
+	}
+	// Real 5SIM qualifies this one, e.g. "no free phones, max price" when the
+	// maxPrice cap refuses a buy (Phase 0, 2026-12-09). Nothing is charged.
+	if strings.HasPrefix(b, "no free phones") {
+		return ErrNoFreePhones
+	}
+	return nil
 }
