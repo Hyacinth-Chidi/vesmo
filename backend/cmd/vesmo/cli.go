@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"vesmo/internal/admin"
 	"vesmo/internal/catalog"
 	"vesmo/internal/config"
 	"vesmo/internal/db"
@@ -306,4 +307,60 @@ func keygen(out io.Writer) error {
 	}
 	fmt.Fprintln(out, base64.StdEncoding.EncodeToString(b))
 	return nil
+}
+
+func adminCmd(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, args []string, in io.Reader, out io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("usage: vesmo admin create|reset-totp|disable --email E")
+	}
+	fs := flag.NewFlagSet("admin "+args[0], flag.ContinueOnError)
+	fs.SetOutput(out)
+	email := fs.String("email", "", "admin email")
+	if err := fs.Parse(args[1:]); err != nil {
+		return err
+	}
+	if *email == "" {
+		return errors.New("--email is required")
+	}
+	if cfg.SettingsEncryptionKey == "" {
+		return errors.New("SETTINGS_ENCRYPTION_KEY is required")
+	}
+	sec, err := secrets.New(pool, cfg.SettingsEncryptionKey)
+	if err != nil {
+		return err
+	}
+	svc := &admin.Service{DB: pool, Secrets: sec, Now: time.Now}
+	enrol := func(uri string) {
+		fmt.Fprintln(out, "Add this to your authenticator app (shown once; keep it private):")
+		fmt.Fprintln(out, uri)
+	}
+	switch args[0] {
+	case "create":
+		raw, err := io.ReadAll(io.LimitReader(in, 4096))
+		if err != nil {
+			return err
+		}
+		uri, err := svc.Create(ctx, *email, strings.TrimRight(string(raw), "\r\n"))
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "admin %s created\n", strings.ToLower(strings.TrimSpace(*email)))
+		enrol(uri)
+		return nil
+	case "reset-totp":
+		uri, err := svc.ResetTOTP(ctx, *email)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintln(out, "authenticator secret replaced; all sessions signed out")
+		enrol(uri)
+		return nil
+	case "disable":
+		if err := svc.Disable(ctx, *email); err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "admin %s disabled; sessions signed out\n", *email)
+		return nil
+	}
+	return fmt.Errorf("unknown admin command %q", args[0])
 }

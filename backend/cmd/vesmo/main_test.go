@@ -201,3 +201,23 @@ func TestCLISecretNamesFromPackage(t *testing.T) {
 		t.Fatal("korapay-secret-key missing from secrets.Names")
 	}
 }
+
+func TestCLIAdminCreate(t *testing.T) {
+	env, _ := testEnv(t)
+	out := cli(t, env, "a long enough password\n", "admin", "create", "--email", "o@x.io")
+	if !strings.Contains(out, "otpauth://totp/Vesmo:o@x.io?secret=") || !strings.Contains(out, "authenticator") {
+		t.Fatalf("create output %q", out)
+	}
+	out = cli(t, env, "", "admin", "reset-totp", "--email", "o@x.io")
+	if !strings.Contains(out, "otpauth://totp/Vesmo:o@x.io?secret=") {
+		t.Fatalf("reset output %q", out)
+	}
+	if out = cli(t, env, "", "admin", "disable", "--email", "o@x.io"); !strings.Contains(out, "disabled") {
+		t.Fatalf("disable output %q", out)
+	}
+	var b bytes.Buffer
+	err := run(context.Background(), []string{"admin", "create", "--email", "p@x.io"}, func(k string) string { return env[k] }, strings.NewReader("short\n"), &b)
+	if err == nil {
+		t.Fatal("weak password accepted")
+	}
+}

@@ -12,12 +12,14 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"vesmo/internal/admin"
 	"vesmo/internal/auth"
 	"vesmo/internal/catalog"
 	"vesmo/internal/ledger"
 	"vesmo/internal/orders"
 	"vesmo/internal/payments"
 	"vesmo/internal/ratelimit"
+	"vesmo/internal/secrets"
 )
 
 const maxBody = 64 << 10 // 64 KB
@@ -30,6 +32,12 @@ type Deps struct {
 	Payments *payments.Service
 	DB       *pgxpool.Pool
 	Log      *slog.Logger
+
+	// Admin and Secrets power the admin API (/admin/v1); optional.
+	Admin   *admin.Service
+	Secrets *secrets.Store
+	// AdminLimiter limits admin sign-in per IP; nil means 5 burst, one per 12 s.
+	AdminLimiter *ratelimit.Limiter
 
 	// AuthLimiter limits the guessable /v1/auth/* routes per client IP (not
 	// refresh/logout, whose tokens cannot be guessed); nil means a burst of 20,
@@ -46,6 +54,9 @@ func New(d Deps) http.Handler {
 	}
 	if d.AuthLimiter == nil {
 		d.AuthLimiter = ratelimit.New(3*time.Second, 20)
+	}
+	if d.AdminLimiter == nil {
+		d.AdminLimiter = ratelimit.New(12*time.Second, 5)
 	}
 	a := &api{d}
 	lim := a.limitAuth
@@ -87,6 +98,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /v1/orders/{id}/used", a.authed(a.usedOrder))
 	mux.HandleFunc("POST /v1/orders/{id}/done", a.authed(a.doneOrder))
 	mux.HandleFunc("POST /v1/orders/{id}/problem", a.authed(a.problemOrder))
+
+	a.adminRoutes(mux)
 
 	return a.middleware(mux)
 }

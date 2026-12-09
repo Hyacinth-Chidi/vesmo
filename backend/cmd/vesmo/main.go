@@ -45,6 +45,10 @@ const usage = `usage: vesmo <command>
                                        google-client-ids, smtp-host, smtp-user, smtp-pass, smtp-from
   secrets show                  masked values and update times
   secrets keygen                print a new SETTINGS_ENCRYPTION_KEY
+  admin create --email E        create an admin (password on stdin); prints the
+                                authenticator enrolment link once
+  admin reset-totp --email E    replace an admin's authenticator secret
+  admin disable --email E       disable an admin and end their sessions
 `
 
 func main() {
@@ -90,6 +94,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		return creditsCmd(ctx, pool, args[1:], stdout)
 	case "secrets":
 		return secretsCmd(ctx, cfg, pool, args[1:], stdin, stdout)
+	case "admin":
+		if err := db.Migrate(ctx, pool); err != nil {
+			return err
+		}
+		return adminCmd(ctx, cfg, pool, args[1:], stdin, stdout)
 	default:
 		fmt.Fprint(stdout, usage)
 		return fmt.Errorf("unknown command %q", args[0])
