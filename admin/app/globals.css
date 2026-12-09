@@ -1,1 +1,41 @@
 @import "tailwindcss";
+
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --line: #e3e6eb;
+  --hover: #f0f2f5;
+  --text: #17202c;
+  --muted: #5d6878;
+  --accent: #4338ca;
+  --accent-soft: #eef0ff;
+  --green: #15803d;
+  --amber: #b45309;
+  --red: #b91c1c;
+  --blue: #1d4ed8;
+  --grey: #4b5563;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer components {
+  .input {
+    @apply block w-full rounded-lg border border-[var(--line)] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)];
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply bg-[var(--accent)] text-white hover:opacity-90;
+  }
+  .btn-secondary {
+    @apply bg-white text-[var(--text)] ring-1 ring-[var(--line)] hover:bg-[var(--hover)];
+  }
+  .btn-danger {
+    @apply bg-[var(--red)] text-white hover:opacity-90;
+  }
+}

@@ -1,0 +1,90 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { api } from "@/lib/api";
+import { clearSession } from "@/lib/session";
+import type { AdminMe } from "@/lib/types";
+
+export const NAV = [
+  { href: "/", label: "Dashboard" },
+  { href: "/orders", label: "Orders" },
+  { href: "/customers", label: "Customers" },
+  { href: "/payments", label: "Payments" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/packs", label: "Packs" },
+  { href: "/review", label: "Review & alerts" },
+  { href: "/settings", label: "Settings" },
+  { href: "/audit", label: "Audit log" },
+];
+
+function isCurrent(path: string, href: string) {
+  const p = path.replace(/\/$/, "") || "/";
+  return href === "/" ? p === "/" : p === href || p.startsWith(href + "/");
+}
+
+export default function Shell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [me, setMe] = useState<AdminMe | null>(null);
+  // The phone menu is open for the page it was opened on; navigating closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === pathname;
+
+  useEffect(() => {
+    api<AdminMe>("/me").then(setMe, () => {});
+  }, []);
+
+  async function signOut() {
+    try {
+      await api("/logout", { method: "POST" });
+    } catch {
+      // signing out locally is what matters
+    }
+    clearSession();
+    router.replace("/login");
+  }
+
+  const links = (
+    <ul className="space-y-1">
+      {NAV.map((n) => {
+        const cur = isCurrent(pathname, n.href);
+        return (
+          <li key={n.href}>
+            <Link href={n.href} aria-current={cur ? "page" : undefined}
+              className={`block rounded-lg px-3 py-2 text-sm ${cur ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent)]" : "hover:bg-[var(--hover)]"}`}>
+              {n.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
+  return (
+    <div className="min-h-dvh bg-[var(--bg)] md:flex">
+      <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--line)] bg-[var(--card)] p-4">
+        <p className="mb-4 px-3 text-lg font-semibold">Vesmo</p>
+        <nav aria-label="Main">{links}</nav>
+      </aside>
+      <div className="flex-1 min-w-0">
+        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3">
+          <button type="button" className="btn btn-secondary md:hidden" aria-expanded={open} aria-controls="mobile-nav"
+            onClick={() => setOpenOn(open ? null : pathname)}>
+            Menu
+          </button>
+          <span className="font-semibold md:hidden">Vesmo</span>
+          <span className="ml-auto truncate text-sm text-[var(--muted)]">{me?.email}</span>
+          <button type="button" className="btn btn-secondary" onClick={signOut}>Sign out</button>
+        </header>
+        {open && (
+          <nav id="mobile-nav" aria-label="Main" className="md:hidden border-b border-[var(--line)] bg-[var(--card)] p-3">
+            {links}
+          </nav>
+        )}
+        <main className="mx-auto w-full max-w-6xl p-4 md:p-6">{children}</main>
+      </div>
+    </div>
+  );
+}

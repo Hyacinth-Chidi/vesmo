@@ -1,0 +1,73 @@
+"use client";
+
+import { Suspense, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { api, ApiError, safeNext } from "@/lib/api";
+import { setSession } from "@/lib/session";
+
+function LoginForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await api<{ token: string; expires_at: string }>("/login", {
+        method: "POST",
+        body: { email: email.trim(), password, code },
+      });
+      setSession({ token: r.token, expiresAt: r.expires_at });
+      router.replace(safeNext(params.get("next")));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="min-h-dvh grid place-items-center bg-[var(--bg)] px-4">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-[var(--card)] p-6 shadow-sm ring-1 ring-[var(--line)] space-y-4">
+        <div>
+          <h1 className="text-xl font-semibold">Vesmo admin</h1>
+          <p className="text-sm text-[var(--muted)]">Sign in with your password and the code from your authenticator app.</p>
+        </div>
+        <label className="block text-sm font-medium">
+          Email
+          <input className="input mt-1" type="email" autoComplete="username" required value={email}
+            onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label className="block text-sm font-medium">
+          Password
+          <input className="input mt-1" type="password" autoComplete="current-password" required value={password}
+            onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <label className="block text-sm font-medium">
+          6-digit code
+          <input className="input mt-1 tracking-[0.3em]" inputMode="numeric" autoComplete="one-time-code" required
+            pattern="[0-9]{6}" maxLength={6} value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+        </label>
+        {error && <p role="alert" className="text-sm text-[var(--red)]">{error}</p>}
+        <button type="submit" disabled={busy} className="btn btn-primary w-full">
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+    </main>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginForm />
+    </Suspense>
+  );
+}
