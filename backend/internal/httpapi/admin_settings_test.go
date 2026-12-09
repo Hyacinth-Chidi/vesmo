@@ -1,0 +1,188 @@
+package httpapi_test
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"vesmo/internal/fivesim"
+)
+
+func (e *adminEnv) listingCredits(t *testing.T) int64 {
+	t.Helper()
+	var c int64
+	if err := e.pool.QueryRow(context.Background(), `SELECT credits FROM listings WHERE product='whatsapp' AND country='usa'`).Scan(&c); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestAdminSettingsGet(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	r := e.do(t, "GET", "/admin/v1/settings", tok, nil)
+	if r.status != 200 || r.body["fx_kobo_per_usd"] != float64(150000) || r.body["korapay_fee_bp"] != float64(200) ||
+		r.body["configured"] != true || r.body["warnings"] == nil {
+		t.Fatalf("settings = %d %v", r.status, r.body)
+	}
+}
+
+func TestAdminSettingsUpdateRebuildsAndAudits(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	before := e.listingCredits(t)
+	r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"fx_kobo_per_usd": 160000, "owner_alert_email": "owner@x.io"})
+	if r.status != 200 || r.body["fx_kobo_per_usd"] != float64(160000) || r.body["owner_alert_email"] != "owner@x.io" {
+		t.Fatalf("update = %d %v", r.status, r.body)
+	}
+	if after := e.listingCredits(t); after <= before {
+		t.Fatalf("listing not repriced: %d → %d", before, after)
+	}
+	var n int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM fx_history WHERE fx_kobo_per_usd=160000 AND admin_id IS NOT NULL`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("fx history = %d, %v", n, err)
+	}
+	if e.auditCount(t, "settings.update") != 1 {
+		t.Fatal("not audited")
+	}
+	h := e.do(t, "GET", "/admin/v1/fx-history", tok, nil)
+	if list, _ := h.body["history"].([]any); h.status != 200 || len(list) != 1 {
+		t.Fatalf("fx history = %d %v", h.status, h.body)
+	}
+}
+
+func TestAdminSettingsValidation(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	for _, body := range []map[string]any{
+		{"default_markup_bp": -1},
+		{"min_price_credits": 0},
+		{"public_api_url": "http://evil.example"},
+		{"owner_alert_email": "nope"},
+		{"korapay_fee_bp": 6000},
+		{"max_active_orders": 0},
+		{"no_such_field": 1},
+	} {
+		if r := e.do(t, "PUT", "/admin/v1/settings", tok, body); r.status != 400 || errCode(r) != "bad_request" {
+			t.Errorf("%v: %d %v", body, r.status, r.body)
+		}
+	}
+	if r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"public_api_url": "https://api.vesmo.techfamz.com"}); r.status != 200 {
+		t.Fatalf("https url: %d %v", r.status, r.body)
+	}
+}
+
+func TestAdminCreditValueRaiseWarns(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	e.register(t, "c@x.com", 700)
+	r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"credit_value_kobo": 600})
+	if r.status != 200 || r.body["warning_credits_bought_cheaper"] != float64(700) {
+		t.Fatalf("raise = %d %v", r.status, r.body)
+	}
+}
+
+func TestAdminMarkups(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	before := e.listingCredits(t)
+	if r := e.do(t, "PUT", "/admin/v1/markups/whatsapp", tok, map[string]any{"markup_bp": 9000}); r.status != 200 {
+		t.Fatalf("set = %d %v", r.status, r.body)
+	}
+	if after := e.listingCredits(t); after <= before {
+		t.Fatalf("markup not applied: %d → %d", before, after)
+	}
+	r := e.do(t, "GET", "/admin/v1/markups", tok, nil)
+	if list, _ := r.body["markups"].([]any); len(list) != 1 {
+		t.Fatalf("list = %v", r.body)
+	}
+	if r := e.do(t, "PUT", "/admin/v1/markups/whatsapp", tok, map[string]any{"markup_bp": -5}); r.status != 400 {
+		t.Fatalf("negative: %d", r.status)
+	}
+	if r := e.do(t, "PUT", "/admin/v1/markups/no-such", tok, map[string]any{"markup_bp": 100}); r.status != 400 {
+		t.Fatalf("unknown service: %d", r.status)
+	}
+	if r := e.do(t, "DELETE", "/admin/v1/markups/whatsapp", tok, nil); r.status != 200 || e.listingCredits(t) != before {
+		t.Fatalf("clear: %d, credits %d", r.status, e.listingCredits(t))
+	}
+	if e.auditCount(t, "markup.set") != 1 || e.auditCount(t, "markup.clear") != 1 {
+		t.Fatal("markups not audited")
+	}
+}
+
+func TestAdminPopular(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	if r := e.do(t, "PUT", "/admin/v1/popular", tok, map[string]any{"services": []string{"telegram", "whatsapp"}}); r.status != 200 {
+		t.Fatalf("set = %d %v", r.status, r.body)
+	}
+	r := e.do(t, "GET", "/v1/catalog/services?popular=1", "", nil)
+	list, _ := r.body["services"].([]any)
+	if len(list) != 2 || list[0].(map[string]any)["slug"] != "telegram" {
+		t.Fatalf("popular = %v", r.body)
+	}
+	if r := e.do(t, "PUT", "/admin/v1/popular", tok, map[string]any{"services": []string{"telegram", "nope"}}); r.status != 400 {
+		t.Fatalf("unknown slug: %d", r.status)
+	}
+}
+
+func TestAdminSecretSetNeverEchoed(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	r := e.do(t, "PUT", "/admin/v1/secrets/korapay-secret-key", tok, map[string]any{"value": "sk_live_abcdefgh1234"})
+	raw, _ := json.Marshal(r.body)
+	if r.status != 200 || strings.Contains(string(raw), "sk_live_abcdefgh") {
+		t.Fatalf("set = %d %s", r.status, raw)
+	}
+	r = e.do(t, "GET", "/admin/v1/secrets", tok, nil)
+	raw, _ = json.Marshal(r.body)
+	if strings.Contains(string(raw), "sk_live_abcdefgh") || !strings.Contains(string(raw), "1234") {
+		t.Fatalf("list = %s", raw)
+	}
+	var found bool
+	for _, it := range r.body["secrets"].([]any) {
+		m := it.(map[string]any)
+		if m["name"] == "korapay-secret-key" {
+			found = m["set"] == true && strings.HasSuffix(m["masked"].(string), "1234")
+		}
+	}
+	if !found {
+		t.Fatalf("korapay key not listed as set: %s", raw)
+	}
+	var leaked int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_log WHERE detail::text LIKE '%sk_live%'`).Scan(&leaked); err != nil || leaked != 0 {
+		t.Fatalf("secret in audit log (%d, %v)", leaked, err)
+	}
+	if e.auditCount(t, "secret.set") != 1 {
+		t.Fatal("not audited")
+	}
+	if r := e.do(t, "PUT", "/admin/v1/secrets/nope", tok, map[string]any{"value": "abcdefghijk"}); r.status != 404 {
+		t.Fatalf("unknown name: %d", r.status)
+	}
+	if r := e.do(t, "PUT", "/admin/v1/secrets/korapay-secret-key", tok, map[string]any{"value": "short"}); r.status != 400 {
+		t.Fatalf("short: %d", r.status)
+	}
+	if r := e.do(t, "DELETE", "/admin/v1/secrets/korapay-secret-key", tok, nil); r.status != 200 || e.auditCount(t, "secret.delete") != 1 {
+		t.Fatalf("delete: %d", r.status)
+	}
+}
+
+func TestAdminSecretServiceAccountValidated(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	r := e.do(t, "PUT", "/admin/v1/secrets/google-play-service-account", tok, map[string]any{"value": `{"type":"authorized_user","client_email":"a@b","private_key":"k"}`})
+	if r.status != 400 {
+		t.Fatalf("bad service account: %d %v", r.status, r.body)
+	}
+}
+
+func TestAdminFiveSimTestConnection(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	e.fake.SetProfile(fivesim.Profile{Balance: 12000, Rating: 96})
+	r := e.do(t, "POST", "/admin/v1/secrets/fivesim-api-key/test", tok, nil)
+	if r.status != 200 || r.body["ok"] != true || r.body["balance_usd4"] != float64(12000) {
+		t.Fatalf("test = %d %v", r.status, r.body)
+	}
+}

@@ -19,6 +19,7 @@ func (a *api) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/v1/login", a.adminLogin)
 	mux.HandleFunc("POST /admin/v1/logout", a.adminAuthed(a.adminLogout))
 	mux.HandleFunc("GET /admin/v1/dashboard", a.adminAuthed(a.adminDashboard))
+	a.adminSettingsRoutes(mux)
 }
 
 func (a *api) adminReady(w http.ResponseWriter) bool {

@@ -1,6 +1,7 @@
 package catalog_test
 
 import (
+	"errors"
 	"context"
 	"os"
 	"path/filepath"
@@ -273,5 +274,25 @@ func TestRebuildSpansCursorChunks(t *testing.T) {
 	var n int
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM listings`).Scan(&n); err != nil || n != 7000 {
 		t.Fatalf("n=%d err=%v", n, err)
+	}
+}
+
+func TestRefreshKeepsAdminPopularRank(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.refresh(t)
+	if err := catalog.SetPopular(ctx, e.pool, []string{"facebook", "telegram"}); err != nil {
+		t.Fatal(err)
+	}
+	e.refresh(t)
+	ss, err := e.store.Services(ctx, "", true, 20)
+	if err != nil || len(ss) != 2 || ss[0].Slug != "facebook" || ss[1].Slug != "telegram" || *ss[0].PopularRank != 1 {
+		t.Fatalf("popular after refresh = %+v, %v", ss, err)
+	}
+	if err := catalog.SetPopular(ctx, e.pool, []string{"facebook", "no-such-service"}); !errors.Is(err, catalog.ErrUnknownService) {
+		t.Fatalf("unknown slug: %v", err)
+	}
+	if err := catalog.SetPopular(ctx, e.pool, []string{"facebook", "facebook"}); !errors.Is(err, catalog.ErrUnknownService) {
+		t.Fatalf("duplicate slug: %v", err)
 	}
 }

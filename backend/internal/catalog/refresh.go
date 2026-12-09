@@ -116,8 +116,10 @@ func (s *Store) Refresh(ctx context.Context, src PriceSource) (int, error) {
 			if rank > 0 {
 				r = &rank
 			}
+			// The curated rank seeds new services only; after that the
+			// popular list is the admin's (SetPopular) and refresh keeps it.
 			b.Queue(`INSERT INTO services(slug,name,popular_rank) VALUES($1,$2,$3)
-				ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, popular_rank=EXCLUDED.popular_rank`, p, name, r)
+				ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name`, p, name, r)
 		}
 		if err := sendBatch(ctx, tx, b); err != nil {
 			return fmt.Errorf("catalog: upsert countries/services: %w", err)
