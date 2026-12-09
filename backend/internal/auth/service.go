@@ -160,6 +160,9 @@ func (s *Service) newSession(ctx context.Context, userID int64) (Tokens, error) 
 // GoogleSignIn signs in (creating or linking an account as needed) with a Google ID token.
 func (s *Service) GoogleSignIn(ctx context.Context, idToken string) (Tokens, error) {
 	gid, err := s.Google.Verify(ctx, idToken)
+	if errors.Is(err, ErrGoogleUnavailable) {
+		return Tokens{}, ErrGoogleUnavailable
+	}
 	if err != nil || gid.Sub == "" {
 		return Tokens{}, ErrInvalidToken
 	}

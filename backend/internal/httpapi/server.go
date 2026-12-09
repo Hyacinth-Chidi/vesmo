@@ -182,6 +182,8 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusBadRequest, "weak_password", "Password must be 8 to 72 characters.", nil)
 	case errors.Is(err, auth.ErrBadCredentials):
 		writeError(w, http.StatusUnauthorized, "bad_credentials", "Wrong email or password.", nil)
+	case errors.Is(err, auth.ErrGoogleUnavailable):
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "Google sign-in is not available right now.", nil)
 	case errors.Is(err, auth.ErrInvalidToken):
 		writeError(w, http.StatusUnauthorized, "unauthorized", "Please sign in again.", nil)
 	case errors.Is(err, auth.ErrInvalidCode):

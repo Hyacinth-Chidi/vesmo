@@ -315,6 +315,20 @@ func TestBadJSONIsBadRequest(t *testing.T) {
 	}
 }
 
+type unconfiguredGoogle struct{}
+
+func (unconfiguredGoogle) Verify(context.Context, string) (auth.GoogleIdentity, error) {
+	return auth.GoogleIdentity{}, auth.ErrGoogleUnavailable
+}
+
+func TestGoogleNotConfiguredIsUnavailable(t *testing.T) {
+	e := setup(t, func(d *httpapi.Deps) { d.Auth.Google = unconfiguredGoogle{} })
+	r := e.do(t, "POST", "/v1/auth/google", "", map[string]string{"id_token": "x"})
+	if r.status != 503 || errCode(r) != "unavailable" {
+		t.Fatalf("%d %v", r.status, r.body)
+	}
+}
+
 func TestPanicReturnsInternal(t *testing.T) {
 	e := setup(t, func(d *httpapi.Deps) { d.Catalog = nil }) // nil store → handler panics
 	r := e.do(t, "GET", "/v1/catalog/services", "", nil)

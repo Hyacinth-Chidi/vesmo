@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"google.golang.org/api/idtoken"
 )
@@ -20,12 +21,32 @@ type IDTokenVerifier interface {
 
 // GoogleIDTokenVerifier validates tokens against Google's keys for any of the
 // configured audiences (OAuth client IDs).
-type GoogleIDTokenVerifier struct{ Audiences []string }
+// GoogleIDTokenVerifier validates Google ID tokens against the app's OAuth
+// client IDs. AudiencesFunc, when set, is consulted on every call (the IDs are
+// admin-managed settings); otherwise the fixed Audiences are used.
+type GoogleIDTokenVerifier struct {
+	Audiences     []string
+	AudiencesFunc func(context.Context) ([]string, error)
+}
+
+// ErrGoogleUnavailable means Google sign-in is not configured yet.
+var ErrGoogleUnavailable = errors.New("auth: google sign-in is not configured")
 
 // Verify implements IDTokenVerifier.
 func (v GoogleIDTokenVerifier) Verify(ctx context.Context, idToken string) (GoogleIdentity, error) {
-	var last error = errors.New("auth: no google audiences configured")
-	for _, aud := range v.Audiences {
+	auds := v.Audiences
+	if v.AudiencesFunc != nil {
+		a, err := v.AudiencesFunc(ctx)
+		if err != nil {
+			return GoogleIdentity{}, fmt.Errorf("%w: %v", ErrGoogleUnavailable, err)
+		}
+		auds = a
+	}
+	if len(auds) == 0 {
+		return GoogleIdentity{}, ErrGoogleUnavailable
+	}
+	var last error
+	for _, aud := range auds {
 		p, err := idtoken.Validate(ctx, idToken, aud)
 		if err != nil {
 			last = err
