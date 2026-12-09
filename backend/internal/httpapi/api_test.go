@@ -377,3 +377,30 @@ func TestRefreshNotRateLimited(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicPacks(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, sort, play_product_id, play_kobo) VALUES
+		('Big', 2000, 1000000, 2, 'pack_2000', 1150000),
+		('Starter', 500, 300000, 1, NULL, NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, active) VALUES ('Old', 100, 100000, false)`); err != nil {
+		t.Fatal(err)
+	}
+	r := e.do(t, "GET", "/v1/packs", "", nil)
+	list, _ := r.body["packs"].([]any)
+	if r.status != 200 || len(list) != 2 {
+		t.Fatalf("packs = %d %v", r.status, r.body)
+	}
+	first := list[0].(map[string]any)
+	if first["name"] != "Starter" || first["play"] != nil || first["korapay_kobo"] != float64(300000) {
+		t.Fatalf("first = %v", first)
+	}
+	second := list[1].(map[string]any)
+	play, _ := second["play"].(map[string]any)
+	if play["product_id"] != "pack_2000" || play["kobo"] != float64(1150000) {
+		t.Fatalf("second = %v", second)
+	}
+}

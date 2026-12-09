@@ -54,6 +54,8 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /v1/catalog/services", a.services)
 	mux.HandleFunc("GET /v1/catalog/services/{slug}/countries", a.countries)
 
+	mux.HandleFunc("GET /v1/packs", a.packs)
+
 	mux.HandleFunc("POST /v1/auth/register", lim(a.register))
 	mux.HandleFunc("POST /v1/auth/login", lim(a.login))
 	mux.HandleFunc("POST /v1/auth/google", lim(a.google))
