@@ -21,6 +21,8 @@ import (
 // FiveSimAPIKey is the secret name of the 5SIM API key.
 const FiveSimAPIKey = "fivesim_api_key"
 
+var randRead = rand.Read
+
 const cacheTTL = 30 * time.Second
 
 const minValueLen = 8

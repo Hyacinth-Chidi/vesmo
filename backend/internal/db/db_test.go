@@ -74,3 +74,24 @@ func TestWithTxRollbackOnPanic(t *testing.T) {
 		t.Fatalf("rows = %d, want 0", n)
 	}
 }
+
+func TestPlan1BSchema(t *testing.T) {
+	pool := dbtest.New(t)
+	ctx := context.Background()
+	for _, tbl := range []string{"packs", "payments", "webhook_events", "admins", "admin_sessions", "audit_log", "alerts", "fx_history"} {
+		var ok bool
+		if err := pool.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, tbl).Scan(&ok); err != nil || !ok {
+			t.Errorf("table %s missing (%v)", tbl, err)
+		}
+	}
+	var fee int
+	if err := pool.QueryRow(ctx, `SELECT korapay_fee_bp FROM settings`).Scan(&fee); err != nil || fee != 200 {
+		t.Fatalf("korapay_fee_bp = %d, %v", fee, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo) VALUES ('x', 10, 15050)`); err == nil {
+		t.Fatal("non-whole-naira pack accepted")
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, play_product_id) VALUES ('x', 10, 15000, 'p')`); err == nil {
+		t.Fatal("play product without play price accepted")
+	}
+}

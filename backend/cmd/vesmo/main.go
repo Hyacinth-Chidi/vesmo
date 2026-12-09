@@ -40,8 +40,9 @@ const usage = `usage: vesmo <command>
   settings markup <service> <percent>|--clear
   credits grant --email E --credits N --reason R   (testing until payments exist)
   secrets set <name>            read a value from stdin and store it encrypted
-                                names: fivesim-api-key, google-client-ids,
-                                       smtp-host, smtp-user, smtp-pass, smtp-from
+                                names: fivesim-api-key, korapay-secret-key,
+                                       google-play-service-account, firebase-service-account,
+                                       google-client-ids, smtp-host, smtp-user, smtp-pass, smtp-from
   secrets show                  masked values and update times
   secrets keygen                print a new SETTINGS_ENCRYPTION_KEY
 `
@@ -179,7 +180,7 @@ func isNotSet(err error) bool { return errors.Is(err, secrets.ErrNotSet) }
 // googleClientIDs reads the admin-managed Google OAuth client IDs per call.
 func googleClientIDs(sec *secrets.Store) func(context.Context) ([]string, error) {
 	return func(ctx context.Context) ([]string, error) {
-		v, err := sec.Get(ctx, "google_client_ids")
+		v, err := sec.Get(ctx, secrets.GoogleClientIDs)
 		if errors.Is(err, secrets.ErrNotSet) {
 			return nil, nil
 		}

@@ -80,3 +80,39 @@ func FormatUSD4(v USD4) string {
 	}
 	return fmt.Sprintf("%s%d.%04d", neg, u/10000, u%10000)
 }
+
+// ParseNaira parses a non-negative naira amount with at most 2 decimals
+// ("3000", "3000.5", "3000.50") into kobo, exactly.
+func ParseNaira(s string) (Kobo, error) {
+	intPart, frac, hasDot := strings.Cut(s, ".")
+	if intPart == "" || (hasDot && frac == "") || len(frac) > 2 || !allDigits(intPart) || !allDigits(frac) {
+		return 0, errInvalid
+	}
+	var n int64
+	for _, c := range intPart {
+		d := int64(c - '0')
+		if n > (math.MaxInt64-d)/10 {
+			return 0, errOverflow
+		}
+		n = n*10 + d
+	}
+	if n > math.MaxInt64/100-1 {
+		return 0, errOverflow
+	}
+	for len(frac) < 2 {
+		frac += "0"
+	}
+	f := int64(frac[0]-'0')*10 + int64(frac[1]-'0')
+	return Kobo(n*100 + f), nil
+}
+
+// FormatNaira renders k as naira with exactly 2 decimals, e.g. "3000.50".
+func FormatNaira(k Kobo) string {
+	neg := ""
+	u := uint64(k)
+	if k < 0 {
+		neg = "-"
+		u = -u
+	}
+	return fmt.Sprintf("%s%d.%02d", neg, u/100, u%100)
+}

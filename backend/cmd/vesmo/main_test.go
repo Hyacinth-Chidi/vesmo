@@ -15,6 +15,7 @@ import (
 	"vesmo/internal/dbtest"
 	"vesmo/internal/fivesim"
 	"vesmo/internal/fivesim/fivesimtest"
+	"vesmo/internal/secrets"
 )
 
 const sample = "../../internal/fivesim/testdata/prices_sample.json"
@@ -192,5 +193,11 @@ func TestSecretsKeygen(t *testing.T) {
 	out := cli(t, map[string]string{}, "", "secrets", "keygen")
 	if len(strings.TrimSpace(out)) != 44 {
 		t.Fatalf("keygen %q", out)
+	}
+}
+
+func TestCLISecretNamesFromPackage(t *testing.T) {
+	if secrets.Names["korapay-secret-key"] != "korapay_secret_key" {
+		t.Fatal("korapay-secret-key missing from secrets.Names")
 	}
 }

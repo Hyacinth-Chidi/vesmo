@@ -40,6 +40,22 @@ func newOrder(t *testing.T, pool *pgxpool.Pool, uid int64) *int64 {
 	return &id
 }
 
+// newPayment inserts a bare payment row (ledger_entries.payment_id references payments).
+func newPayment(t *testing.T, pool *pgxpool.Pool, uid int64) *int64 {
+	t.Helper()
+	ctx := context.Background()
+	var pack, id int64
+	if err := pool.QueryRow(ctx, `INSERT INTO packs (name, credits, korapay_kobo) VALUES ('p', 1, 10000) RETURNING id`).Scan(&pack); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO payments (reference, user_id, provider, pack_id, pack_credits, expected_kobo, std_credits, std_kobo, status)
+		 VALUES (gen_random_uuid()::text, $1, 'korapay', $2, 1, 10000, 1, 10000, 'succeeded') RETURNING id`, uid, pack).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return &id
+}
+
 func post(t *testing.T, pool *pgxpool.Pool, e ledger.Entry) (money.Credits, error) {
 	t.Helper()
 	var bal money.Credits
@@ -107,7 +123,7 @@ func TestReversalMayGoNegative(t *testing.T) {
 	pool := dbtest.New(t)
 	u := newUser(t, pool, "a@x.com")
 	post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindBonus, Amount: 10})
-	bal, err := post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindReversal, Amount: -30, PaymentID: i64(9)})
+	bal, err := post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindReversal, Amount: -30, PaymentID: newPayment(t, pool, u)})
 	if err != nil || bal != -20 {
 		t.Fatalf("bal=%d err=%v", bal, err)
 	}
@@ -226,8 +242,8 @@ func TestCreditsAllowedOnNegativeBalance(t *testing.T) {
 		err  error
 	}{
 		{ledger.Entry{UserID: u, Kind: ledger.KindBonus, Amount: 10}, 10, nil},
-		{ledger.Entry{UserID: u, Kind: ledger.KindReversal, Amount: -30, PaymentID: i64(9)}, -20, nil},
-		{ledger.Entry{UserID: u, Kind: ledger.KindTopup, Amount: 5, PaymentID: i64(10)}, -15, nil},
+		{ledger.Entry{UserID: u, Kind: ledger.KindReversal, Amount: -30, PaymentID: newPayment(t, pool, u)}, -20, nil},
+		{ledger.Entry{UserID: u, Kind: ledger.KindTopup, Amount: 5, PaymentID: newPayment(t, pool, u)}, -15, nil},
 		{ledger.Entry{UserID: u, Kind: ledger.KindRefund, Amount: 5, OrderID: newOrder(t, pool, u)}, -10, nil},
 		{ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -1, OrderID: newOrder(t, pool, u)}, 0, ledger.ErrInsufficient},
 		{ledger.Entry{UserID: u, Kind: ledger.KindAdjustment, Amount: -1, AdminID: i64(1), Reason: "x"}, 0, ledger.ErrInsufficient},

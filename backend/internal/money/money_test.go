@@ -52,3 +52,26 @@ func TestFormatUSD4(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestParseNaira(t *testing.T) {
+	ok := map[string]Kobo{"3000": 300000, "3000.5": 300050, "3000.50": 300050, "0.01": 1, "0": 0}
+	for in, want := range ok {
+		got, err := ParseNaira(in)
+		if err != nil || got != want {
+			t.Errorf("ParseNaira(%q) = %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"3000.505", "-1", "", "1e3", ".5", "5.", "1,000"} {
+		if _, err := ParseNaira(in); err == nil {
+			t.Errorf("ParseNaira(%q) accepted", in)
+		}
+	}
+}
+
+func TestFormatNaira(t *testing.T) {
+	for k, want := range map[Kobo]string{300050: "3000.50", 300000: "3000.00", 1: "0.01", 0: "0.00", -150: "-1.50"} {
+		if got := FormatNaira(k); got != want {
+			t.Errorf("FormatNaira(%d) = %q, want %q", k, got, want)
+		}
+	}
+}

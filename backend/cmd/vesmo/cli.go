@@ -247,18 +247,6 @@ func creditsCmd(ctx context.Context, pool *pgxpool.Pool, args []string, out io.W
 	return nil
 }
 
-// secretNames maps CLI names to stored setting names.
-var secretNames = map[string]string{
-	"fivesim-api-key":   secrets.FiveSimAPIKey,
-	"google-client-ids": "google_client_ids",
-	"smtp-host":         "smtp_host",
-	"smtp-user":         "smtp_user",
-	"smtp-pass":         "smtp_pass",
-	"smtp-from":         "smtp_from",
-}
-
-var secretOrder = []string{"fivesim-api-key", "google-client-ids", "smtp-host", "smtp-user", "smtp-pass", "smtp-from"}
-
 func secretsCmd(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, args []string, in io.Reader, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("usage: vesmo secrets set <name>|show|keygen")
@@ -275,30 +263,35 @@ func secretsCmd(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, args
 		if len(args) != 2 {
 			return errors.New("usage: vesmo secrets set <name>   (value is read from stdin)")
 		}
-		name, ok := secretNames[strings.ReplaceAll(args[1], "_", "-")]
+		name, ok := secrets.Names[strings.ReplaceAll(args[1], "_", "-")]
 		if !ok {
-			return fmt.Errorf("unknown secret %q; known: %s", args[1], strings.Join(secretOrder, ", "))
+			return fmt.Errorf("unknown secret %q; known: %s", args[1], strings.Join(secrets.Order, ", "))
 		}
 		raw, err := io.ReadAll(io.LimitReader(in, 64<<10))
 		if err != nil {
 			return err
 		}
 		value := strings.TrimSpace(string(raw))
+		if secrets.IsServiceAccount(name) {
+			if err := secrets.ValidateServiceAccount(value); err != nil {
+				return err
+			}
+		}
 		if err := store.Set(ctx, name, value, "cli"); err != nil {
 			return err
 		}
 		fmt.Fprintf(out, "%s saved\n", args[1])
 		return nil
 	case "show":
-		for _, cli := range secretOrder {
-			masked, at, err := store.Masked(ctx, secretNames[cli])
+		for _, cli := range secrets.Order {
+			masked, at, err := store.Masked(ctx, secrets.Names[cli])
 			switch {
 			case errors.Is(err, secrets.ErrNotSet):
-				fmt.Fprintf(out, "%-18s (not set)\n", cli)
+				fmt.Fprintf(out, "%-28s (not set)\n", cli)
 			case err != nil:
 				return err
 			default:
-				fmt.Fprintf(out, "%-18s %s  updated %s\n", cli, masked, at.UTC().Format(time.RFC3339))
+				fmt.Fprintf(out, "%-28s %s  updated %s\n", cli, masked, at.UTC().Format(time.RFC3339))
 			}
 		}
 		return nil
