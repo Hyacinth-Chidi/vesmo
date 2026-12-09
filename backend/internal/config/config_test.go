@@ -73,3 +73,14 @@ func TestRejectsBadValues(t *testing.T) {
 		}
 	}
 }
+
+func TestKorapayBaseURL(t *testing.T) {
+	c, err := LoadFrom(env(map[string]string{"DATABASE_URL": "postgres://x"}))
+	if err != nil || c.KorapayBaseURL != "https://api.korapay.com" {
+		t.Fatalf("default = %q, %v", c.KorapayBaseURL, err)
+	}
+	c, err = LoadFrom(env(map[string]string{"DATABASE_URL": "postgres://x", "KORAPAY_BASE_URL": "http://127.0.0.1:9"}))
+	if err != nil || c.KorapayBaseURL != "http://127.0.0.1:9" {
+		t.Fatalf("override = %q, %v", c.KorapayBaseURL, err)
+	}
+}

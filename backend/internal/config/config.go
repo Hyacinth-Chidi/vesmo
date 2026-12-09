@@ -18,6 +18,7 @@ type Config struct {
 	HTTPAddr              string
 	FiveSimBaseURL        string
 	FiveSimRPS            float64
+	KorapayBaseURL        string
 	JWTSecret             string
 	SettingsEncryptionKey string
 
@@ -41,6 +42,7 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		DatabaseURL:           getenv("DATABASE_URL"),
 		HTTPAddr:              or(getenv("HTTP_ADDR"), "127.0.0.1:8080"),
 		FiveSimBaseURL:        or(getenv("FIVESIM_BASE_URL"), "https://5sim.net/v1"),
+		KorapayBaseURL:        or(getenv("KORAPAY_BASE_URL"), "https://api.korapay.com"),
 		JWTSecret:             getenv("JWT_SECRET"),
 		SettingsEncryptionKey: getenv("SETTINGS_ENCRYPTION_KEY"),
 	}
