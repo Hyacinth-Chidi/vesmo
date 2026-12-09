@@ -16,6 +16,7 @@ import (
 	"vesmo/internal/catalog"
 	"vesmo/internal/ledger"
 	"vesmo/internal/orders"
+	"vesmo/internal/payments"
 	"vesmo/internal/ratelimit"
 )
 
@@ -25,8 +26,10 @@ type Deps struct {
 	Catalog *catalog.Store
 	Auth    *auth.Service
 	Orders  *orders.Service
-	DB      *pgxpool.Pool
-	Log     *slog.Logger
+	// Payments is optional; payment endpoints answer 503 without it.
+	Payments *payments.Service
+	DB       *pgxpool.Pool
+	Log      *slog.Logger
 
 	// AuthLimiter limits the guessable /v1/auth/* routes per client IP (not
 	// refresh/logout, whose tokens cannot be guessed); nil means a burst of 20,
@@ -55,6 +58,11 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /v1/catalog/services/{slug}/countries", a.countries)
 
 	mux.HandleFunc("GET /v1/packs", a.packs)
+	mux.HandleFunc("POST /v1/payments/korapay", a.authed(a.startKorapay))
+	mux.HandleFunc("GET /v1/payments/korapay/return", a.korapayReturn)
+	mux.HandleFunc("GET /v1/payments/{id}", a.authed(a.getPayment))
+	mux.HandleFunc("POST /v1/payments/{id}/check", a.authed(a.checkPayment))
+	mux.HandleFunc("POST /v1/webhooks/korapay", a.korapayWebhook)
 
 	mux.HandleFunc("POST /v1/auth/register", lim(a.register))
 	mux.HandleFunc("POST /v1/auth/login", lim(a.login))
@@ -220,6 +228,14 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusConflict, "not_active", "That isn't possible for this order now.", nil)
 	case errors.Is(err, orders.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
+	case errors.Is(err, payments.ErrEmailUnverified):
+		writeError(w, http.StatusForbidden, "email_unverified", "Verify your email address before buying credits.", nil)
+	case errors.Is(err, payments.ErrBlocked):
+		writeError(w, http.StatusForbidden, "blocked", "This account is blocked.", nil)
+	case errors.Is(err, payments.ErrNotFound), errors.Is(err, payments.ErrPackNotFound):
+		writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
+	case errors.Is(err, payments.ErrUnavailable):
+		writeError(w, http.StatusServiceUnavailable, "unavailable", "Payments are temporarily unavailable. Please try again shortly.", nil)
 	case errors.Is(err, orders.ErrBadRequest):
 		writeError(w, http.StatusBadRequest, "bad_request", "Invalid request.", nil)
 	default:
