@@ -1,7 +1,8 @@
 # Vesmo backend
 
-One Go binary: the customer API, the background workers (catalogue refresher,
-order poller, reconciler) and a few operator commands.
+One Go binary: the customer API (`/v1`), the admin API (`/admin/v1`), the
+background workers (catalogue refresher, order poller, reconciler, payments
+worker) and a few operator commands.
 
 Design: [`docs/superpowers/specs/2026-12-08-vesmo-design.md`](../docs/superpowers/specs/2026-12-08-vesmo-design.md).
 5SIM API notes: [`docs/5sim-api-reference.md`](../docs/5sim-api-reference.md).
@@ -20,6 +21,7 @@ stored encrypted in the database**, never an environment variable.
 | `HTTP_ADDR` | `127.0.0.1:8080` | nginx proxies to this |
 | `FIVESIM_BASE_URL` | `https://5sim.net/v1` | |
 | `FIVESIM_RPS` | `20` | must be > 0; 5SIM bans at 100/s |
+| `KORAPAY_BASE_URL` | `https://api.korapay.com` | test vs live mode follows the key, not the URL |
 | `CATALOG_REFRESH` | `10m` | |
 | `POLL_INTERVAL` | `4s` | |
 | `RECOVER_EVERY` | `1m` | settle orders interrupted mid-purchase |
@@ -40,14 +42,60 @@ vesmo settings markup whatsapp 40         # per-service markup (or --clear)
 vesmo secrets set fivesim-api-key < key.txt   # value from stdin, never a flag
 vesmo secrets show                        # masked
 vesmo serve
-vesmo credits grant --email a@x.com --credits 1000 --reason "test"   # until payments exist
+vesmo credits grant --email a@x.com --credits 1000 --reason "test"   # testing only
+vesmo admin create --email you@example.com < password.txt   # first admin; prints an authenticator link once
+vesmo admin reset-totp --email you@example.com              # lost phone: new link, all sessions signed out
+vesmo admin disable --email you@example.com
 ```
 
-Secret names: `fivesim-api-key`, `google-client-ids` (comma-separated),
+Secret names: `fivesim-api-key`, `korapay-secret-key`,
+`google-play-service-account` and `firebase-service-account` (the whole
+service-account JSON key file), `google-client-ids` (comma-separated),
 `smtp-host` (`host` or `host:port`, default port 587), `smtp-user`,
 `smtp-pass`, `smtp-from`. Until `smtp-host` is set, emails (verification and
-reset codes) are only written to the log — dev only. The admin panel will
-replace these commands for day-to-day use.
+reset codes, owner alerts) are only written to the log — dev only. Day to day,
+set them in the admin panel (`PUT /admin/v1/secrets/{name}`); every change is
+audit-logged and takes effect within 30 seconds.
+
+## Admin API
+
+`/admin/v1/*` — sign in with email + password + the 6-digit authenticator code
+(`POST /admin/v1/login`), then send `Authorization: Bearer <token>`. Sessions
+last 12 hours; 5 failed sign-ins lock the account for 15 minutes; a code works
+once. nginx must proxy `admin.vesmo.techfamz.com/admin/v1/` to this binary so
+the admin panel is same-origin (no CORS), and must set `X-Real-IP` (it is only
+trusted from 127.0.0.1).
+
+## Payments setup (owner)
+
+Settings (admin → settings): `public_api_url` (e.g.
+`https://api.vesmo.techfamz.com`), `owner_alert_email`, fee rates
+(`korapay_fee_bp`, `google_external_fee_bp`, `play_fee_bp` — defaults 2%, 11%,
+15% are placeholders: use the real rates), `play_package_name`,
+`rtdn_audience`, `rtdn_service_account`.
+
+- **Korapay:** set `korapay-secret-key`; in the Korapay dashboard set the
+  webhook URL to `https://api.vesmo.techfamz.com/v1/webhooks/korapay`. Credits
+  are granted only after the backend re-queries the charge; a sweeper re-checks
+  pending payments every 5 minutes.
+- **Google Play:** create one consumable product per pack (its ID and ₦ price
+  go on the pack), set `google-play-service-account` (Play Console → API
+  access; needs "View financial data" and "Manage orders"), and create a
+  Pub/Sub **push** subscription with authentication to
+  `https://api.vesmo.techfamz.com/v1/webhooks/play`; put its audience and
+  service-account email in the settings above.
+- **Billing choice:** Korapay purchases started with Google's
+  `external_transaction_token` are reported to Google automatically (within
+  the 24-hour deadline; alerts after 12 hours). Tax is reported as ₦0 —
+  confirm the VAT treatment before launch.
+- **Push:** set `firebase-service-account` (Firebase → project settings →
+  service accounts).
+
+The Android app must (Plan 3): set `obfuscatedAccountId` to the customer's
+`public_id` on every Play purchase, send the billing-choice
+`externalTransactionToken` with `POST /v1/payments/korapay`, and register its
+FCM token with `POST /v1/me/push-tokens` (Android notification channel
+`codes`).
 
 Nothing is sold until the exchange rate and credit value are set: with
 unconfigured settings the catalogue has no listings.
@@ -61,6 +109,6 @@ export TEST_DATABASE_URL='postgres://USER:PASS@localhost:5432/vesmo_test?sslmode
 go vet ./... && go test ./...
 ```
 
-Without `TEST_DATABASE_URL` the database tests are skipped. The 5SIM API is
-replaced by a local fake (`internal/fivesim/fivesimtest`); no test calls the
-real 5SIM.
+Without `TEST_DATABASE_URL` the database tests are skipped. 5SIM, Korapay,
+Google Play and Firebase are replaced by local fakes; no test calls a real
+provider.

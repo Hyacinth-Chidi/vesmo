@@ -19,15 +19,19 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"vesmo/internal/admin"
 	"vesmo/internal/auth"
 	"vesmo/internal/catalog"
 	"vesmo/internal/config"
 	"vesmo/internal/db"
 	"vesmo/internal/fivesim"
 	"vesmo/internal/httpapi"
+	"vesmo/internal/korapay"
 	"vesmo/internal/mail"
 	"vesmo/internal/notify"
 	"vesmo/internal/orders"
+	"vesmo/internal/payments"
+	"vesmo/internal/playstore"
 	"vesmo/internal/secrets"
 )
 
@@ -123,19 +127,42 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 		return sec.Get(ctx, secrets.FiveSimAPIKey)
 	}, cfg.FiveSimRPS, nil)
 	store := &catalog.Store{DB: pool}
-	alerter := &notify.LogAlerter{Log: log}
-	osvc := &orders.Service{DB: pool, Catalog: store, FiveSim: client, Notify: notify.LogNotifier{Log: log},
+	mailer := mail.SettingsMailer{Get: sec.Get, IsNotSet: isNotSet, Fallback: mail.LogMailer{Log: log}}
+	alerter := &notify.DBAlerter{DB: pool, Mail: mailer, Log: log, OwnerEmail: func(ctx context.Context) (string, error) {
+		c, err := payments.LoadConfig(ctx, pool)
+		return c.OwnerAlertEmail, err
+	}}
+	pusher := &notify.FCMNotifier{DB: pool, Log: log, Creds: func(ctx context.Context) (string, error) {
+		return sec.Get(ctx, secrets.FirebaseServiceAccount)
+	}}
+	osvc := &orders.Service{DB: pool, Catalog: store, FiveSim: client, Notify: pusher,
 		Alert: alerter, Now: time.Now, Log: log}
 	asvc := &auth.Service{
-		DB: pool,
-		Mail: mail.SettingsMailer{Get: sec.Get, IsNotSet: isNotSet,
-			Fallback: mail.LogMailer{Log: log}},
+		DB:        pool,
+		Mail:      mailer,
 		Google:    auth.GoogleIDTokenVerifier{AudiencesFunc: googleClientIDs(sec)},
 		JWTSecret: []byte(cfg.JWTSecret),
 		Now:       time.Now,
 		Log:       log,
 	}
-	handler := httpapi.New(httpapi.Deps{Catalog: store, Auth: asvc, Orders: osvc, DB: pool, Log: log})
+	psvc := &payments.Service{
+		DB: pool,
+		Korapay: &korapay.Client{BaseURL: cfg.KorapayBaseURL, SecretKey: func(ctx context.Context) (string, error) {
+			return sec.Get(ctx, secrets.KorapaySecretKey)
+		}},
+		Play: &playstore.Client{Secrets: sec, Package: func(ctx context.Context) (string, error) {
+			c, err := payments.LoadConfig(ctx, pool)
+			return c.PlayPackage, err
+		}},
+		Push:    payments.IDTokenVerifier{},
+		Secrets: sec,
+		Alert:   alerter,
+		Now:     time.Now,
+		Log:     log,
+	}
+	adm := &admin.Service{DB: pool, Secrets: sec, Now: time.Now}
+	handler := httpapi.New(httpapi.Deps{Catalog: store, Auth: asvc, Orders: osvc, Payments: psvc, DB: pool, Log: log,
+		Admin: adm, Secrets: sec})
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
@@ -159,6 +186,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 	}
 	start("catalog refresher", (&catalog.Refresher{Store: store, Src: client, Every: cfg.CatalogRefresh, Log: log}).Run)
 	start("order poller", (&orders.Poller{Svc: osvc, Every: cfg.PollInterval, Log: log}).Run)
+	start("payments worker", (&payments.Worker{Svc: psvc, Log: log}).Run)
 	recon := &orders.Reconciler{Svc: osvc, Log: log}
 	start("reconciler", func(ctx context.Context) error {
 		return recon.Run(ctx, cfg.RecoverEvery, cfg.ReconcileEvery, cfg.BalanceCheckEvery, cfg.LedgerCheckEvery)
@@ -181,6 +209,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 	}
 	stopWorkers()
 	wg.Wait()
+	pusher.Wait()
 	return result
 }
 
