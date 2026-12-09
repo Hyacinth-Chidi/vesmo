@@ -3,7 +3,7 @@
 **Date:** 2026-12-08
 **Status:** draft for owner approval
 **App name:** Vesmo (Play Store title: "Vesmo – Virtual SMS Numbers")
-**Domain:** virtualsms.app
+**Domain:** a subdomain of the owner's existing domain **techfamz.com** (owner, 2026-12-09; replaces virtualsms.app). Exact hostnames are confirmed at deployment.
 **Companion reference:** [docs/5sim-api-reference.md](../../5sim-api-reference.md). Exact 5SIM endpoints, fields, statuses, errors and limits, plus what the live API returned on 2026-12-08.
 
 Items marked **(call)** are decisions made during design that the owner did not state directly. The owner can overturn any of them.
@@ -100,9 +100,9 @@ Admin (static files) ┘                      │   ├──▶ Korapay API    
 ```
 
 Hostnames **(call):**
-- `api.virtualsms.app`: the Go API
-- `admin.virtualsms.app`: the static admin panel, served by nginx
-- `virtualsms.app`: a simple landing page with a Play Store link, terms and privacy (required by Google Play)
+- `api.vesmo.techfamz.com`: the Go API
+- `admin.vesmo.techfamz.com`: the static admin panel, served by nginx; nginx also proxies `/admin/v1/` on this host to the Go binary, so the admin API is same-origin
+- `vesmo.techfamz.com`: a simple landing page with a Play Store link, terms and privacy (required by Google Play)
 
 Inside the Go binary there are five long-running parts:
 1. **HTTP API:** public catalogue, customer endpoints, admin endpoints, Korapay webhook.
@@ -356,7 +356,7 @@ Visual design is left for a later design pass with the owner.
 ## 12. Deployment
 
 - **Go binary** as a systemd service with a memory limit. **PostgreSQL**: reuse an existing server if present, otherwise a lean install. **Nightly `pg_dump` backups** copied off the VPS **(call)**.
-- **nginx** (already on the VPS) serves this project too (owner). It reverse-proxies `api.virtualsms.app` to the Go binary and serves the static admin and landing page.
+- **nginx** (already on the VPS) serves this project too (owner). It reverse-proxies `api.vesmo.techfamz.com` to the Go binary and serves the static admin and landing page.
   - `.app` domains require HTTPS, so certificates are needed for every hostname (e.g. Let's Encrypt via certbot).
   - Details are settled at deployment time.
 - **Provider keys are database-managed (owner).**
@@ -409,13 +409,13 @@ The results update the reference doc. If they contradict §8 or §9, the design 
 - The exact rule for choosing the displayed success rate per service and country (§6).
 - Email provider for verification and reset (any transactional provider, or SMTP).
 - Alert channel for the owner (email at minimum; a Telegram bot is a nice addition).
-- Landing page content and styling for virtualsms.app (minimal: app link, terms, privacy).
+- Landing page content and styling for vesmo.techfamz.com (minimal: app link, terms, privacy).
 - Service icon set.
 
 ## 16. Calls made in this design (please check)
 
 - PostgreSQL as the database (reuse the existing one if present).
-- Hostnames: `api.`, `admin.`, and a landing page on `virtualsms.app`.
+- Hostnames: `api.`, `admin.`, and a landing page on `vesmo.techfamz.com` (subdomains of the owner's techfamz.com).
 - Catalogue refresh every 10 min with stream decoding; poll every ~4 s; 20 req/s shared limiter.
 - One offer per service and country, chosen automatically, bought with `operator=any` + `maxPrice`.
 - Minimum price and minimum-success-rate settings.
