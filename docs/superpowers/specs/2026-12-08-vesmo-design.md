@@ -3,7 +3,7 @@
 **Date:** 2026-12-08
 **Status:** draft for owner approval
 **App name:** Vesmo (Play Store title: "Vesmo – Virtual SMS Numbers")
-**Domain:** a subdomain of the owner's existing domain **techfamz.com** (owner, 2026-12-09; replaces virtualsms.app). Exact hostnames are confirmed at deployment.
+**Domain:** a subdomain of the owner's existing domain **techfamz.com** (owner, 2026-12-09; replaces virtualsms.app). Hostnames confirmed by the owner on 2026-12-09: `vesmo.techfamz.com`, `api.vesmo.techfamz.com`, `admin.vesmo.techfamz.com`.
 **Companion reference:** [docs/5sim-api-reference.md](../../5sim-api-reference.md). Exact 5SIM endpoints, fields, statuses, errors and limits, plus what the live API returned on 2026-12-08.
 
 Items marked **(call)** are decisions made during design that the owner did not state directly. The owner can overturn any of them.
@@ -99,7 +99,7 @@ Admin (static files) ┘                      │   ├──▶ Korapay API    
                                         PostgreSQL
 ```
 
-Hostnames **(call):**
+Hostnames **(owner-confirmed 2026-12-09):**
 - `api.vesmo.techfamz.com`: the Go API
 - `admin.vesmo.techfamz.com`: the static admin panel, served by nginx; nginx also proxies `/admin/v1/` on this host to the Go binary, so the admin API is same-origin
 - `vesmo.techfamz.com`: a simple landing page with a Play Store link, terms and privacy (required by Google Play)

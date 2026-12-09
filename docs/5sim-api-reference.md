@@ -135,7 +135,7 @@ Four real purchases of the cheapest offer (usa / aol / any operator, $0.0081 eac
 | **Rating** | 96 before and after (1 cancel, 1 ban, 1 timeout). | Small numbers of cancels don't move it. The threshold is still unknown. |
 | **User-Agent** | Go's default client works for `/guest/*` and `/user/*`. Python-urllib's default is blocked (Cloudflare 1010). | No custom User-Agent needed. |
 
-Balance and prices are in the same unit as the public price list (WhatsApp 0.06–10.70 ⇒ USD). The account showed **1.2000** after a top-up the owner made as $2. Confirm on the 5SIM dashboard whether a deposit fee was taken.
+Balance and prices are in the same unit as the public price list (WhatsApp 0.06–10.70 ⇒ USD). The account showed **1.2000**: the owner confirmed (2026-12-09) the top-up was less than $2, so no deposit fee was taken and the balance is plain USD.
 
 ### Still unverified
 
