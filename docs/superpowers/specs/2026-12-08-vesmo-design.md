@@ -360,7 +360,12 @@ Visual design is left for a later design pass with the owner.
   - `.app` domains require HTTPS, so certificates are needed for every hostname (e.g. Let's Encrypt via certbot).
   - Details are settled at deployment time.
 - **Provider keys are database-managed (owner).**
-  - The 5SIM API key, Korapay keys and Google Play / Firebase credentials are **system settings** stored in the database, set from the admin panel (§11.3).
+  - **Every external service credential is a system setting** stored in the database and set from the admin panel (§11.3), so it can be changed without touching the server (owner). That covers:
+    - the 5SIM API key
+    - Korapay keys
+    - Google Play and Firebase credentials
+    - the Google sign-in client IDs
+    - the email (SMTP) server login
   - They are encrypted with AES-256-GCM before storage, so a database backup or leak does not expose them.
   - **If no 5SIM key is set yet:** the catalogue still works, because 5SIM's price list is public. Buying is refused with "temporarily unavailable" and the owner is alerted.
 - **Only three values stay in the server's environment**, because the server needs them before it can read the database:

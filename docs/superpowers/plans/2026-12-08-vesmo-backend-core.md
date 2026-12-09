@@ -888,8 +888,12 @@ Extend `FiveSim` with `Profile(ctx) (fivesim.Profile, error)`.
 | `SETTINGS_ENCRYPTION_KEY` | required; base64 of 32 bytes (unlocks DB-stored provider keys) |
 
 There is **no** `FIVESIM_API_KEY` env var. The key lives in the `secrets` table (Task 2b).
-| `GOOGLE_CLIENT_IDS` | comma-separated; Google sign-in is disabled if empty |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | LogMailer used if `SMTP_HOST` is empty |
+
+**Owner rule: every external service credential is admin-managed in the database, never in env.** The Google sign-in client IDs and the SMTP login are therefore also secrets, read per use:
+- `google_client_ids`: comma-separated. Google sign-in returns `unavailable` while it is empty.
+- `smtp_host`, `smtp_port`, `smtp_user`, `smtp_pass`, `smtp_from`: while `smtp_host` is unset, `LogMailer` is used.
+
+So `auth.Service` and `mail` read them through small provider funcs backed by `secrets.Store`, not fixed struct fields. Adjust the wiring, and add a `vesmo secrets set <name>` CLI that accepts these names.
 | `CATALOG_REFRESH` | `10m` |
 | `POLL_INTERVAL` | `4s` |
 | `RECOVER_EVERY` | `1m` |
