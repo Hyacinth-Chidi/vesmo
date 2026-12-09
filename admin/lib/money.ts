@@ -67,3 +67,8 @@ export function formatDate(iso: string): string {
   const parts = Object.fromEntries(dateFmt.formatToParts(d).map((p) => [p.type, p.value]));
   return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}`;
 }
+
+/** Estimated order profit in kobo: credits at the credit value minus the 5SIM cost at the order's rate. */
+export function orderProfitKobo(o: { credits: number; credit_value_kobo: number; cost_usd4: number | null; fx_kobo_per_usd: number }): number {
+  return o.credits * o.credit_value_kobo - Math.floor(((o.cost_usd4 ?? 0) * o.fx_kobo_per_usd) / 10000);
+}
