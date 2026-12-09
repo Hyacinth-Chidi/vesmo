@@ -40,6 +40,7 @@ type Client struct {
 	base    string
 	key     KeyFunc
 	hc      *http.Client
+	mutHC   *http.Client // no connection reuse: see noReuseClient
 	limiter *rate.Limiter
 
 	mu        sync.Mutex
@@ -56,6 +57,7 @@ func New(baseURL string, key KeyFunc, rps float64, hc *http.Client) *Client {
 		tr.ResponseHeaderTimeout = 30 * time.Second
 		hc = &http.Client{Transport: tr}
 	}
+	mutHC := noReuseClient(hc)
 	lim := rate.Inf
 	if rps > 0 {
 		lim = rate.Limit(rps)
@@ -63,9 +65,41 @@ func New(baseURL string, key KeyFunc, rps float64, hc *http.Client) *Client {
 	return &Client{
 		BackoffMin: 2 * time.Second, BackoffMax: 60 * time.Second,
 		CallTimeout: 30 * time.Second, StreamTimeout: 5 * time.Minute,
-		base: strings.TrimRight(baseURL, "/"), key: key, hc: hc,
+		base: strings.TrimRight(baseURL, "/"), key: key, hc: hc, mutHC: mutHC,
 		limiter: rate.NewLimiter(lim, 5),
 	}
+}
+
+// noReuseClient returns a client like hc whose transport never reuses
+// connections. 5SIM's state-changing calls (buy, cancel, finish, ban) are GETs,
+// and Go's transport transparently re-sends a GET when a reused keep-alive
+// connection turns out to be dead — which for a buy means paying for two
+// numbers. A fresh connection per call removes that retry path. A caller-
+// supplied non-*http.Transport RoundTripper cannot be adjusted and is used as is.
+func noReuseClient(hc *http.Client) *http.Client {
+	var tr *http.Transport
+	switch rt := hc.Transport.(type) {
+	case nil:
+		tr = http.DefaultTransport.(*http.Transport).Clone()
+	case *http.Transport:
+		tr = rt.Clone()
+	default:
+		return hc
+	}
+	tr.DisableKeepAlives = true
+	c := *hc
+	c.Transport = tr
+	return &c
+}
+
+// mutating reports whether path is a 5SIM call that changes an order or spends money.
+func mutating(path string) bool {
+	for _, p := range []string{"/user/buy/", "/user/cancel/", "/user/finish/", "/user/ban/", "/user/reuse/"} {
+		if strings.HasPrefix(path, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func (c *Client) waitCooldown(ctx context.Context) error {
@@ -147,7 +181,11 @@ func (c *Client) send(ctx context.Context, user bool, path string, q url.Values,
 	if c.UserAgent != "" {
 		req.Header.Set("User-Agent", c.UserAgent)
 	}
-	resp, err := c.hc.Do(req)
+	hc := c.hc
+	if mutating(path) {
+		hc = c.mutHC
+	}
+	resp, err := hc.Do(req)
 	if err != nil {
 		cancel()
 		return nil, nil, transport(err)

@@ -45,6 +45,32 @@ func TestBuyParsesOrder(t *testing.T) {
 	}
 }
 
+// A buy is a GET, so Go's transport would silently re-send it when a reused
+// keep-alive connection turns out to be dead — buying twice for one order.
+// State-changing calls must never be re-sent by the transport.
+func TestBuyNotResentOnDroppedConnection(t *testing.T) {
+	s := fivesimtest.NewServer(t)
+	n := 0
+	s.OnBuy(func(_, _, _, _ string) (int, string) {
+		n++
+		if n == 1 {
+			return 200, docsBuy
+		}
+		return fivesimtest.HangUp, ""
+	})
+	c := newClient(s)
+	if _, err := c.BuyActivation(context.Background(), "england", "any", "facebook", 0); err != nil {
+		t.Fatal(err)
+	}
+	_, err := c.BuyActivation(context.Background(), "england", "any", "facebook", 0)
+	if !errors.Is(err, fivesim.ErrTransport) {
+		t.Fatalf("want ErrTransport, got %v", err)
+	}
+	if got := s.Calls("/user/buy/"); got != 2 {
+		t.Fatalf("5SIM saw %d buy requests for 2 calls; the transport re-sent a purchase", got)
+	}
+}
+
 func TestBuyPassesMaxPrice(t *testing.T) {
 	s := fivesimtest.NewServer(t)
 	var got []string

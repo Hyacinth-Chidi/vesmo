@@ -130,6 +130,12 @@ func (s *Service) Buy(ctx context.Context, userID int64, r BuyRequest) (Order, e
 	// 5SIM enforces maxPrice when operator is "any", so we never pay more than
 	// the listing's MaxCost. If Phase 0 shows it does not, buy the cheapest
 	// in-stock operator explicitly instead.
+	//
+	// Credits are already debited, so the purchase must not depend on the
+	// customer's connection: a disconnect would otherwise abort the call and
+	// leave the order CREATED with credits held until recovery. The 5SIM
+	// client still bounds the call with its own per-call deadline.
+	ctx = context.WithoutCancel(ctx)
 	remote, callErr := s.FiveSim.BuyActivation(ctx, r.Country, "any", r.Product, maxCost)
 	if callErr != nil && ambiguous(ctx, callErr) {
 		// We cannot know whether 5SIM sold us a number. Never refund here:

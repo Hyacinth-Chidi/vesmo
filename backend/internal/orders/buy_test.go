@@ -568,22 +568,26 @@ func TestBuyAmbiguousVariantsStayCreated(t *testing.T) {
 	}
 }
 
-func TestBuyContextCanceledDuringCallStaysCreated(t *testing.T) {
+// Once credits are debited, a customer disconnecting (request context
+// cancelled) must not abort the 5SIM purchase: it completes and records the
+// number, instead of leaving the order CREATED with credits held until the
+// reconciler runs.
+func TestBuyCompletesWhenCallerDisconnects(t *testing.T) {
 	e := setup(t)
 	ctx, cancel := context.WithCancel(context.Background())
-	release := make(chan struct{})
 	e.fake.OnBuy(func(country, operator, product, maxPrice string) (int, string) {
-		cancel()
-		<-release
+		cancel() // the app hangs up while 5SIM is answering
 		return e.okBuy(country, operator, product, maxPrice)
 	})
-	_, err := e.svc.Buy(ctx, e.user,
+	o, err := e.svc.Buy(ctx, e.user,
 		orders.BuyRequest{Product: "whatsapp", Country: "usa", ShownCredits: 302, IdempotencyKey: "k1"})
-	close(release)
-	if !errors.Is(err, orders.ErrUnavailable) {
+	if err != nil {
 		t.Fatalf("err = %v", err)
 	}
-	if st := e.onlyOrderStatus(t); st != "CREATED" || e.entries(t, e.user, ledger.KindRefund) != 0 {
+	if o.Status != "ACTIVE" || o.Phone == "" {
+		t.Fatalf("order = %+v", o)
+	}
+	if st := e.onlyOrderStatus(t); st != "ACTIVE" || e.entries(t, e.user, ledger.KindRefund) != 0 {
 		t.Fatalf("status = %s", st)
 	}
 }
