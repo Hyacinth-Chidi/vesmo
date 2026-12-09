@@ -20,6 +20,7 @@ const (
 	codeTTL         = 15 * time.Minute
 	maxCodeAttempts = 5
 	maxCodesPerHour = 5
+	maxCodesPerDay  = 10 // per user, all purposes, rolling 24 h
 	purposeVerify   = "verify"
 	purposeReset    = "reset"
 )
@@ -41,7 +42,8 @@ func newCode() (string, error) {
 }
 
 // createCode stores a fresh code, retiring older unused ones, and returns it.
-// It is rate-limited to maxCodesPerHour per user and purpose.
+// It is rate-limited to maxCodesPerHour per user and purpose and
+// maxCodesPerDay per user overall.
 func (s *Service) createCode(ctx context.Context, userID int64, purpose string) (string, error) {
 	var code string
 	var verdict error
@@ -58,6 +60,15 @@ func (s *Service) createCode(ctx context.Context, userID int64, purpose string) 
 			return fmt.Errorf("auth: count codes: %w", err)
 		}
 		if n >= maxCodesPerHour {
+			verdict = ErrTooManyAttempts
+			return nil
+		}
+		if err := tx.QueryRow(ctx,
+			`SELECT count(*) FROM email_codes WHERE user_id=$1 AND created_at > $2`,
+			userID, now.Add(-24*time.Hour)).Scan(&n); err != nil {
+			return fmt.Errorf("auth: count daily codes: %w", err)
+		}
+		if n >= maxCodesPerDay {
 			verdict = ErrTooManyAttempts
 			return nil
 		}

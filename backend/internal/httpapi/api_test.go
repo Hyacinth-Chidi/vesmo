@@ -26,6 +26,7 @@ import (
 	"vesmo/internal/ledger"
 	"vesmo/internal/money"
 	"vesmo/internal/orders"
+	"vesmo/internal/ratelimit"
 	"vesmo/internal/secrets"
 )
 
@@ -75,6 +76,9 @@ func setup(t *testing.T, mutate ...func(*httpapi.Deps)) *env {
 		Orders:  &orders.Service{DB: pool, Catalog: store, FiveSim: client, Now: time.Now},
 		DB:      pool,
 		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		// Tests sign up many users from one address; TestAuthRoutesRateLimited
+		// installs a strict limiter.
+		AuthLimiter: ratelimit.New(time.Millisecond, 1000),
 	}
 	for _, m := range mutate {
 		m(&deps)
@@ -341,5 +345,35 @@ func TestPanicReturnsInternal(t *testing.T) {
 	}
 	if e.do(t, "GET", "/healthz", "", nil).status != 200 {
 		t.Fatal("server must keep serving after a panic")
+	}
+}
+
+func TestAuthRoutesRateLimited(t *testing.T) {
+	e := setup(t, func(d *httpapi.Deps) { d.AuthLimiter = ratelimit.New(time.Hour, 2) })
+	body := map[string]string{"email": "nobody@x.com", "password": "password123"}
+	for i := 0; i < 2; i++ {
+		if r := e.do(t, "POST", "/v1/auth/login", "", body); r.status == 429 {
+			t.Fatalf("call %d rate limited", i)
+		}
+	}
+	r := e.do(t, "POST", "/v1/auth/login", "", body)
+	if r.status != 429 || errCode(r) != "rate_limited" {
+		t.Fatalf("3rd login = %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "POST", "/v1/auth/forgot-password", "", map[string]string{"email": "nobody@x.com"}); r.status != 429 {
+		t.Fatalf("forgot-password shares the auth limit: got %d", r.status)
+	}
+	if r := e.do(t, "GET", "/v1/catalog/services", "", nil); r.status != 200 {
+		t.Fatalf("catalog limited: %d", r.status)
+	}
+}
+
+func TestRefreshNotRateLimited(t *testing.T) {
+	e := setup(t, func(d *httpapi.Deps) { d.AuthLimiter = ratelimit.New(time.Hour, 1) })
+	for i := 0; i < 3; i++ {
+		r := e.do(t, "POST", "/v1/auth/refresh", "", map[string]string{"refresh_token": "nope"})
+		if r.status == 429 {
+			t.Fatalf("refresh %d rate limited", i)
+		}
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"vesmo/internal/catalog"
 	"vesmo/internal/ledger"
 	"vesmo/internal/orders"
+	"vesmo/internal/ratelimit"
 )
 
 const maxBody = 64 << 10 // 64 KB
@@ -26,6 +27,11 @@ type Deps struct {
 	Orders  *orders.Service
 	DB      *pgxpool.Pool
 	Log     *slog.Logger
+
+	// AuthLimiter limits the guessable /v1/auth/* routes per client IP (not
+	// refresh/logout, whose tokens cannot be guessed); nil means a burst of 20,
+	// refilled one every 3 seconds. Mobile carriers share IPs, so keep it loose.
+	AuthLimiter *ratelimit.Limiter
 }
 
 type api struct{ Deps }
@@ -35,7 +41,11 @@ func New(d Deps) http.Handler {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
+	if d.AuthLimiter == nil {
+		d.AuthLimiter = ratelimit.New(3*time.Second, 20)
+	}
 	a := &api{d}
+	lim := a.limitAuth
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -44,15 +54,15 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /v1/catalog/services", a.services)
 	mux.HandleFunc("GET /v1/catalog/services/{slug}/countries", a.countries)
 
-	mux.HandleFunc("POST /v1/auth/register", a.register)
-	mux.HandleFunc("POST /v1/auth/login", a.login)
-	mux.HandleFunc("POST /v1/auth/google", a.google)
+	mux.HandleFunc("POST /v1/auth/register", lim(a.register))
+	mux.HandleFunc("POST /v1/auth/login", lim(a.login))
+	mux.HandleFunc("POST /v1/auth/google", lim(a.google))
 	mux.HandleFunc("POST /v1/auth/refresh", a.refresh)
 	mux.HandleFunc("POST /v1/auth/logout", a.logout)
-	mux.HandleFunc("POST /v1/auth/forgot-password", a.forgotPassword)
-	mux.HandleFunc("POST /v1/auth/reset-password", a.resetPassword)
-	mux.HandleFunc("POST /v1/auth/verify-email", a.authed(a.verifyEmail))
-	mux.HandleFunc("POST /v1/auth/verify-email/resend", a.authed(a.resendVerification))
+	mux.HandleFunc("POST /v1/auth/forgot-password", lim(a.forgotPassword))
+	mux.HandleFunc("POST /v1/auth/reset-password", lim(a.resetPassword))
+	mux.HandleFunc("POST /v1/auth/verify-email", lim(a.authed(a.verifyEmail)))
+	mux.HandleFunc("POST /v1/auth/verify-email/resend", lim(a.authed(a.resendVerification)))
 
 	mux.HandleFunc("GET /v1/me", a.authed(a.me))
 	mux.HandleFunc("GET /v1/me/ledger", a.authed(a.ledger))

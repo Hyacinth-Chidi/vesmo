@@ -510,3 +510,28 @@ func TestAuthenticateRejectsAlgNone(t *testing.T) {
 		t.Fatalf("HS512 err = %v", err)
 	}
 }
+
+func TestDailyCodeCap(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.svc.Register(ctx, "a@x.com", "password1", "") // code #1
+	id := userID(t, e, "a@x.com")
+	for i := 2; i <= 10; i++ {
+		*e.now = e.now.Add(61 * time.Minute)
+		if err := e.svc.SendVerifyCode(ctx, id); err != nil {
+			t.Fatalf("code %d: %v", i, err)
+		}
+	}
+	*e.now = e.now.Add(61 * time.Minute)
+	if err := e.svc.SendVerifyCode(ctx, id); !errors.Is(err, ErrTooManyAttempts) {
+		t.Fatalf("11th code err = %v, want ErrTooManyAttempts", err)
+	}
+	sent := len(e.mail.msgs)
+	if err := e.svc.ForgotPassword(ctx, "a@x.com"); err != nil || len(e.mail.msgs) != sent {
+		t.Fatalf("reset code sent past the daily cap (err %v, mails %d→%d)", err, sent, len(e.mail.msgs))
+	}
+	*e.now = e.now.Add(24 * time.Hour)
+	if err := e.svc.SendVerifyCode(ctx, id); err != nil {
+		t.Fatalf("next day: %v", err)
+	}
+}
