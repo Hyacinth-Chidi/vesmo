@@ -56,6 +56,10 @@ func NewServer(t *testing.T) *Server {
 // Close stops the server early (it is also closed on test cleanup).
 func (s *Server) Close() { s.ts.Close() }
 
+// HangUp, returned as the status from an OnBuy callback, makes the fake close
+// the connection without writing any response (an ambiguous network failure).
+const HangUp = -1
+
 func (s *Server) SetProfile(p fivesim.Profile) { s.mu.Lock(); s.profile = p; s.mu.Unlock() }
 func (s *Server) OnBuy(fn func(country, operator, product, maxPrice string) (int, string)) {
 	s.mu.Lock()
@@ -145,6 +149,19 @@ func reply(w http.ResponseWriter, status int, body string) {
 	_, _ = w.Write([]byte(body))
 }
 
+// hangUp closes the client connection without a response.
+func hangUp(w http.ResponseWriter) {
+	hj, ok := w.(http.Hijacker)
+	if !ok {
+		panic("fivesimtest: response writer cannot hijack")
+	}
+	conn, _, err := hj.Hijack()
+	if err != nil {
+		panic("fivesimtest: hijack: " + err.Error())
+	}
+	_ = conn.Close()
+}
+
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/v1")
 	s.mu.Lock()
@@ -175,6 +192,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		st, body := buy(parts[3], parts[4], parts[5], r.URL.Query().Get("maxPrice"))
+		if st == HangUp {
+			hangUp(w)
+			return
+		}
 		reply(w, st, body)
 	case path == "/user/orders":
 		s.serveList(w, r)

@@ -27,6 +27,19 @@ func newUser(t *testing.T, pool *pgxpool.Pool, email string) int64 {
 	return id
 }
 
+// newOrder inserts a bare order row (ledger_entries.order_id references orders).
+func newOrder(t *testing.T, pool *pgxpool.Pool, uid int64) *int64 {
+	t.Helper()
+	var id int64
+	if err := pool.QueryRow(context.Background(),
+		`INSERT INTO orders (user_id, product, country, credits, max_cost_usd4, fx_kobo_per_usd, credit_value_kobo,
+		                     status, idempotency_key)
+		 VALUES ($1, 'p', 'c', 1, 1, 1, 1, 'CREATED', gen_random_uuid()::text) RETURNING id`, uid).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return &id
+}
+
 func post(t *testing.T, pool *pgxpool.Pool, e ledger.Entry) (money.Credits, error) {
 	t.Helper()
 	var bal money.Credits
@@ -53,7 +66,7 @@ func TestPostUpdatesBalance(t *testing.T) {
 	if _, err := post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindBonus, Amount: 100}); err != nil {
 		t.Fatal(err)
 	}
-	bal, err := post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -30, OrderID: i64(1)})
+	bal, err := post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -30, OrderID: newOrder(t, pool, u)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +90,7 @@ func TestPurchaseInsufficient(t *testing.T) {
 	pool := dbtest.New(t)
 	u := newUser(t, pool, "a@x.com")
 	post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindBonus, Amount: 10})
-	_, err := post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -30, OrderID: i64(1)})
+	_, err := post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -30, OrderID: newOrder(t, pool, u)})
 	if !errors.Is(err, ledger.ErrInsufficient) {
 		t.Fatalf("err = %v", err)
 	}
@@ -103,7 +116,7 @@ func TestReversalMayGoNegative(t *testing.T) {
 func TestDuplicateRefund(t *testing.T) {
 	pool := dbtest.New(t)
 	u := newUser(t, pool, "a@x.com")
-	e := ledger.Entry{UserID: u, Kind: ledger.KindRefund, Amount: 5, OrderID: i64(1)}
+	e := ledger.Entry{UserID: u, Kind: ledger.KindRefund, Amount: 5, OrderID: newOrder(t, pool, u)}
 	if _, err := post(t, pool, e); err != nil {
 		t.Fatal(err)
 	}
@@ -169,13 +182,17 @@ func TestConcurrentPurchasesNeverNegative(t *testing.T) {
 	if _, err := post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindBonus, Amount: 100}); err != nil {
 		t.Fatal(err)
 	}
+	orderIDs := make([]*int64, 10)
+	for i := range orderIDs {
+		orderIDs[i] = newOrder(t, pool, u)
+	}
 	var wg sync.WaitGroup
 	errs := make([]error, 10)
 	for i := 0; i < 10; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, errs[i] = post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -30, OrderID: i64(int64(i + 1))})
+			_, errs[i] = post(t, pool, ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -30, OrderID: orderIDs[i]})
 		}()
 	}
 	wg.Wait()
@@ -211,8 +228,8 @@ func TestCreditsAllowedOnNegativeBalance(t *testing.T) {
 		{ledger.Entry{UserID: u, Kind: ledger.KindBonus, Amount: 10}, 10, nil},
 		{ledger.Entry{UserID: u, Kind: ledger.KindReversal, Amount: -30, PaymentID: i64(9)}, -20, nil},
 		{ledger.Entry{UserID: u, Kind: ledger.KindTopup, Amount: 5, PaymentID: i64(10)}, -15, nil},
-		{ledger.Entry{UserID: u, Kind: ledger.KindRefund, Amount: 5, OrderID: i64(1)}, -10, nil},
-		{ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -1, OrderID: i64(2)}, 0, ledger.ErrInsufficient},
+		{ledger.Entry{UserID: u, Kind: ledger.KindRefund, Amount: 5, OrderID: newOrder(t, pool, u)}, -10, nil},
+		{ledger.Entry{UserID: u, Kind: ledger.KindPurchase, Amount: -1, OrderID: newOrder(t, pool, u)}, 0, ledger.ErrInsufficient},
 		{ledger.Entry{UserID: u, Kind: ledger.KindAdjustment, Amount: -1, AdminID: i64(1), Reason: "x"}, 0, ledger.ErrInsufficient},
 	}
 	for i, s := range steps {
