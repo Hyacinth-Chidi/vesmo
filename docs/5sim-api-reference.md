@@ -124,3 +124,4 @@ Calls made to the public `/v1/guest/*` endpoints, no key needed:
 2. When we are charged and when money comes back: is it held in `frozen_balance` and returned automatically on cancel or timeout with no SMS?
 3. What lowers `rating`, and the threshold that triggers `not enough rating`.
 4. Whether 5SIM's terms allow reselling, and whether a referral/partner deal gives better prices.
+5. maxPrice with operator=any is enforced — Buy relies on it (backend orders.Buy)
