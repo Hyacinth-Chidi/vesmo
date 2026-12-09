@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"regexp"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"vesmo/internal/db"
 	"vesmo/internal/money"
@@ -134,4 +137,90 @@ func MarginWarnings(cfg Config, packs []Pack) []Warning {
 		}
 	}
 	return out
+}
+
+// ErrInvalidPack carries a message the admin can act on.
+var ErrInvalidPack = errors.New("payments: invalid pack")
+
+var productIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._]{0,138}$`)
+
+func invalidPack(msg string) error { return fmt.Errorf("%w: %s", ErrInvalidPack, msg) }
+
+func validatePack(p Pack) error {
+	switch {
+	case strings.TrimSpace(p.Name) == "" || len(p.Name) > 60:
+		return invalidPack("Name is required (at most 60 characters).")
+	case p.Credits <= 0:
+		return invalidPack("Credits must be more than 0.")
+	case p.KorapayKobo < 10000 || p.KorapayKobo%100 != 0:
+		return invalidPack("The Korapay price must be whole naira, ₦100 or more.")
+	case (p.PlayProductID == nil) != (p.PlayKobo == nil):
+		return invalidPack("Set both the Google Play product ID and its price, or neither.")
+	case p.PlayProductID != nil && !productIDRe.MatchString(*p.PlayProductID):
+		return invalidPack("The Play product ID may use lowercase letters, numbers, _ and . only.")
+	case p.PlayKobo != nil && *p.PlayKobo <= 0:
+		return invalidPack("The Play price must be more than 0.")
+	case len(p.Badge) > 30:
+		return invalidPack("The badge is at most 30 characters.")
+	}
+	return nil
+}
+
+func packWriteErr(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		return invalidPack("Another pack already uses that Google Play product ID.")
+	}
+	if errors.As(err, &pg) && pg.Code == "23514" {
+		return invalidPack("Those values are not allowed.")
+	}
+	return fmt.Errorf("payments: save pack: %w", err)
+}
+
+// CreatePack adds a pack. Packs are never deleted (payments reference them).
+func CreatePack(ctx context.Context, q db.Querier, p Pack) (Pack, error) {
+	if err := validatePack(p); err != nil {
+		return Pack{}, err
+	}
+	out, err := scanPack(q.QueryRow(ctx, `INSERT INTO packs (name, credits, korapay_kobo, play_product_id, play_kobo, badge, sort, active)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING `+packCols,
+		strings.TrimSpace(p.Name), p.Credits, p.KorapayKobo, p.PlayProductID, p.PlayKobo, p.Badge, p.Sort, p.Active))
+	if err != nil {
+		return Pack{}, packWriteErr(err)
+	}
+	return out, nil
+}
+
+// UpdatePack replaces every editable field of pack p.ID.
+func UpdatePack(ctx context.Context, q db.Querier, p Pack) (Pack, error) {
+	if err := validatePack(p); err != nil {
+		return Pack{}, err
+	}
+	out, err := scanPack(q.QueryRow(ctx, `UPDATE packs SET name=$2, credits=$3, korapay_kobo=$4, play_product_id=$5, play_kobo=$6,
+		badge=$7, sort=$8, active=$9, updated_at=now() WHERE id=$1 RETURNING `+packCols,
+		p.ID, strings.TrimSpace(p.Name), p.Credits, p.KorapayKobo, p.PlayProductID, p.PlayKobo, p.Badge, p.Sort, p.Active))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Pack{}, ErrPackNotFound
+	}
+	if err != nil {
+		return Pack{}, packWriteErr(err)
+	}
+	return out, nil
+}
+
+// ReorderPacks sets sort = position for each id, in order.
+func ReorderPacks(ctx context.Context, q db.Querier, ids []int64) error {
+	var n int
+	if err := q.QueryRow(ctx, `SELECT count(DISTINCT id) FROM packs WHERE id = ANY($1)`, ids).Scan(&n); err != nil {
+		return err
+	}
+	if n != len(ids) {
+		return invalidPack("Every id must be an existing pack, once.")
+	}
+	for i, id := range ids {
+		if _, err := q.Exec(ctx, `UPDATE packs SET sort=$2, updated_at=now() WHERE id=$1`, id, i); err != nil {
+			return err
+		}
+	}
+	return nil
 }
