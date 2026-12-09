@@ -19,6 +19,8 @@ func (a *api) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/v1/login", a.adminLogin)
 	mux.HandleFunc("POST /admin/v1/logout", a.adminAuthed(a.adminLogout))
 	mux.HandleFunc("GET /admin/v1/dashboard", a.adminAuthed(a.adminDashboard))
+	mux.HandleFunc("GET /admin/v1/me", a.adminAuthed(a.adminMe))
+	mux.HandleFunc("GET /admin/v1/services", a.adminAuthed(a.adminServices))
 	a.adminSettingsRoutes(mux)
 	a.adminOpsRoutes(mux)
 	a.adminPeopleRoutes(mux)
@@ -112,4 +114,35 @@ func (a *api) adminLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	a.audit(r, "admin.logout", "", nil)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *api) adminMe(w http.ResponseWriter, r *http.Request) {
+	var email string
+	if err := a.DB.QueryRow(r.Context(), `SELECT email FROM admins WHERE id = $1`, adminID(r)).Scan(&email); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"id": adminID(r), "email": email})
+}
+
+// adminServices searches the catalogue's services for the pricing screens.
+func (a *api) adminServices(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	items, err := a.Catalog.Services(r.Context(), q.Get("q"), q.Get("popular") == "1", clampInt(q.Get("limit"), 50, 1, 200))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	type svc struct {
+		Slug         string `json:"slug"`
+		Name         string `json:"name"`
+		PopularRank  *int   `json:"popular_rank"`
+		InStock      bool   `json:"in_stock"`
+		CountryCount int    `json:"country_count"`
+	}
+	out := make([]svc, len(items))
+	for i, it := range items {
+		out[i] = svc{Slug: it.Slug, Name: it.Name, PopularRank: it.PopularRank, InStock: it.InStock, CountryCount: it.CountryCount}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"services": out})
 }

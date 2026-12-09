@@ -27,15 +27,15 @@ const (
 )
 
 type Entry struct {
-	ID        int64
-	UserID    int64
-	Kind      Kind
-	Amount    money.Credits
-	OrderID   *int64
-	PaymentID *int64
-	AdminID   *int64
-	Reason    string
-	CreatedAt time.Time
+	ID        int64         `json:"id"`
+	UserID    int64         `json:"user_id"`
+	Kind      Kind          `json:"kind"`
+	Amount    money.Credits `json:"amount"`
+	OrderID   *int64        `json:"order_id"`
+	PaymentID *int64        `json:"payment_id"`
+	AdminID   *int64        `json:"admin_id"`
+	Reason    string        `json:"reason"`
+	CreatedAt time.Time     `json:"created_at"`
 }
 
 var (
