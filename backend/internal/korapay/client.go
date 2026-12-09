@@ -155,6 +155,10 @@ func (c *Client) Initialize(ctx context.Context, r InitRequest) (string, error) 
 		"notification_url": r.NotificationURL,
 		"redirect_url":     r.RedirectURL,
 		"customer":         map[string]string{"name": r.CustomerName, "email": r.CustomerEmail},
+		// The customer pays exactly the pack price; Korapay's fee comes out
+		// of the settlement. Otherwise amount_paid could include the fee and
+		// be credited as an overpayment.
+		"merchant_bears_cost": true,
 	}
 	data, err := c.call(ctx, http.MethodPost, "/merchant/api/v1/charges/initialize", body)
 	if err != nil {

@@ -322,3 +322,26 @@ func TestGetOtherUsersPaymentNotFound(t *testing.T) {
 	}
 	_ = money.Kobo(0)
 }
+
+func TestStartKorapayLimitedPerHour(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	uid := e.user(t, "a@x.com", true, false)
+	for i := 0; i < maxStartsPerHour; i++ {
+		if _, err := e.svc.StartKorapay(ctx, uid, e.pack, ""); err != nil {
+			t.Fatalf("start %d: %v", i, err)
+		}
+	}
+	if _, err := e.svc.StartKorapay(ctx, uid, e.pack, ""); !errors.Is(err, ErrTooManyStarts) {
+		t.Fatalf("over the limit: %v", err)
+	}
+	if n := len(e.kora.Inits()); n != maxStartsPerHour {
+		t.Fatalf("Korapay called %d times", n)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE payments SET created_at = now() - interval '61 minutes'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.StartKorapay(ctx, uid, e.pack, ""); err != nil {
+		t.Fatalf("after an hour: %v", err)
+	}
+}

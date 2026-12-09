@@ -114,3 +114,13 @@ func TestVerifySignature(t *testing.T) {
 		t.Fatal("bad signature accepted")
 	}
 }
+
+func TestInitializeMerchantBearsCost(t *testing.T) {
+	fake := korapaytest.NewServer(t)
+	if _, err := client(fake).Initialize(context.Background(), korapay.InitRequest{Reference: "VSM1", Amount: 300000}); err != nil {
+		t.Fatal(err)
+	}
+	if v := fake.Inits()[0].Body["merchant_bears_cost"]; v != true {
+		t.Fatalf("merchant_bears_cost = %v; the customer must pay exactly the pack price", v)
+	}
+}

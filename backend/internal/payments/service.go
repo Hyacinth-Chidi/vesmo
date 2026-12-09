@@ -27,7 +27,12 @@ var (
 	ErrBlocked         = errors.New("payments: account blocked")
 	ErrNotFound        = errors.New("payments: payment not found")
 	ErrUnavailable     = errors.New("payments: temporarily unavailable")
+	ErrTooManyStarts   = errors.New("payments: too many payments started, try again later")
 )
+
+// maxStartsPerHour caps Korapay checkouts a customer can open per hour, so a
+// loop cannot flood Korapay with charges on the owner's account.
+const maxStartsPerHour = 10
 
 // KorapayAPI is the part of korapay.Client payments use.
 type KorapayAPI interface {
@@ -168,6 +173,14 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, extTxn
 	if _, err := s.Secrets.Get(ctx, secrets.KorapaySecretKey); err != nil {
 		s.alert(ctx, "payments-unconfigured", "Korapay payments need the Korapay secret key in admin settings.")
 		return Payment{}, fmt.Errorf("%w: korapay key: %v", ErrUnavailable, err)
+	}
+	var recent int
+	if err := s.DB.QueryRow(ctx, `SELECT count(*) FROM payments WHERE user_id = $1 AND provider = 'korapay'
+		AND created_at > now() - interval '1 hour'`, userID).Scan(&recent); err != nil {
+		return Payment{}, fmt.Errorf("payments: count starts: %w", err)
+	}
+	if recent >= maxStartsPerHour {
+		return Payment{}, ErrTooManyStarts
 	}
 	stdC, stdK, err := StandardRate(ctx, s.DB)
 	if err != nil {

@@ -249,6 +249,8 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusForbidden, "blocked", "This account is blocked.", nil)
 	case errors.Is(err, payments.ErrNotFound), errors.Is(err, payments.ErrPackNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
+	case errors.Is(err, payments.ErrTooManyStarts):
+		writeError(w, http.StatusTooManyRequests, "too_many_attempts", "Too many payments started. Try again later.", nil)
 	case errors.Is(err, payments.ErrPurchaseMismatch):
 		writeError(w, http.StatusForbidden, "purchase_mismatch", "This purchase belongs to another account.", nil)
 	case errors.Is(err, payments.ErrPurchaseInvalid):
