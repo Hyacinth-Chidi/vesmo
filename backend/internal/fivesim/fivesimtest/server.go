@@ -217,15 +217,15 @@ func (s *Server) serveOrderOp(w http.ResponseWriter, verb, idStr string) {
 	fn := s.actions[verb]
 	s.mu.Unlock()
 	switch {
+	case fn != nil: // an OnAction callback overrides every verb, including check
+		st, body := fn(id)
+		reply(w, st, body)
 	case verb == "check":
 		if !ok {
 			reply(w, 404, "order not found")
 			return
 		}
 		reply(w, 200, OrderJSON(o))
-	case fn != nil:
-		st, body := fn(id)
-		reply(w, st, body)
 	default:
 		reply(w, 404, "order not found")
 	}
