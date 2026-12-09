@@ -11,6 +11,7 @@ import (
 	"vesmo/internal/httpapi"
 	"vesmo/internal/korapay"
 	"vesmo/internal/korapay/korapaytest"
+	"vesmo/internal/money"
 	"vesmo/internal/payments"
 	"vesmo/internal/secrets"
 )
@@ -31,7 +32,7 @@ type payEnv struct {
 	pack int64
 }
 
-func setupPayments(t *testing.T) *payEnv {
+func setupPayments(t *testing.T, play ...payments.Play) *payEnv {
 	t.Helper()
 	kora := korapaytest.NewServer(t)
 	sec := mapSecrets{secrets.KorapaySecretKey: "sk_test_secret"}
@@ -40,6 +41,9 @@ func setupPayments(t *testing.T) *payEnv {
 			Korapay: &korapay.Client{BaseURL: kora.URL, SecretKey: func(ctx context.Context) (string, error) {
 				return sec.Get(ctx, secrets.KorapaySecretKey)
 			}}}
+		if len(play) > 0 {
+			d.Payments.Play = play[0]
+		}
 	})
 	ctx := context.Background()
 	if _, err := e.pool.Exec(ctx, `UPDATE settings SET public_api_url='https://api.example'`); err != nil {
@@ -151,5 +155,55 @@ func TestKorapayWebhookRoute(t *testing.T) {
 	var bal int64
 	if err := e.pool.QueryRow(context.Background(), `SELECT balance FROM users WHERE email='a@x.com'`).Scan(&bal); err != nil || bal != 500 {
 		t.Fatalf("balance = %d, %v", bal, err)
+	}
+}
+
+type stubPlay struct{ p payments.PlayPurchase }
+
+func (s stubPlay) GetPurchase(_ context.Context, _, token string) (payments.PlayPurchase, error) {
+	if token != "tok1" {
+		return payments.PlayPurchase{}, payments.ErrPurchaseInvalid
+	}
+	return s.p, nil
+}
+func (stubPlay) Consume(context.Context, string, string) error { return nil }
+func (stubPlay) ReportExternal(context.Context, string, money.Kobo, time.Time, string) error {
+	return nil
+}
+func (stubPlay) RefundExternal(context.Context, string, time.Time) error { return nil }
+func (stubPlay) ListVoided(context.Context, time.Time) ([]payments.Voided, error) {
+	return nil, nil
+}
+
+func TestPlayPurchaseEndpoint(t *testing.T) {
+	e := setupPayments(t)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE packs SET play_product_id='pack_500', play_kobo=350000 WHERE id=$1`, e.pack); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.register(t, "a@x.com", 0)
+	r := e.do(t, "POST", "/v1/payments/play", tok, map[string]any{"product_id": "pack_500", "purchase_token": "tok1"})
+	if r.status != 503 || errCode(r) != "unavailable" {
+		t.Fatalf("no Play configured: %d %v", r.status, r.body)
+	}
+
+	e = setupPayments(t, stubPlay{payments.PlayPurchase{OrderID: "GPA.1", State: 0}})
+	if _, err := e.pool.Exec(context.Background(), `UPDATE packs SET play_product_id='pack_500', play_kobo=350000 WHERE id=$1`, e.pack); err != nil {
+		t.Fatal(err)
+	}
+	tok = e.register(t, "a@x.com", 0)
+	body := map[string]any{"product_id": "pack_500", "purchase_token": "tok1"}
+	r = e.do(t, "POST", "/v1/payments/play", tok, body)
+	if r.status != 200 || r.body["status"] != "succeeded" || r.body["credits_granted"] != float64(500) || r.body["balance"] != float64(500) {
+		t.Fatalf("play purchase: %d %v", r.status, r.body)
+	}
+	other := e.register(t, "b@x.com", 0)
+	if r := e.do(t, "POST", "/v1/payments/play", other, body); r.status != 403 || errCode(r) != "purchase_mismatch" {
+		t.Fatalf("other user: %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "POST", "/v1/payments/play", tok, map[string]any{"product_id": "pack_500", "purchase_token": "nope"}); r.status != 400 || errCode(r) != "purchase_invalid" {
+		t.Fatalf("bad token: %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "POST", "/v1/payments/play", tok, map[string]any{"product_id": "nope", "purchase_token": "tok1"}); r.status != 404 {
+		t.Fatalf("unknown product: %d %v", r.status, r.body)
 	}
 }

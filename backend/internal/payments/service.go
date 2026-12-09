@@ -44,6 +44,7 @@ type SecretGetter interface {
 type Service struct {
 	DB      *pgxpool.Pool
 	Korapay KorapayAPI
+	Play    Play // optional until Google Play is configured
 	Secrets SecretGetter
 	Alert   notify.Alerter // optional
 	Now     func() time.Time

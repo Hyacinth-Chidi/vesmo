@@ -8,7 +8,8 @@ import (
 
 // Job intervals for the payments worker.
 const (
-	SweepEvery = 5 * time.Minute
+	SweepEvery   = 5 * time.Minute
+	ConsumeEvery = 5 * time.Minute
 )
 
 // Worker runs the payment background jobs.
@@ -26,6 +27,7 @@ type job struct {
 func (w *Worker) jobs() []job {
 	return []job{
 		{"sweep pending payments", SweepEvery, w.Svc.SweepPending},
+		{"consume play purchases", ConsumeEvery, w.Svc.ConsumePending},
 	}
 }
 

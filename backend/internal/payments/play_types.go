@@ -11,7 +11,7 @@ import (
 // PlayPurchase is Google Play's view of a one-time product purchase.
 type PlayPurchase struct {
 	OrderID   string
-	State     int    // 0 purchased, 1 canceled, 2 pending
+	State     int // 0 purchased, 1 canceled, 2 pending
 	Consumed  bool
 	AccountID string // obfuscatedExternalAccountId (the app sets the user's public id)
 	Test      bool   // a licence-tester purchase; Google charges nothing

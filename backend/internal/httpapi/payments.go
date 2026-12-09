@@ -168,3 +168,35 @@ func (a *api) korapayWebhook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "internal", "Try again.", nil)
 	}
 }
+
+// playPurchase verifies a Google Play purchase and credits its pack.
+func (a *api) playPurchase(w http.ResponseWriter, r *http.Request) {
+	if !a.paymentsReady(w) {
+		return
+	}
+	var req struct {
+		ProductID     string `json:"product_id"`
+		PurchaseToken string `json:"purchase_token"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if req.ProductID == "" || req.PurchaseToken == "" {
+		writeError(w, http.StatusBadRequest, "bad_request", "product_id and purchase_token are required.", nil)
+		return
+	}
+	p, err := a.Payments.SubmitPlay(r.Context(), userID(r), req.ProductID, req.PurchaseToken)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	var bal int64
+	if err := a.DB.QueryRow(r.Context(), `SELECT balance FROM users WHERE id = $1`, userID(r)).Scan(&bal); err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		paymentJSON
+		Balance int64 `json:"balance"`
+	}{toPaymentJSON(p), bal})
+}

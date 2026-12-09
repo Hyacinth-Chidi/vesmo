@@ -59,6 +59,7 @@ func New(d Deps) http.Handler {
 
 	mux.HandleFunc("GET /v1/packs", a.packs)
 	mux.HandleFunc("POST /v1/payments/korapay", a.authed(a.startKorapay))
+	mux.HandleFunc("POST /v1/payments/play", a.authed(a.playPurchase))
 	mux.HandleFunc("GET /v1/payments/korapay/return", a.korapayReturn)
 	mux.HandleFunc("GET /v1/payments/{id}", a.authed(a.getPayment))
 	mux.HandleFunc("POST /v1/payments/{id}/check", a.authed(a.checkPayment))
@@ -234,7 +235,11 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusForbidden, "blocked", "This account is blocked.", nil)
 	case errors.Is(err, payments.ErrNotFound), errors.Is(err, payments.ErrPackNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
-	case errors.Is(err, payments.ErrUnavailable):
+	case errors.Is(err, payments.ErrPurchaseMismatch):
+		writeError(w, http.StatusForbidden, "purchase_mismatch", "This purchase belongs to another account.", nil)
+	case errors.Is(err, payments.ErrPurchaseInvalid):
+		writeError(w, http.StatusBadRequest, "purchase_invalid", "Google Play does not recognise this purchase.", nil)
+	case errors.Is(err, payments.ErrUnavailable), errors.Is(err, payments.ErrPlayNotConfigured):
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "Payments are temporarily unavailable. Please try again shortly.", nil)
 	case errors.Is(err, orders.ErrBadRequest):
 		writeError(w, http.StatusBadRequest, "bad_request", "Invalid request.", nil)
