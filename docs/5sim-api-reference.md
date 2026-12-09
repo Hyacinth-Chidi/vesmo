@@ -74,7 +74,7 @@ Buy/check response:
 ```
 5SIM extracts the code for us in `sms[].code`.
 
-Lifetime: in the docs example `expires` is `created_at` + **15 minutes** for activations. Rented numbers last longer (for example the `1day` product).
+Lifetime: the docs example shows 15 minutes, but **real orders expire 20 minutes after creation** (Phase 0). Always use 5SIM's `expires`. Rented numbers last longer (for example the `1day` product).
 
 ### Statuses
 
@@ -118,10 +118,26 @@ Calls made to the public `/v1/guest/*` endpoints, no key needed:
 - **Currency looks like USD:** WhatsApp numbers cost $0.06 to $10.70, with Nigeria at 0.28. Still confirm on the dashboard.
 - **Nigeria:** 275 services available. Sample cheapest prices: WhatsApp 0.28, Telegram 0.32, Google 0.26, Facebook 0.14, Instagram 0.06, TikTok 0.24, OpenAI 0.08.
 
-## UNVERIFIED: confirm with a small real purchase
+## Phase 0 results (2026-12-09, real 5SIM, backend's own Go client)
 
-1. Currency of `cost`/`price`/`balance`.
-2. When we are charged and when money comes back: is it held in `frozen_balance` and returned automatically on cancel or timeout with no SMS?
-3. What lowers `rating`, and the threshold that triggers `not enough rating`.
-4. Whether 5SIM's terms allow reselling, and whether a referral/partner deal gives better prices.
-5. maxPrice with operator=any is enforced — Buy relies on it (backend orders.Buy)
+Four real purchases of the cheapest offer (usa / aol / any operator, $0.0081 each). **Net cost: $0.0000**, because every order was refunded.
+
+| Test | What happened | Design impact |
+|---|---|---|
+| **Price cap** (`maxPrice=0.0040`, below cost) | `200` with plain-text body `no free phones, max price`. Nothing charged. | **maxPrice with operator=any IS enforced**, so `orders.Buy` is safe. The client now maps any body starting with `no free phones` to `ErrNoFreePhones` (commit 41acedf; it was wrongly "ambiguous"). |
+| **Buy** | `status=RECEIVED` immediately. `balance` dropped by the price and `frozen_balance` rose by the same amount. | Charging is a hold, as the design assumed. |
+| **Cancel at once** | Allowed with **no minimum wait**: `CANCELED`, money back instantly (balance restored, frozen 0). | Cancel button can be enabled immediately. |
+| **Repeat cancel on an already-cancelled order** | Cloudflare **403 "Sorry, you have been blocked"** (HTML) for that request only; the next request worked. | Never repeat actions on settled orders. The backend already only cancels ACTIVE orders, and an HTML 403 is a definite `*APIError`. |
+| **Orders list** while an order was open | Shows the open order with live `status` and `sms` field. | Batch status checks via `/user/orders` are possible later. |
+| **Ban** ("number already used") | `BANNED`, **refunded instantly**. | Customer refund on ban is matched by 5SIM's refund to us. |
+| **Timeout** (left untouched) | Still `RECEIVED` at expiry; **`TIMEOUT` within ~1.5 min after `expires`**, refunded automatically. | Poller + 2-min grace is right. |
+| **Lifetime** | `expires` = `created` + **20 minutes** (not the docs' 15). | The backend uses 5SIM's `expires`; the app must show a countdown from `expires_at`, never a fixed 15:00. |
+| **Rating** | 96 before and after (1 cancel, 1 ban, 1 timeout). | Small numbers of cancels don't move it. The threshold is still unknown. |
+| **User-Agent** | Go's default client works for `/guest/*` and `/user/*`. Python-urllib's default is blocked (Cloudflare 1010). | No custom User-Agent needed. |
+
+Balance and prices are in the same unit as the public price list (WhatsApp 0.06–10.70 ⇒ USD). The account showed **1.2000** after a top-up the owner made as $2. Confirm on the 5SIM dashboard whether a deposit fee was taken.
+
+### Still unverified
+
+1. What lowers `rating`, and the threshold for `not enough rating`.
+2. Whether 5SIM's terms allow reselling, and whether partner/reseller pricing exists (the owner is contacting 5SIM).

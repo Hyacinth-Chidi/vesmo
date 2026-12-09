@@ -20,7 +20,7 @@ Vesmo is an Android app where a customer picks a service (WhatsApp, Telegram, Go
 
 ### Goals (version 1)
 - Customers can browse services, countries and prices **without an account**. Sign-in is required only when they tap Buy.
-- **One-time activation numbers only.** The customer receives a code within about 15 minutes, or gets their credits back automatically.
+- **One-time activation numbers only.** The customer receives a code within the number's lifetime (20 minutes on real 5SIM), or gets their credits back automatically.
 - Customers buy **credit packs** (for example 500 credits for ₦3,000, with discounts on bigger packs). There are **two payment options in the app: Korapay (card or bank transfer, listed first) and Google Play billing** (owner). Inside the app, customers see credits, never a naira balance.
 - The owner runs everything from an admin panel: prices, packs, orders, customers, money, and the 5SIM balance.
 - It runs on the owner's existing VPS alongside other projects with a **small memory footprint**.
@@ -44,7 +44,7 @@ Vesmo is an Android app where a customer picks a service (WhatsApp, Telegram, Go
 
 - **5SIM behaviour** (details in the reference doc):
   - There are no webhooks, so we must poll for the SMS.
-  - Activation orders expire after 15 minutes.
+  - Activation orders expire after **20 minutes** on real 5SIM (Phase 0; the docs say 15). Always use 5SIM's `expires`.
   - Limit: 100 requests/second per API key. Hitting a limit 5 times in 10 minutes gets the account blocked for 10 minutes, which would freeze every customer at once.
   - The full price list is about 10 MB.
   - Delivery success rates are often low (WhatsApp USA was 6–35%), so **refunds are a main path, not an edge case**.
@@ -173,7 +173,7 @@ credits = ceil( cost_usd × fx_rate × (1 + markup) / base_naira_per_credit )
          ┌─────────┐   code arrives        ┌───────────┐
          │ ACTIVE  │ ────────────────────▶ │ COMPLETED │  (credits kept)
          └────┬────┘                       └───────────┘
-              │ customer cancels / 15 min timeout / number already used (ban)
+              │ customer cancels / timeout at expiry / number already used (ban)
               ▼
          ┌──────────┐
          │ REFUNDED │  (credits refunded)
@@ -323,7 +323,7 @@ Each order stores:
 3. **Confirm:** "WhatsApp · United Kingdom · 302 credits". The sign-in gate appears here for guests. If the balance is too low, it links to Buy credits.
 4. **Active number (the key screen):**
    - big phone number with a copy button
-   - 15:00 countdown
+   - countdown to the number's `expires_at` (20 minutes on real 5SIM)
    - "Waiting for SMS..." state
    - **code appears large with a copy button**
    - buttons: Cancel (before code), Number already used, Done (after code)
