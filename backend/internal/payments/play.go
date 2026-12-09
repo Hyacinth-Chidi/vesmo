@@ -139,3 +139,32 @@ func (s *Service) ConsumePending(ctx context.Context) error {
 	}
 	return nil
 }
+
+// Recheck asks the provider about a pending payment again (admin action).
+// Settled payments are returned unchanged.
+func (s *Service) Recheck(ctx context.Context, paymentID int64) (Payment, error) {
+	p, err := getPayment(ctx, s.DB, `id = $1`, paymentID)
+	if err != nil || p.Status != "pending" {
+		return p, err
+	}
+	if p.Provider == "korapay" {
+		return s.verifyKorapay(ctx, p)
+	}
+	if s.Play == nil {
+		return p, ErrPlayNotConfigured
+	}
+	var product, token string
+	if err := s.DB.QueryRow(ctx, `SELECT play_product_id, play_purchase_token FROM payments WHERE id = $1`, p.ID).
+		Scan(&product, &token); err != nil {
+		return p, fmt.Errorf("payments: recheck: %w", err)
+	}
+	pp, err := s.Play.GetPurchase(ctx, product, token)
+	if err != nil {
+		return p, err
+	}
+	pack, err := PackByID(ctx, s.DB, p.PackID)
+	if err != nil {
+		return p, err
+	}
+	return s.playSettle(ctx, p.UserID, pack, token, pp)
+}

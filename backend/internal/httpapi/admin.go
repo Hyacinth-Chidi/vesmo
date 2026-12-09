@@ -22,6 +22,7 @@ func (a *api) adminRoutes(mux *http.ServeMux) {
 	a.adminSettingsRoutes(mux)
 	a.adminOpsRoutes(mux)
 	a.adminPeopleRoutes(mux)
+	a.adminMoneyRoutes(mux)
 }
 
 func (a *api) adminReady(w http.ResponseWriter) bool {
@@ -111,9 +112,4 @@ func (a *api) adminLogout(w http.ResponseWriter, r *http.Request) {
 	}
 	a.audit(r, "admin.logout", "", nil)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
-}
-
-// adminDashboard is filled in by Task 17.
-func (a *api) adminDashboard(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{})
 }

@@ -222,3 +222,30 @@ func TestConsumeRetry(t *testing.T) {
 }
 
 func creditsOf(n int64) money.Credits { return money.Credits(n) }
+
+func TestRecheckPayment(t *testing.T) {
+	e, fp := playEnv(t)
+	ctx := context.Background()
+	uid := e.user(t, "a@x.com", true, false)
+	k := e.started(t, uid)
+	e.charge(k, "success", "NGN", "3000")
+	got, err := e.svc.Recheck(ctx, k.ID)
+	if err != nil || got.Status != "succeeded" {
+		t.Fatalf("korapay recheck = %+v, %v", got, err)
+	}
+	fp.set("tok1", PlayPurchase{State: 2})
+	p, _ := e.svc.SubmitPlay(ctx, uid, "pack_500", "tok1")
+	fp.set("tok1", PlayPurchase{OrderID: "GPA.1", State: 0})
+	if got, err = e.svc.Recheck(ctx, p.ID); err != nil || got.Status != "succeeded" {
+		t.Fatalf("play recheck = %+v, %v", got, err)
+	}
+	if got, err = e.svc.Recheck(ctx, p.ID); err != nil || got.Status != "succeeded" {
+		t.Fatalf("settled recheck = %+v, %v", got, err)
+	}
+	if _, err := e.svc.Recheck(ctx, 999999); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown: %v", err)
+	}
+	if b := e.balance(t, uid); b != 1000 {
+		t.Fatalf("balance = %d", b)
+	}
+}
