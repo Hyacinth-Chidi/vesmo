@@ -14,8 +14,17 @@ flutter run                                              # talks to https://api.
 flutter run --dart-define=VESMO_API=http://10.0.2.2:8080 # local backend from the Android emulator
 ```
 
+On a phone plugged in over USB (USB debugging on), forward the port and use
+a profile build — compiled like release, so it starts fast:
+
+```sh
+adb reverse tcp:8080 tcp:8080
+flutter build apk --profile --target-platform android-arm64 --dart-define=VESMO_API=http://127.0.0.1:8080
+adb install -r build/app/outputs/flutter-apk/app-profile.apk
+```
+
 `10.0.2.2` is the emulator's address for your computer. Plain `http` is
-allowed in debug builds only (`android/app/src/debug/AndroidManifest.xml`);
+allowed in debug and profile builds only (`android/app/src/{debug,profile}/AndroidManifest.xml`);
 release builds need `https`.
 
 Other build-time values:

@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Profile builds only (device testing): allow plain http to a local backend. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>
