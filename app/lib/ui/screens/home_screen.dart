@@ -247,7 +247,7 @@ class _ServiceRow extends StatelessWidget {
         ? Text('$waiting waiting for a code', style: ui(12, color: VesmoColors.success))
         : Text(s.inStock ? '${s.countryCount} countries' : 'Out of stock', style: ui(12, color: VesmoColors.muted));
     return InkWell(
-      onTap: () => context.push('/service/${s.slug}'),
+      onTap: () => context.push('/service/${s.slug}', extra: s),
       child: Opacity(
         opacity: s.inStock ? 1 : 0.55,
         child: Padding(
