@@ -72,3 +72,12 @@ export function formatDate(iso: string): string {
 export function orderProfitKobo(o: { credits: number; credit_value_kobo: number; cost_usd4: number | null; fx_kobo_per_usd: number }): number {
   return o.credits * o.credit_value_kobo - Math.floor(((o.cost_usd4 ?? 0) * o.fx_kobo_per_usd) / 10000);
 }
+
+/** toInput(300050, 2) → "3000.5": an integer in 10^-decimals units as editable text (no grouping, trailing zeros dropped). */
+export function toInput(v: number, decimals: number): string {
+  const neg = v < 0;
+  const abs = BigInt(Math.abs(v));
+  const unit = 10n ** BigInt(decimals);
+  const frac = (abs % unit).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return `${neg ? "-" : ""}${abs / unit}${frac ? "." + frac : ""}`;
+}

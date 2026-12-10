@@ -44,3 +44,14 @@ describe("formatting", () => {
   });
   it("dates in Lagos time", () => expect(formatDate("2026-12-09T13:05:00Z")).toBe("9 Dec 2026, 14:05"));
 });
+
+describe("toInput", () => {
+  it("renders integers as editable decimal text", async () => {
+    const { toInput } = await import("./money");
+    expect(toInput(150000, 2)).toBe("1500");
+    expect(toInput(300050, 2)).toBe("3000.5");
+    expect(toInput(1550, 2)).toBe("15.5");
+    expect(toInput(50000, 4)).toBe("5");
+    expect(toInput(12345, 4)).toBe("1.2345");
+  });
+});
