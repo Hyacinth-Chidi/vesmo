@@ -8,6 +8,7 @@ import '../../format.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
 import '../widgets/form_bits.dart';
+import '../widgets/v_coin.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 import 'verify_email_screen.dart';
@@ -123,7 +124,7 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
       action = FilledButton(onPressed: _signIn, child: const Text('Sign in to buy'));
     } else if (short > 0) {
       action = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('You need ${formatCredits(short).replaceFirst(' credit', ' more credit')}',
+        Text('You need ${formatCredits(short).replaceFirst(' vCredit', ' more vCredit')}',
             style: ui(14, color: VesmoColors.warning), textAlign: TextAlign.center),
         const SizedBox(height: 10),
         FilledButton(onPressed: () => _leaveTo('/wallet'), child: const Text('Top up')),
@@ -138,15 +139,17 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${widget.service.name} in ${widget.country.name}', style: ui(20, weight: 500)),
           const SizedBox(height: 16),
-          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Text('$_price', style: ui(36, weight: 400)),
+          Row(children: [
+            const VCoin(size: 26),
             const SizedBox(width: 8),
-            Text(_price == 1 ? 'credit' : 'credits', style: ui(17, color: VesmoColors.faint)),
+            Text(groupDigits(_price), style: ui(36, weight: 400)),
+            const SizedBox(width: 8),
+            Text(_price == 1 ? 'vCredit' : 'vCredits', style: ui(17, color: VesmoColors.faint)),
             const Spacer(),
             if (me != null) Text('You have ${formatCredits(me.balance)}', style: ui(12, color: VesmoColors.muted)),
           ]),
           const SizedBox(height: 12),
-          Text('If no code arrives in time, your credits come back automatically.', style: ui(13, color: VesmoColors.muted)),
+          Text('If no code arrives in time, your vCredits come back automatically.', style: ui(13, color: VesmoColors.muted)),
           const SizedBox(height: 18),
           if (_priceNote != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_priceNote!, style: ui(14, color: VesmoColors.warning))),
           if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_error!, style: ui(14, color: VesmoColors.danger))),

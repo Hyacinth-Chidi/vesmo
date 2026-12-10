@@ -65,7 +65,7 @@ void main() {
     expect(find.text('0:00'), findsOneWidget);
     expect(
       find.text(
-        "Time's up — if no code came, your credits are on their way back.",
+        "Time's up — if no code came, your vCredits are on their way back.",
       ),
       findsOneWidget,
     );
@@ -159,7 +159,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(
-      find.text('Cancel this number? Your 302 credits come back.'),
+      find.text('Cancel this number? Your 302 vCredits come back.'),
       findsOneWidget,
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Cancel number'));
@@ -167,7 +167,7 @@ void main() {
     await tester.pump();
     expect(a.calls, contains('cancel(o1)'));
     expect(
-      find.text('Refunded — 302 credits are back in your wallet.'),
+      find.text('Refunded — 302 vCredits are back in your wallet.'),
       findsOneWidget,
     );
     await tester.pumpWidget(const SizedBox());

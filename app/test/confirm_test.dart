@@ -36,7 +36,7 @@ void main() {
     final a = api();
     a.me_ = Me(id: 'u1', email: 'a@x.com', name: 'Ada', emailVerified: true, balance: 1000);
     await openSheet(tester, a);
-    expect(find.text('If no code arrives in time, your credits come back automatically.'), findsOneWidget);
+    expect(find.text('If no code arrives in time, your vCredits come back automatically.'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in to buy'));
     await tester.pumpAndSettle();
     expect(buys(a), isEmpty);
@@ -44,7 +44,7 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Password'), 'password123');
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pumpAndSettle();
-    expect(find.widgetWithText(FilledButton, 'Buy for 302 credits'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Buy for 302 vCredits'), findsOneWidget);
   });
 
   testWidgets('registerFromSheetAsksForCodeThenReturns', (tester) async {
@@ -65,12 +65,12 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Verify'));
     await tester.pumpAndSettle();
     expect(a.calls, contains('verifyEmail(123456)'));
-    expect(find.text('You need 302 more credits'), findsOneWidget, reason: 'back on the sheet, signed in');
+    expect(find.text('You need 302 more vCredits'), findsOneWidget, reason: 'back on the sheet, signed in');
   });
 
   testWidgets('lowBalanceOffersTopUp', (tester) async {
     final router = await openSheet(tester, api(balance: 240));
-    expect(find.text('You need 62 more credits'), findsOneWidget);
+    expect(find.text('You need 62 more vCredits'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Top up'));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/wallet');
@@ -79,7 +79,7 @@ void main() {
   testWidgets('buyTwiceSendsSameKeyOnce', (tester) async {
     final a = api(balance: 1000)..buyGate = Completer<void>();
     await openSheet(tester, a);
-    final btn = find.widgetWithText(FilledButton, 'Buy for 302 credits');
+    final btn = find.widgetWithText(FilledButton, 'Buy for 302 vCredits');
     await tester.tap(btn);
     await tester.pump();
     await tester.tap(find.byType(FilledButton), warnIfMissed: false);
@@ -91,7 +91,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Can't reach Vesmo. Check your connection and try again."), findsOneWidget);
     a.buyGate = null;
-    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 credits'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 vCredits'));
     await tester.pumpAndSettle();
     final all = buys(a);
     expect(all, hasLength(2));
@@ -102,11 +102,11 @@ void main() {
     final a = api(balance: 1000)
       ..errors['buy'] = [ApiException(409, 'price_changed', 'The price has changed.', {'current_credits': 320})];
     await openSheet(tester, a);
-    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 credits'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 vCredits'));
     await tester.pumpAndSettle();
-    expect(find.text('The price is now 320 credits.'), findsOneWidget);
+    expect(find.text('The price is now 320 vCredits.'), findsOneWidget);
     expect(buys(a), hasLength(1));
-    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 320 credits'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 320 vCredits'));
     await tester.pumpAndSettle();
     final all = buys(a);
     expect(all, hasLength(2));
@@ -116,7 +116,7 @@ void main() {
 
   testWidgets('successOpensOrder', (tester) async {
     final router = await openSheet(tester, api(balance: 1000));
-    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 credits'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 vCredits'));
     await tester.pumpAndSettle();
     expect(currentPath(router), '/order/o1');
   });
@@ -128,10 +128,10 @@ void main() {
         ApiException(409, 'too_many_active', 'Finish or cancel a number first.'),
       ];
     await openSheet(tester, a);
-    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 credits'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 vCredits'));
     await tester.pumpAndSettle();
     expect(find.text('No numbers available right now. Try another country.'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 credits'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Buy for 302 vCredits'));
     await tester.pumpAndSettle();
     expect(find.text('Finish or cancel a number first.'), findsOneWidget);
     expect(find.text('See my numbers'), findsOneWidget);

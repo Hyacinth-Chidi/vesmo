@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/ui/widgets/v_coin.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
@@ -60,15 +61,17 @@ void main() {
   testWidgets('guestPrompt', (tester) async {
     await pumpApp(tester, testContainer(FakeVesmoApi()), location: '/wallet');
     await tester.pump();
-    expect(find.text('Sign in to buy credits'), findsOneWidget);
+    expect(find.text('Sign in to buy vCredits'), findsOneWidget);
   });
 
   testWidgets('packsListed', (tester) async {
     await openWallet(tester);
-    expect(find.text('1,240 credits'), findsOneWidget);
-    expect(find.text('500 credits'), findsOneWidget);
+    expect(find.text('1,240'), findsOneWidget);
+    expect(find.text('vCredits'), findsWidgets);
+    expect(find.byType(VCoin), findsNWidgets(3), reason: 'balance and both packs');
+    expect(find.text('500'), findsOneWidget);
     expect(find.text('₦3,000'), findsOneWidget);
-    expect(find.text('2,000 credits'), findsOneWidget);
+    expect(find.text('2,000'), findsOneWidget);
     expect(find.text('₦11,000'), findsOneWidget);
     expect(find.text('Best value'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Buy'), findsNWidgets(2));
@@ -76,16 +79,16 @@ void main() {
 
   testWidgets('unverifiedMustVerify', (tester) async {
     final (a, opened) = await openWallet(tester, verified: false);
-    await tester.tap(buyButton('500 credits'));
+    await tester.tap(buyButton('500'));
     await tester.pumpAndSettle();
-    expect(find.text('Verify your email to buy credits'), findsOneWidget);
+    expect(find.text('Verify your email to buy vCredits'), findsOneWidget);
     expect(a.calls.where((c) => c.startsWith('startKorapay')), isEmpty);
     expect(opened.urls, isEmpty);
   });
 
   testWidgets('buyOpensCheckout', (tester) async {
     final (a, opened) = await openWallet(tester);
-    await tester.tap(buyButton('500 credits'));
+    await tester.tap(buyButton('500'));
     await tester.pumpAndSettle();
     expect(a.calls, contains('startKorapay(1)'));
     expect(opened.urls, [Uri.parse('https://checkout.korapay.com/VSM1')]);
@@ -94,19 +97,19 @@ void main() {
   testWidgets('resumeChecksPendingPayment', (tester) async {
     final (a, _) = await openWallet(tester);
     a.checkReplies = [pay('succeeded', granted: 500)];
-    await tester.tap(buyButton('500 credits'));
+    await tester.tap(buyButton('500'));
     await tester.pumpAndSettle();
     resume(tester);
     await tester.pumpAndSettle();
     expect(a.calls, contains('checkPayment(p1)'));
-    expect(find.text('500 credits added'), findsOneWidget);
+    expect(find.text('500 vCredits added'), findsOneWidget);
     expect(find.text('Waiting for Korapay to confirm your payment…'), findsNothing);
   });
 
   testWidgets('stillPendingShowsBanner', (tester) async {
     final (a, _) = await openWallet(tester);
     a.checkReplies = [pay('pending')];
-    await tester.tap(buyButton('500 credits'));
+    await tester.tap(buyButton('500'));
     await tester.pumpAndSettle();
     resume(tester);
     await tester.pumpAndSettle();
@@ -125,9 +128,9 @@ void main() {
       LedgerEntry(id: 1, kind: 'topup', amount: 500, createdAt: t0.subtract(const Duration(hours: 2))),
     ]);
     await tester.scrollUntilVisible(find.text('Number bought'), 200);
-    expect(find.text('Credits bought'), findsOneWidget);
-    expect(find.text('+500'), findsOneWidget);
+    expect(find.text('vCredits bought'), findsOneWidget);
+    expect(find.text('+V 500'), findsOneWidget);
     expect(find.text('Number bought'), findsOneWidget);
-    expect(find.text('-302'), findsOneWidget);
+    expect(find.text('-V 302'), findsOneWidget);
   });
 }

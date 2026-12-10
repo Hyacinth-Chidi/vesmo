@@ -4,9 +4,11 @@ import 'package:vesmo/names.dart';
 
 void main() {
   test('formatCredits', () {
-    expect(formatCredits(1), '1 credit');
-    expect(formatCredits(1240), '1,240 credits');
-    expect(formatCredits(-302), '-302 credits');
+    expect(formatCredits(1), '1 vCredit');
+    expect(formatCredits(1240), '1,240 vCredits');
+    expect(formatCredits(-302), '-302 vCredits');
+    expect(formatSigned(500), '+V 500');
+    expect(formatSigned(-1302), '-V 1,302');
   });
 
   test('formatNaira', () {

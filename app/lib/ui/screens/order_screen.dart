@@ -239,7 +239,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       case 'FAILED':
         return [
           _note(
-            "This number couldn't be bought. Your credits were returned.",
+            "This number couldn't be bought. Your vCredits were returned.",
             VesmoColors.muted,
           ),
         ];
@@ -248,7 +248,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       if (left != null && left.isNegative) {
         return [
           _note(
-            "Time's up — if no code came, your credits are on their way back.",
+            "Time's up — if no code came, your vCredits are on their way back.",
             VesmoColors.warning,
           ),
         ];

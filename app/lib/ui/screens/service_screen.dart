@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/vesmo_api.dart';
+import '../../format.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 import '../widgets/service_avatar.dart';
+import '../widgets/v_coin.dart';
 import 'confirm_sheet.dart';
 
 class ServiceScreen extends ConsumerStatefulWidget {
@@ -160,10 +162,7 @@ class _CountryRow extends StatelessWidget {
                 ],
               ]),
             ])),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('${c.credits}', style: ui(15, weight: 500)),
-              Text('credits', style: ui(11, color: VesmoColors.muted)),
-            ]),
+            VAmount(groupDigits(c.credits), style: ui(15, weight: 500)),
           ]),
         ),
       ),

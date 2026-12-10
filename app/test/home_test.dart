@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/ui/widgets/v_coin.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
@@ -21,6 +22,8 @@ void main() {
     expect(find.text('WhatsApp'), findsWidgets);
     expect(find.text('38 countries'), findsWidgets);
     expect(find.text('99'), findsWidgets);
+    expect(find.byType(VCoin), findsWidgets, reason: 'prices carry the V coin');
+    expect(find.text('credits'), findsNothing);
     expect(find.text('Out of stock'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Sign in'), findsOneWidget);
   });
@@ -35,6 +38,7 @@ void main() {
     await pumpApp(tester, c);
     await tester.pumpAndSettle();
     expect(find.text('1,240'), findsOneWidget);
+    expect(find.text('Your vCredits'), findsOneWidget);
     expect(find.text('Ada'), findsOneWidget);
     expect(find.text('1 waiting for a code'), findsOneWidget);
   });

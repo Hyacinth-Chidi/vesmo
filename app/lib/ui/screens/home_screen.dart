@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/vesmo_api.dart';
+import '../../format.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 import '../widgets/service_avatar.dart';
+import '../widgets/v_coin.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -130,11 +132,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ]),
               if (me != null) ...[
                 const SizedBox(height: 20),
-                Text('Your credits', style: ui(12, color: VesmoColors.muted)),
-                Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Text('Your vCredits', style: ui(12, color: VesmoColors.muted)),
+                const SizedBox(height: 4),
+                Row(children: [
+                  const VCoin(size: 34),
+                  const SizedBox(width: 10),
                   Text(_group(me.balance), style: ui(40, weight: 400, height: 1.1)),
                   const SizedBox(width: 8),
-                  Text('credits', style: ui(20, color: VesmoColors.faint)),
+                  Padding(padding: const EdgeInsets.only(top: 12), child: Text('vCredits', style: ui(20, color: VesmoColors.faint))),
                 ]),
                 const SizedBox(height: 16),
                 Row(children: [
@@ -261,10 +266,7 @@ class _ServiceRow extends StatelessWidget {
               sub,
             ])),
             if (s.fromCredits != null)
-              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('${s.fromCredits}', style: ui(14, weight: 500)),
-                Text('credits', style: ui(11, color: VesmoColors.muted)),
-              ]),
+              VAmount(groupDigits(s.fromCredits!), style: ui(14, weight: 500)),
           ]),
         ),
       ),

@@ -22,7 +22,7 @@ class AccountScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Sign out of Vesmo?'),
-        content: const Text('Your credits and numbers stay in your account. Sign in again any time to use them.'),
+        content: const Text('Your vCredits and numbers stay in your account. Sign in again any time to use them.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay signed in')),
           FilledButton(
@@ -46,7 +46,7 @@ class AccountScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
           if (!session.signedIn) ...[
-            Text('Sign in to buy numbers and keep your credits safe.', style: ui(15, color: VesmoColors.muted)),
+            Text('Sign in to buy numbers and keep your vCredits safe.', style: ui(15, color: VesmoColors.muted)),
             const SizedBox(height: 16),
             FilledButton(onPressed: () => context.push('/sign-in?next=/account'), child: const Text('Sign in')),
             const SizedBox(height: 10),

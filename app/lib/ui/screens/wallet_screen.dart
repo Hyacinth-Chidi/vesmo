@@ -9,9 +9,10 @@ import '../../state/providers.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
+import '../widgets/v_coin.dart';
 
 const _kindWords = {
-  'topup': 'Credits bought',
+  'topup': 'vCredits bought',
   'purchase': 'Number bought',
   'refund': 'Refund',
   'bonus': 'Bonus',
@@ -77,8 +78,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Verify your email to buy credits'),
-        content: const Text('We sent a 6-digit code to your email when you signed up. Enter it to unlock buying credits.'),
+        title: const Text('Verify your email to buy vCredits'),
+        content: const Text('We sent a 6-digit code to your email when you signed up. Enter it to unlock buying vCredits.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
           FilledButton(
@@ -171,9 +172,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Sign in to buy credits', style: ui(18, weight: 600), textAlign: TextAlign.center),
+            Text('Sign in to buy vCredits', style: ui(18, weight: 600), textAlign: TextAlign.center),
             const SizedBox(height: 8),
-            Text('Credits pay for numbers. Buy them once, use them any time.',
+            Text('vCredits pay for numbers. Buy them once, use them any time.',
                 style: ui(14, color: VesmoColors.muted), textAlign: TextAlign.center),
             const SizedBox(height: 20),
             FilledButton(onPressed: () => context.push('/sign-in?next=/wallet'), child: const Text('Sign in')),
@@ -191,9 +192,15 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
-          Text('Balance', style: ui(13, color: VesmoColors.muted)),
-          const SizedBox(height: 4),
-          Text(formatCredits(balance), style: numberStyle(30)),
+          Text('Your vCredits', style: ui(13, color: VesmoColors.muted)),
+          const SizedBox(height: 6),
+          Row(children: [
+            const VCoin(size: 32),
+            const SizedBox(width: 10),
+            Text(groupDigits(balance), style: numberStyle(30)),
+            const SizedBox(width: 8),
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text('vCredits', style: ui(17, color: VesmoColors.faint))),
+          ]),
           if (pending != null && _stillPending) ...[
             const SizedBox(height: 16),
             Panel(
@@ -210,7 +217,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             ),
           ],
           const SizedBox(height: 26),
-          Text('Buy credits', style: ui(15, weight: 600)),
+          Text('Buy vCredits', style: ui(15, weight: 600)),
           const SizedBox(height: 10),
           if (_packs == null)
             _error != null
@@ -222,7 +229,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           Text('History', style: ui(15, weight: 600)),
           const SizedBox(height: 10),
           if (_ledger != null && _ledger!.isEmpty)
-            Text('No credit movements yet.', style: ui(14, color: VesmoColors.muted))
+            Text('No vCredit movements yet.', style: ui(14, color: VesmoColors.muted))
           else if (_ledger != null)
             Panel(child: Column(children: [for (final e in _ledger!) _entry(e)])),
         ],
@@ -237,7 +244,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text(formatCredits(p.credits), style: numberStyle(17)),
+                VAmount(groupDigits(p.credits), coin: 22, gap: 7, style: numberStyle(17)),
                 if (p.badge.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

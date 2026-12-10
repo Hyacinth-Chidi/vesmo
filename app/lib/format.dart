@@ -2,11 +2,14 @@ import 'package:intl/intl.dart';
 
 final _group = NumberFormat('#,##0', 'en_US');
 
-/// 1 → "1 credit", 1240 → "1,240 credits".
-String formatCredits(int c) => '${_group.format(c)} ${c.abs() == 1 ? 'credit' : 'credits'}';
+/// 1 → "1 vCredit", 1240 → "1,240 vCredits".
+String formatCredits(int c) => '${_group.format(c)} ${c.abs() == 1 ? 'vCredit' : 'vCredits'}';
 
-/// 500 → "+500", -1240 → "-1,240" (ledger amounts).
-String formatSigned(int n) => n > 0 ? '+${_group.format(n)}' : (n < 0 ? '-${_group.format(-n)}' : '0');
+/// 1240 → "1,240" (the number beside a V coin).
+String groupDigits(int n) => _group.format(n);
+
+/// 500 → "+V 500", -1240 → "-V 1,240" (ledger amounts).
+String formatSigned(int n) => n > 0 ? '+V ${_group.format(n)}' : (n < 0 ? '-V ${_group.format(-n)}' : 'V 0');
 
 /// 300000 → "₦3,000", 300050 → "₦3,000.50" (kobo in, no floating point).
 String formatNaira(int kobo) {

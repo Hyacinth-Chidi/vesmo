@@ -39,7 +39,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Widget build(BuildContext context) {
     return AuthPage(
       title: 'Sign in',
-      intro: 'Sign in to buy numbers and top up credits.',
+      intro: 'Sign in to buy numbers and top up vCredits.',
       children: [
         LabeledField(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email]),
         LabeledField(label: 'Password', controller: _password, obscure: true, autofill: const [AutofillHints.password]),

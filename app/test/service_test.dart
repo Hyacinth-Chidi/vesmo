@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
+import 'package:vesmo/ui/widgets/v_coin.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
@@ -48,6 +49,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('82% success'), findsWidgets);
     expect(find.text('302'), findsOneWidget);
+    expect(find.byType(VCoin), findsWidgets);
+    expect(find.text('credits'), findsNothing);
   });
 
   testWidgets('country search asks the API', (tester) async {
