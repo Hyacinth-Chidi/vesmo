@@ -4,6 +4,7 @@ import Hero from "@/components/Hero";
 import VCoin from "@/components/VCoin";
 import AppLogo from "@/components/AppLogo";
 import Flag from "@/components/Flag";
+import PricesSection from "@/components/PricesSection";
 
 const faq = [
   { q: "Can I use the number again later?", a: "No. Each number is for one sign-up and works for a short time, usually 15 to 20 minutes. When you need another code, buy a new number." },
@@ -54,15 +55,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="prices" className="sec wrap">
-          <div className="prices">
-            <div>
-              <h2>Pay in naira, spend vCredits</h2>
-              <p className="sub">Top up once with your card or a bank transfer through Korapay, then use your vCredits on any app.</p>
-            </div>
-            <div id="live-prices" />
-          </div>
-        </section>
+        <PricesSection />
 
         <section className="sec wrap two">
           <div>
