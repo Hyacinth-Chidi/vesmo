@@ -63,7 +63,7 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3">
-      <h1 className="mr-auto text-xl font-semibold">{title}</h1>
+      <h1 className="mr-auto min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
       {actions}
     </div>
   );

@@ -61,3 +61,22 @@ describe("usePaged", () => {
     await waitFor(() => expect(result.current.items.map((i) => i.id)).toEqual([7]));
   });
 });
+
+describe("useApi path changes", () => {
+  it("does not show the previous path's data while the new one loads", async () => {
+    setSession({ token: "t1", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    mockFetch({
+      "GET /admin/v1/orders/1": { body: { id: 1 } },
+      "GET /admin/v1/orders/2": async () => { await gate; return { body: { id: 2 } }; },
+    });
+    const { result, rerender } = renderHook(({ p }) => useApi<{ id: number }>(p), { initialProps: { p: "/orders/1" } });
+    await waitFor(() => expect(result.current.data?.id).toBe(1));
+    rerender({ p: "/orders/2" });
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.loading).toBe(true);
+    release();
+    await waitFor(() => expect(result.current.data?.id).toBe(2));
+  });
+});

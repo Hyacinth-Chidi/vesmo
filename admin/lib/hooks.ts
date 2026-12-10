@@ -9,27 +9,29 @@ function asApiError(e: unknown): ApiError {
 
 const isAbort = (e: unknown) => (e as Error)?.name === "AbortError";
 
-/** Loads path (null = idle). A failed reload keeps the last good data. */
+/** Loads path (null = idle). A failed reload keeps the last good data for the
+ *  same path; a different path never shows the previous path's data. */
 export function useApi<T>(path: string | null) {
   const [tick, setTick] = useState(0);
   const key = path === null ? null : `${path}#${tick}`;
-  const [state, setState] = useState<{ key: string | null; data?: T; error?: ApiError }>({ key: null });
+  const [state, setState] = useState<{ key: string | null; path: string | null; data?: T; error?: ApiError }>({ key: null, path: null });
 
   useEffect(() => {
     if (key === null || path === null) return;
     const ctl = new AbortController();
     api<T>(path, { signal: ctl.signal }).then(
-      (data) => setState({ key, data }),
+      (data) => setState({ key, path, data }),
       (e) => {
-        if (!isAbort(e)) setState((s) => ({ key, data: s.data, error: asApiError(e) }));
+        if (!isAbort(e)) setState((s) => ({ key, path, data: s.path === path ? s.data : undefined, error: asApiError(e) }));
       },
     );
     return () => ctl.abort();
   }, [key, path]);
 
+  const samePath = state.path === path;
   return {
-    data: state.data,
-    error: state.error,
+    data: samePath ? state.data : undefined,
+    error: samePath ? state.error : undefined,
     loading: key !== null && state.key !== key,
     reload: useCallback(() => setTick((t) => t + 1), []),
   };
