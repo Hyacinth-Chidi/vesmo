@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatBP, formatCredits, formatDate, formatKobo, parseDecimal, toInput } from "@/lib/money";
-import { changedFields, type FieldSpec } from "@/lib/settingsForm";
+import { formatBP, formatCredits, formatDate, formatKobo, parseDecimal } from "@/lib/money";
+import { changedFields, initialValues, type FieldSpec } from "@/lib/settingsForm";
 import type { FXEntry, Markup, ServiceItem, Settings } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
 import { Button, Card, ErrorBanner, Field, Loading, PageHeader } from "@/components/ui";
@@ -18,8 +18,7 @@ const PRICE_FIELDS: FieldSpec[] = [
 ];
 
 function PricesForm({ s, onSaved }: { s: Settings; onSaved: (n: Settings) => void }) {
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(PRICE_FIELDS.map((f) => [f.key, toInput(s[f.key] as number, f.decimals)])));
+  const [values, setValues] = useState<Record<string, string>>(() => initialValues(PRICE_FIELDS, s));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -231,7 +230,7 @@ export default function PricingPage() {
       <ErrorBanner error={error} onRetry={reload} />
       {!data ? loading && <Loading /> : (
         <div className="grid gap-4 lg:grid-cols-2">
-          <PricesForm key={data.updated_at} s={data} onSaved={() => { setVersion((v) => v + 1); }} />
+          <PricesForm s={data} onSaved={() => { reload(); setVersion((v) => v + 1); }} />
           <FXHistory version={version} />
           <Markups onChange={() => setVersion((v) => v + 1)} />
           <Popular />
