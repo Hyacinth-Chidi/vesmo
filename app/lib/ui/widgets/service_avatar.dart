@@ -1,7 +1,12 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A rounded tile with the service's initial, tinted by a colour picked from its slug.
-class ServiceAvatar extends StatelessWidget {
+import '../../state/logos.dart';
+
+/// The app's logo tile from the API, or a rounded tile with its initial
+/// (tinted by a colour picked from the slug) while loading or when it has none.
+class ServiceAvatar extends ConsumerWidget {
   const ServiceAvatar({super.key, required this.slug, required this.name, this.size = 36});
   final String slug, name;
   final double size;
@@ -17,7 +22,24 @@ class ServiceAvatar extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final logo = ref.watch(logoProvider(slug)).value;
+    final letter = _letter();
+    if (logo == null) return letter;
+    final radius = BorderRadius.circular(size * 0.32);
+    return ClipRRect(
+      borderRadius: radius,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: logo.isSvg
+            ? SvgPicture.memory(logo.bytes, fit: BoxFit.cover, errorBuilder: (_, _, _) => letter)
+            : Image.memory(logo.bytes, fit: BoxFit.cover, errorBuilder: (_, _, _) => letter),
+      ),
+    );
+  }
+
+  Widget _letter() {
     final i = _known[slug] ?? slug.codeUnits.fold<int>(0, (a, c) => (a * 31 + c) & 0x7fffffff) % _palette.length;
     final (bg, fg) = _palette[i];
     final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();

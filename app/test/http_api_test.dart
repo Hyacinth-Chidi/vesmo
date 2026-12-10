@@ -152,4 +152,24 @@ void main() {
     await api.restore('r4');
     expect((await api.me()).balance, 1240);
   });
+
+  test('logoReturnsSvgPngOrNull', () async {
+    final api = HttpVesmoApi(MockClient((req) async {
+      switch (req.url.path) {
+        case '/v1/logos/whatsapp':
+          return http.Response('<svg/>', 200, headers: {'content-type': 'image/svg+xml'});
+        case '/v1/logos/telegram':
+          return http.Response.bytes([0x89, 0x50, 0x4e, 0x47], 200, headers: {'content-type': 'image/png'});
+        default:
+          return json({'error': {'code': 'no_logo', 'message': 'No logo for this app.'}}, 404);
+      }
+    }), 'https://api.test', saveRefresh: (_) async {});
+    final wa = await api.logo('whatsapp');
+    expect(wa!.isSvg, isTrue);
+    expect(utf8.decode(wa.bytes), '<svg/>');
+    final tg = await api.logo('telegram');
+    expect(tg!.isSvg, isFalse);
+    expect(tg.bytes, [0x89, 0x50, 0x4e, 0x47]);
+    expect(await api.logo('nope'), isNull);
+  });
 }

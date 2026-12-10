@@ -16,6 +16,7 @@ class FakeVesmoApi implements VesmoApi {
   Map<String, List<Order>> orderReplies = {}; // successive replies for order(id)
   List<LedgerEntry> ledger_ = [];
   List<Pack> packs_ = [];
+  Map<String, Logo> logos_ = {};
   Payment? started;
   List<Payment> checkReplies = [];
 
@@ -124,6 +125,9 @@ class FakeVesmoApi implements VesmoApi {
   Future<Order> done(String id) => _do('done($id)', () => actionResult!);
   @override
   Future<void> reportProblem(String id, String note) => _do('reportProblem($id, $note)', () {});
+
+  @override
+  Future<Logo?> logo(String slug) => _do('logo($slug)', () => logos_[slug]);
 
   @override
   Future<List<Pack>> packs() => _do('packs', () => packs_);

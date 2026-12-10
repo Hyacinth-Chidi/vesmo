@@ -47,6 +47,8 @@ abstract class VesmoApi {
   Future<Order> done(String id);
   Future<void> reportProblem(String id, String note);
 
+  /// The app's logo tile, or null when it has none.
+  Future<Logo?> logo(String slug);
   Future<List<Pack>> packs();
   Future<Payment> startKorapay(int packId);
   Future<Payment> payment(String id);

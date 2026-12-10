@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 // Data shapes of the Vesmo customer API (backend/internal/httpapi).
 
 DateTime _t(Object? v) => DateTime.parse(v as String);
@@ -149,4 +151,11 @@ class Payment {
   final int? creditsGranted;
   final String? checkoutUrl;
   final DateTime createdAt;
+}
+
+/// An app logo from GET /v1/logos/{slug}: a ready-made square tile.
+class Logo {
+  Logo(this.bytes, {required this.isSvg});
+  final Uint8List bytes;
+  final bool isSvg;
 }

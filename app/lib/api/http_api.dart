@@ -107,6 +107,14 @@ class HttpVesmoApi implements VesmoApi {
   List<Map<String, dynamic>> _list(dynamic v, String key) => [for (final e in (_obj(v)[key] as List? ?? const [])) e as Map<String, dynamic>];
 
   @override
+  Future<Logo?> logo(String slug) async {
+    final r = await _send('GET', '/v1/logos/${Uri.encodeComponent(slug)}');
+    if (r.statusCode == 404) return null;
+    if (r.statusCode != 200) throw _error(r);
+    return Logo(r.bodyBytes, isSvg: (r.headers['content-type'] ?? '').contains('svg'));
+  }
+
+  @override
   Future<void> restore(String refreshToken) async {
     _refresh = refreshToken;
     if (!await _doRefresh()) {
