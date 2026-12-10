@@ -69,6 +69,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("GET /v1/catalog/services/{slug}/countries", a.countries)
 
 	mux.HandleFunc("GET /v1/packs", a.packs)
+	mux.HandleFunc("GET /v1/logos/{slug}", a.logo)
 	mux.HandleFunc("POST /v1/payments/korapay", a.authed(a.startKorapay))
 	mux.HandleFunc("POST /v1/payments/play", a.authed(a.playPurchase))
 	mux.HandleFunc("GET /v1/payments/korapay/return", a.korapayReturn)
@@ -207,7 +208,7 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ledger.ErrInsufficient):
 		var bal int64
 		_ = a.DB.QueryRow(r.Context(), `SELECT balance FROM users WHERE id = $1`, userID(r)).Scan(&bal)
-		writeError(w, http.StatusPaymentRequired, "insufficient_credits", "Not enough credits.",
+		writeError(w, http.StatusPaymentRequired, "insufficient_credits", "Not enough vCredits.",
 			map[string]any{"balance": bal})
 	case errors.Is(err, auth.ErrEmailTaken):
 		writeError(w, http.StatusConflict, "email_taken", "That email is already registered.", nil)
@@ -244,7 +245,7 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, orders.ErrNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
 	case errors.Is(err, payments.ErrEmailUnverified):
-		writeError(w, http.StatusForbidden, "email_unverified", "Verify your email address before buying credits.", nil)
+		writeError(w, http.StatusForbidden, "email_unverified", "Verify your email address before buying vCredits.", nil)
 	case errors.Is(err, payments.ErrBlocked):
 		writeError(w, http.StatusForbidden, "blocked", "This account is blocked.", nil)
 	case errors.Is(err, payments.ErrNotFound), errors.Is(err, payments.ErrPackNotFound):

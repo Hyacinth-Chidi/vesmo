@@ -21,6 +21,8 @@ func (a *api) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/v1/dashboard", a.adminAuthed(a.adminDashboard))
 	mux.HandleFunc("GET /admin/v1/me", a.adminAuthed(a.adminMe))
 	mux.HandleFunc("GET /admin/v1/services", a.adminAuthed(a.adminServices))
+	mux.HandleFunc("PUT /admin/v1/services/{slug}/logo", a.adminAuthed(a.adminPutLogo))
+	mux.HandleFunc("DELETE /admin/v1/services/{slug}/logo", a.adminAuthed(a.adminDeleteLogo))
 	a.adminSettingsRoutes(mux)
 	a.adminOpsRoutes(mux)
 	a.adminPeopleRoutes(mux)
@@ -139,10 +141,32 @@ func (a *api) adminServices(w http.ResponseWriter, r *http.Request) {
 		PopularRank  *int   `json:"popular_rank"`
 		InStock      bool   `json:"in_stock"`
 		CountryCount int    `json:"country_count"`
+		LogoSource   any    `json:"logo_source"`
 	}
+	slugs := make([]string, len(items))
+	for i, it := range items {
+		slugs[i] = it.Slug
+	}
+	uploaded := map[string]bool{}
+	rows, err := a.DB.Query(r.Context(), `SELECT product FROM service_logos WHERE product = ANY($1)`, slugs)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			rows.Close()
+			a.fail(w, r, err)
+			return
+		}
+		uploaded[p] = true
+	}
+	rows.Close()
 	out := make([]svc, len(items))
 	for i, it := range items {
-		out[i] = svc{Slug: it.Slug, Name: it.Name, PopularRank: it.PopularRank, InStock: it.InStock, CountryCount: it.CountryCount}
+		out[i] = svc{Slug: it.Slug, Name: it.Name, PopularRank: it.PopularRank, InStock: it.InStock, CountryCount: it.CountryCount,
+			LogoSource: logoSource(uploaded[it.Slug], it.Slug, it.Name)}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"services": out})
 }
