@@ -1,23 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatCredits, formatDate, formatKobo, formatUSD4, orderProfitKobo } from "@/lib/money";
 import type { OrderDetail } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
-import { Badge, Button, Card, Empty, ErrorBanner, Loading, PageHeader, statusTone } from "@/components/ui";
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex gap-3 py-1 text-sm">
-      <dt className="w-36 shrink-0 text-[var(--muted)]">{label}</dt>
-      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
-    </div>
-  );
-}
+import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, Loading, PageHeader, statusTone } from "@/components/ui";
 
 function OrderViewInner() {
   const id = useSearchParams().get("id");
@@ -84,18 +75,18 @@ function OrderViewInner() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <dl>
-            <Row label="Status"><span className="inline-flex gap-1"><Badge tone={statusTone(o.status)}>{o.status.toLowerCase()}</Badge>{o.needs_review && <Badge tone="amber">needs review</Badge>}</span></Row>
-            <Row label="Phone">{o.phone ?? "—"}</Row>
-            <Row label="Customer"><Link className="text-[var(--accent)] hover:underline" href={`/customers/view?id=${o.user_id}`}>{o.email}</Link></Row>
-            <Row label="Price">{formatCredits(o.credits)}</Row>
-            <Row label="5SIM cost">{o.cost_usd4 == null ? "—" : formatUSD4(o.cost_usd4)} (cap {formatUSD4(o.max_cost_usd4)})</Row>
-            <Row label="Exchange rate">{formatKobo(o.fx_kobo_per_usd)} per $1</Row>
-            <Row label="Credit value">{formatKobo(o.credit_value_kobo)} per credit</Row>
-            <Row label="Estimated profit">{formatKobo(orderProfitKobo(o))}</Row>
-            <Row label="5SIM order">{o.fivesim_id ?? "—"}{o.operator ? ` (${o.operator})` : ""}</Row>
-            <Row label="Expires">{o.expires_at ? formatDate(o.expires_at) : "—"}</Row>
-            <Row label="Created">{formatDate(o.created_at)}</Row>
-            {o.problem_note && <Row label="Customer's report">{o.problem_note}</Row>}
+            <DetailRow label="Status"><span className="inline-flex gap-1"><Badge tone={statusTone(o.status)}>{o.status.toLowerCase()}</Badge>{o.needs_review && <Badge tone="amber">needs review</Badge>}</span></DetailRow>
+            <DetailRow label="Phone">{o.phone ?? "—"}</DetailRow>
+            <DetailRow label="Customer"><Link className="text-[var(--accent)] hover:underline" href={`/customers/view?id=${o.user_id}`}>{o.email}</Link></DetailRow>
+            <DetailRow label="Price">{formatCredits(o.credits)}</DetailRow>
+            <DetailRow label="5SIM cost">{o.cost_usd4 == null ? "—" : formatUSD4(o.cost_usd4)} (cap {formatUSD4(o.max_cost_usd4)})</DetailRow>
+            <DetailRow label="Exchange rate">{formatKobo(o.fx_kobo_per_usd)} per $1</DetailRow>
+            <DetailRow label="Credit value">{formatKobo(o.credit_value_kobo)} per credit</DetailRow>
+            <DetailRow label="Estimated profit">{formatKobo(orderProfitKobo(o))}</DetailRow>
+            <DetailRow label="5SIM order">{o.fivesim_id ?? "—"}{o.operator ? ` (${o.operator})` : ""}</DetailRow>
+            <DetailRow label="Expires">{o.expires_at ? formatDate(o.expires_at) : "—"}</DetailRow>
+            <DetailRow label="Created">{formatDate(o.created_at)}</DetailRow>
+            {o.problem_note && <DetailRow label="Customer's report">{o.problem_note}</DetailRow>}
           </dl>
         </Card>
         <Card>

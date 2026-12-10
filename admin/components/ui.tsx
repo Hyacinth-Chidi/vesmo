@@ -1,6 +1,6 @@
 "use client";
 
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { cloneElement, useId, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
 
 type Variant = "primary" | "secondary" | "danger";
@@ -14,14 +14,22 @@ export function Button({ variant = "secondary", busy, disabled, children, classN
   );
 }
 
-export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactElement<{ id?: string; "aria-describedby"?: string; "aria-invalid"?: boolean }> }) {
+  const auto = useId();
+  const id = children.props.id ?? auto;
+  const noteId = `${id}-note`;
+  const note = error ?? hint;
   return (
-    <label className="block text-sm font-medium">
-      {label}
-      <div className="mt-1">{children}</div>
-      {hint && !error && <span className="mt-1 block text-xs font-normal text-[var(--muted)]">{hint}</span>}
-      {error && <span role="alert" className="mt-1 block text-xs font-normal text-[var(--red)]">{error}</span>}
-    </label>
+    <div className="text-sm">
+      <label htmlFor={id} className="block font-medium">{label}</label>
+      <div className="mt-1">
+        {cloneElement(children, { id, "aria-describedby": note ? noteId : undefined, "aria-invalid": error ? true : undefined })}
+      </div>
+      {note && (
+        <span id={noteId} role={error ? "alert" : undefined}
+          className={`mt-1 block text-xs ${error ? "text-[var(--red)]" : "text-[var(--muted)]"}`}>{note}</span>
+      )}
+    </div>
   );
 }
 
@@ -77,4 +85,13 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export function Loading() {
   return <p className="py-8 text-center text-sm text-[var(--muted)]">Loading…</p>;
+}
+
+export function DetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex gap-3 py-1 text-sm">
+      <dt className="w-36 shrink-0 text-[var(--muted)]">{label}</dt>
+      <dd className="min-w-0 [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
 }
