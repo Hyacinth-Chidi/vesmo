@@ -128,3 +128,12 @@ func TestAdminCanPreviewLogoWithToken(t *testing.T) {
 		t.Fatalf("preview without token = %d", r.status)
 	}
 }
+
+func TestAdminLogoUploadAcceptsRealSizedFile(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	big := append(append([]byte{}, testPNG...), make([]byte, 100<<10)...)
+	if r := e.doRaw(t, "PUT", "/admin/v1/services/whatsapp/logo", tok, "image/png", big); r.status != 200 {
+		t.Fatalf("100 KB logo = %d %s", r.status, r.body)
+	}
+}

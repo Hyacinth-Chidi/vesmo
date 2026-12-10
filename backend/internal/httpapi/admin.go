@@ -21,6 +21,8 @@ func (a *api) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/v1/dashboard", a.adminAuthed(a.adminDashboard))
 	mux.HandleFunc("GET /admin/v1/me", a.adminAuthed(a.adminMe))
 	mux.HandleFunc("GET /admin/v1/services", a.adminAuthed(a.adminServices))
+	mux.HandleFunc("GET /admin/v1/legal", a.adminAuthed(a.adminLegalDocs))
+	mux.HandleFunc("PUT /admin/v1/legal/{doc}", a.adminAuthed(a.adminSaveLegalDoc))
 	mux.HandleFunc("GET /admin/v1/services/{slug}/logo", a.adminAuthed(a.logo))
 	mux.HandleFunc("PUT /admin/v1/services/{slug}/logo", a.adminAuthed(a.adminPutLogo))
 	mux.HandleFunc("DELETE /admin/v1/services/{slug}/logo", a.adminAuthed(a.adminDeleteLogo))

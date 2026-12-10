@@ -15,7 +15,9 @@ import (
 	"vesmo/internal/admin"
 	"vesmo/internal/auth"
 	"vesmo/internal/catalog"
+	"vesmo/internal/legal"
 	"vesmo/internal/ledger"
+	"vesmo/internal/logos"
 	"vesmo/internal/orders"
 	"vesmo/internal/payments"
 	"vesmo/internal/ratelimit"
@@ -23,6 +25,20 @@ import (
 )
 
 const maxBody = 64 << 10 // 64 KB
+
+// bodyLimit is maxBody, except for the two admin uploads that are larger by
+// design: logos (up to logos.MaxUpload) and legal pages (legal.MaxBody of
+// text, plus room for JSON escaping).
+func bodyLimit(r *http.Request) int64 {
+	p := r.URL.Path
+	switch {
+	case strings.HasPrefix(p, "/admin/v1/services/") && strings.HasSuffix(p, "/logo"):
+		return logos.MaxUpload + 1
+	case strings.HasPrefix(p, "/admin/v1/legal/"):
+		return 2*legal.MaxBody + 4<<10
+	}
+	return maxBody
+}
 
 type Deps struct {
 	Catalog *catalog.Store
@@ -70,6 +86,7 @@ func New(d Deps) http.Handler {
 
 	mux.HandleFunc("GET /v1/packs", a.packs)
 	mux.HandleFunc("GET /v1/logos/{slug}", a.logo)
+	mux.HandleFunc("GET /v1/legal/{doc}", a.legalDoc)
 	mux.HandleFunc("POST /v1/payments/korapay", a.authed(a.startKorapay))
 	mux.HandleFunc("POST /v1/payments/play", a.authed(a.playPurchase))
 	mux.HandleFunc("GET /v1/payments/korapay/return", a.korapayReturn)
@@ -144,7 +161,7 @@ func (a *api) middleware(next http.Handler) http.Handler {
 			a.Log.InfoContext(r.Context(), "http", "method", r.Method, "path", r.URL.Path,
 				"status", sw.status, "duration_ms", time.Since(start).Milliseconds())
 		}()
-		r.Body = http.MaxBytesReader(sw, r.Body, maxBody)
+		r.Body = http.MaxBytesReader(sw, r.Body, bodyLimit(r))
 		next.ServeHTTP(sw, r)
 	})
 }
