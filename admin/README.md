@@ -1,34 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Vesmo admin panel
 
-## Getting Started
+The owner's admin web app. Next.js (App Router) built as a **static export**:
+plain files in `out/`, served by nginx at `admin.vesmo.techfamz.com`. nginx also
+proxies `/admin/v1/` on the same host to the Go binary, so every call is
+same-origin. There is no Node process in production.
 
-First, run the development server:
+## Develop
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Start the backend (`vesmo serve`, default `127.0.0.1:8080`), create an admin
+once on the server side, then run the panel:
+
+```sh
+vesmo admin create --email you@example.com < password.txt   # prints an authenticator link once
+cd admin
+npm install
+VESMO_API=http://127.0.0.1:8080 npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+In development Next proxies `/admin/v1/*` to `VESMO_API`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Test and build
 
-## Learn More
+```sh
+npm test          # Vitest (jsdom, fetch stubbed) — also checks the static export
+npm run typecheck
+npm run lint
+npm run build     # writes out/
+```
 
-To learn more about Next.js, take a look at the following resources:
+On Windows `npm test` goes through `scripts/vitest.mjs`, which fixes the
+drive-letter case Vitest needs.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Deploy
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Copy `out/` to the server (e.g. `/srv/vesmo/admin/out`) and use
+[`docs/deploy/nginx-admin.conf`](../docs/deploy/nginx-admin.conf). TLS and the
+rest of the server setup are in Plan 4.
 
-## Deploy on Vercel
+## Rules
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Admin accounts are created, reset and disabled only with `vesmo admin …` on the server.
+- The sign-in token lives in this browser tab only (sessionStorage); closing the tab signs out.
+- Money is integers end to end (kobo, $0.0001, basis points, credits); see `lib/money.ts`.

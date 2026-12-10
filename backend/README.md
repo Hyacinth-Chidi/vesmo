@@ -59,6 +59,8 @@ audit-logged and takes effect within 30 seconds.
 
 ## Admin API
 
+The admin web app lives in [`admin/`](../admin/README.md).
+
 `/admin/v1/*` — sign in with email + password + the 6-digit authenticator code
 (`POST /admin/v1/login`), then send `Authorization: Bearer <token>`. Sessions
 last 12 hours; 5 failed sign-ins lock the account for 15 minutes; a code works
