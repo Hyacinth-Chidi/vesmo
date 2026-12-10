@@ -25,6 +25,13 @@ describe("home", () => {
     expect(within(footer).getByRole("link", { name: "support@techfamz.com" })).toHaveAttribute("href", "mailto:support@techfamz.com");
   });
 
+  it("shows the Vesmo mark in the header", () => {
+    mockFetch({});
+    render(<Home />);
+    const brand = screen.getByRole("link", { name: "Vesmo home" });
+    expect(brand.querySelector("svg path")?.getAttribute("d")).toBe("M6 16H31L44 50L50 72L56 50L69 16H80L94 30L63 86H37Z");
+  });
+
   it("answers questions in expandable items", () => {
     mockFetch({});
     render(<Home />);

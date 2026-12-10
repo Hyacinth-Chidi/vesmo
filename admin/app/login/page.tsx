@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState, type FormEvent } from "react";
+import VesmoMark from "@/components/VesmoMark";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError, safeNext } from "@/lib/api";
 import { setSession } from "@/lib/session";
@@ -36,7 +37,7 @@ function LoginForm() {
     <main className="min-h-dvh grid place-items-center bg-[var(--bg)] px-4">
       <form onSubmit={submit} className="w-full max-w-sm rounded-2xl bg-[var(--card)] p-6 shadow-sm ring-1 ring-[var(--line)] space-y-4">
         <div>
-          <h1 className="text-xl font-semibold">Vesmo admin</h1>
+          <h1 className="flex items-center gap-2 text-xl font-semibold"><VesmoMark size={26} label="Vesmo" />Vesmo admin</h1>
           <p className="text-sm text-[var(--muted)]">Sign in with your password and the code from your authenticator app.</p>
         </div>
         <label className="block text-sm font-medium">

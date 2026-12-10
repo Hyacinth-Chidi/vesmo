@@ -70,7 +70,7 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--text); outline
 
 /* ---------- nav / footer ---------- */
 .nav { display: flex; align-items: center; justify-content: space-between; padding-top: 24px; padding-bottom: 24px; }
-.brand { font-weight: 700; font-size: 23px; letter-spacing: -.3px; }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 24px; letter-spacing: -.5px; }
 .nav nav { display: flex; gap: 28px; font-size: 14.5px; color: #cfcfcf; }
 .nav nav a:hover { color: var(--text); }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 28px; padding-bottom: 36px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }

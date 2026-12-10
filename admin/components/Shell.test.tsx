@@ -16,6 +16,7 @@ describe("Shell", () => {
     });
     render(<Shell><p>content</p></Shell>);
     expect(await screen.findByText("owner@x.io")).toBeInTheDocument();
+    expect(document.querySelector('aside svg[aria-label="Vesmo"] path')?.getAttribute("d")).toBe("M6 16H31L44 50L50 72L56 50L69 16H80L94 30L63 86H37Z");
     const orders = screen.getAllByRole("link", { name: "Orders" })[0];
     expect(orders).toHaveAttribute("aria-current", "page");
     expect(screen.getAllByRole("link", { name: "Dashboard" })[0]).not.toHaveAttribute("aria-current");

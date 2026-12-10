@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import VesmoMark from "./VesmoMark";
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
@@ -66,7 +67,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-[var(--bg)] md:flex">
       <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--line)] bg-[#0b0b0b] p-4">
-        <p className="mb-5 px-3 text-xl font-bold tracking-tight">vesmo<span className="ml-1.5 text-xs font-medium text-[var(--muted)]">admin</span></p>
+        <p className="mb-5 flex items-center gap-2 px-3 text-xl font-extrabold tracking-tight"><VesmoMark size={24} label="Vesmo" />vesmo<span className="text-xs font-medium text-[var(--muted)]">admin</span></p>
         <nav aria-label="Main">{links}</nav>
       </aside>
       <div className="flex-1 min-w-0">
@@ -75,7 +76,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             onClick={() => setOpenOn(open ? null : pathname)}>
             Menu
           </button>
-          <span className="font-bold tracking-tight md:hidden">vesmo</span>
+          <span className="flex items-center gap-1.5 font-extrabold tracking-tight md:hidden"><VesmoMark size={20} />vesmo</span>
           <span className="ml-auto truncate text-sm text-[var(--muted)]">{me?.email}</span>
           <button type="button" className="btn btn-secondary" onClick={signOut}>Sign out</button>
         </header>

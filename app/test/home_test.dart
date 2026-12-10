@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
 import 'package:vesmo/ui/widgets/v_coin.dart';
+import 'package:vesmo/ui/widgets/vesmo_logo.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
@@ -26,6 +27,8 @@ void main() {
     expect(find.text('credits'), findsNothing);
     expect(find.text('Out of stock'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Sign in'), findsOneWidget);
+    expect(find.byType(VesmoLogo), findsOneWidget);
+    expect(find.bySemanticsLabel('Vesmo'), findsOneWidget);
   });
 
   testWidgets('signedInShowsBalanceAndWaitingNumber', (tester) async {

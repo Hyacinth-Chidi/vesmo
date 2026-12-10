@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/error_view.dart';
 import '../widgets/service_avatar.dart';
 import '../widgets/v_coin.dart';
+import '../widgets/vesmo_logo.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -121,7 +122,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     Text(me.name.isNotEmpty ? me.name : me.email, style: ui(17, weight: 500)),
                   ]),
                 ] else
-                  Text('vesmo', style: ui(22, weight: 700)),
+                  const VesmoLogo(),
                 const Spacer(),
                 if (!session.signedIn)
                   OutlinedButton(
