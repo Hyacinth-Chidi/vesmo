@@ -5,6 +5,7 @@ import 'screens/forgot_password_screen.dart';
 import '../api/vesmo_api.dart';
 import 'screens/home_screen.dart';
 import 'screens/order_screen.dart';
+import 'screens/orders_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/service_screen.dart';
 import 'screens/sign_in_screen.dart';
@@ -29,7 +30,7 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
           builder: (context, state, shell) => AppShell(shell: shell),
           branches: [
             StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/orders', builder: (_, _) => const PlaceholderScreen('Orders'))]),
+            StatefulShellBranch(routes: [GoRoute(path: '/orders', builder: (_, _) => const OrdersScreen())]),
             StatefulShellBranch(routes: [GoRoute(path: '/wallet', builder: (_, _) => const PlaceholderScreen('Wallet'))]),
             StatefulShellBranch(routes: [GoRoute(path: '/account', builder: (_, _) => const PlaceholderScreen('Account'))]),
           ],
