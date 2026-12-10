@@ -47,6 +47,27 @@ void main() {
     expect(find.widgetWithText(FilledButton, 'Buy for 302 credits'), findsOneWidget);
   });
 
+  testWidgets('registerFromSheetAsksForCodeThenReturns', (tester) async {
+    final a = api();
+    a.me_ = Me(id: 'u1', email: 'new@x.com', name: 'New', emailVerified: false, balance: 0);
+    await openSheet(tester, a);
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in to buy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create an account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'New');
+    await tester.enterText(find.widgetWithText(TextField, 'Email'), 'new@x.com');
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'password123');
+    await tester.tap(find.widgetWithText(FilledButton, 'Create account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Verify your email'), findsOneWidget, reason: 'the emailed code is asked for right away');
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.tap(find.widgetWithText(FilledButton, 'Verify'));
+    await tester.pumpAndSettle();
+    expect(a.calls, contains('verifyEmail(123456)'));
+    expect(find.text('You need 302 more credits'), findsOneWidget, reason: 'back on the sheet, signed in');
+  });
+
   testWidgets('lowBalanceOffersTopUp', (tester) async {
     final router = await openSheet(tester, api(balance: 240));
     expect(find.text('You need 62 more credits'), findsOneWidget);

@@ -70,4 +70,15 @@ void main() {
     expect(currentPath(router), '/order/c1');
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('failedOrderWithoutNumberHasNoBlankLine', (tester) async {
+    final o = testOrder(id: 'f1', status: 'FAILED', canCancel: false, createdAt: t0);
+    await openOrders(tester, [
+      Order(id: o.id, service: o.service, country: 'sierraleone', credits: o.credits, status: o.status, phone: '',
+          createdAt: o.createdAt, needsReview: false, canCancel: false, sms: const []),
+    ]);
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.text(''), findsNothing, reason: 'no empty phone line');
+    await tester.pumpWidget(const SizedBox());
+  });
 }

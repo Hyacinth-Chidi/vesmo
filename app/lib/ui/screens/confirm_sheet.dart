@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/form_bits.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
+import 'verify_email_screen.dart';
 import 'sign_in_screen.dart';
 
 /// Opens the buy sheet for one service in one country.
@@ -43,7 +44,12 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
       builder: (ctx) => SignInScreen(
         onDone: () => Navigator.of(ctx).pop(true),
         onRegister: () => Navigator.of(ctx).pushReplacement(MaterialPageRoute(
-          builder: (c2) => RegisterScreen(onDone: () => Navigator.of(c2).pop(true)),
+          // New accounts enter the emailed code right away, then come back to the sheet.
+          builder: (c2) => RegisterScreen(
+            onDone: () => Navigator.of(c2).pushReplacement(MaterialPageRoute(
+              builder: (c3) => VerifyEmailScreen(onDone: () => Navigator.of(c3).pop(true)),
+            )),
+          ),
         )),
         onForgot: () => Navigator.of(ctx).push(MaterialPageRoute(
           builder: (c3) => ForgotPasswordScreen(onDone: () => Navigator.of(c3).pop()),

@@ -168,8 +168,10 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                       style: ui(13, color: VesmoColors.muted), overflow: TextOverflow.ellipsis),
                 ),
               ]),
-              const SizedBox(height: 2),
-              Text(formatPhone(o.phone), style: ui(13, color: VesmoColors.muted)),
+              if (o.phone.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(formatPhone(o.phone), style: ui(13, color: VesmoColors.muted)),
+              ],
               const SizedBox(height: 2),
               Wrap(spacing: 8, children: [
                 Text(orderStatusText(o), style: ui(12, weight: 500, color: statusColor)),
