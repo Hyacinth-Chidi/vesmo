@@ -21,11 +21,13 @@ class MemoryTokenStore implements TokenStore {
   }
 }
 
-ProviderContainer testContainer(FakeVesmoApi api, {MemoryTokenStore? store, DateTime Function()? clock}) =>
+ProviderContainer testContainer(FakeVesmoApi api,
+        {MemoryTokenStore? store, DateTime Function()? clock, Future<bool> Function(Uri)? launcher}) =>
     ProviderContainer(overrides: [
       apiProvider.overrideWithValue(api),
       tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
       if (clock != null) clockProvider.overrideWithValue(clock),
+      launcherProvider.overrideWithValue(launcher ?? (_) async => true),
     ]);
 
 /// Pumps [child] inside the app theme with the given container.

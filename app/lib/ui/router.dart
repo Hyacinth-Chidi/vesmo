@@ -10,6 +10,7 @@ import 'screens/register_screen.dart';
 import 'screens/service_screen.dart';
 import 'screens/sign_in_screen.dart';
 import 'screens/verify_email_screen.dart';
+import 'screens/wallet_screen.dart';
 import 'shell.dart';
 
 /// Sign-in flows return to `next` when given, otherwise to where they came from.
@@ -31,7 +32,7 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
           branches: [
             StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())]),
             StatefulShellBranch(routes: [GoRoute(path: '/orders', builder: (_, _) => const OrdersScreen())]),
-            StatefulShellBranch(routes: [GoRoute(path: '/wallet', builder: (_, _) => const PlaceholderScreen('Wallet'))]),
+            StatefulShellBranch(routes: [GoRoute(path: '/wallet', builder: (_, _) => const WalletScreen())]),
             StatefulShellBranch(routes: [GoRoute(path: '/account', builder: (_, _) => const PlaceholderScreen('Account'))]),
           ],
         ),

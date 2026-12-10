@@ -6,6 +6,7 @@ import '../api/vesmo_api.dart';
 import '../config.dart';
 import 'session.dart';
 
+export 'payments.dart' show launcherProvider, pendingPaymentProvider, PendingPayment;
 export 'session.dart' show SessionState, SessionController, TokenStore;
 
 final tokenStoreProvider = Provider<TokenStore>((ref) => SecureTokenStore());
