@@ -16,6 +16,7 @@ export const NAV = [
   { href: "/packs", label: "Packs" },
   { href: "/review", label: "Review & alerts" },
   { href: "/settings", label: "Settings" },
+  { href: "/legal", label: "Legal pages" },
   { href: "/audit", label: "Audit log" },
 ];
 
