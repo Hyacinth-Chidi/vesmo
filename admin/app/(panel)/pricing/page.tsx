@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { api, ApiError } from "@/lib/api";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { api, apiBlob, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatBP, formatCredits, formatDate, formatKobo, parseDecimal } from "@/lib/money";
 import { changedFields, initialValues, type FieldSpec } from "@/lib/settingsForm";
@@ -221,6 +221,105 @@ function Popular() {
   );
 }
 
+const LOGO_TYPES = ["image/png", "image/webp", "image/svg+xml"];
+const LOGO_MAX = 256 * 1024;
+
+function LogoPreview({ slug, version }: { slug: string; version: number }) {
+  const [url, setUrl] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    let made: string | null = null;
+    apiBlob(`/services/${encodeURIComponent(slug)}/logo?v=${version}`)
+      .then((b) => {
+        if (!live) return;
+        made = b ? URL.createObjectURL(b) : null;
+        setUrl(made);
+      })
+      .catch(() => live && setUrl(null));
+    return () => {
+      live = false;
+      if (made) URL.revokeObjectURL(made);
+    };
+  }, [slug, version]);
+  if (url === undefined) return <div className="h-12 w-12 rounded-xl bg-[var(--line)]" aria-hidden />;
+  if (url === null) return <div className="grid h-12 w-12 place-items-center rounded-xl bg-[var(--line)] text-lg font-semibold">{slug.slice(0, 1).toUpperCase()}</div>;
+  // eslint-disable-next-line @next/next/no-img-element -- a local blob preview, not a page asset
+  return <img src={url} alt="" className="h-12 w-12 rounded-xl object-cover" />;
+}
+
+function Logos() {
+  const [svc, setSvc] = useState<ServiceItem | null>(null);
+  const [version, setVersion] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  function choose(s: ServiceItem) {
+    setSvc(s);
+    setMsg(null);
+  }
+
+  async function upload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !svc) return;
+    if (!LOGO_TYPES.includes(file.type)) return setMsg({ ok: false, text: "Upload a PNG, WebP or SVG image." });
+    if (file.size > LOGO_MAX) return setMsg({ ok: false, text: "The logo must be 256 KB or smaller." });
+    setBusy(true);
+    setMsg(null);
+    try {
+      await api(`/services/${encodeURIComponent(svc.slug)}/logo`, { method: "PUT", file });
+      setSvc({ ...svc, logo_source: "upload" });
+      setVersion((v) => v + 1);
+      setMsg({ ok: true, text: "Logo uploaded." });
+    } catch (err) {
+      setMsg({ ok: false, text: (err as ApiError).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const source = svc?.logo_source === "upload" ? "Your upload"
+    : svc?.logo_source === "bundled" ? "From the free icon set"
+    : "No logo yet — the app shows a letter tile";
+
+  return (
+    <Card>
+      <h2 className="mb-1 font-semibold">App logos</h2>
+      <p className="mb-3 text-sm text-[var(--muted)]">Apps use the free icon set where it has a logo. Upload your own to replace it or to fill a gap (PNG, WebP or SVG, square, up to 256 KB).</p>
+      {svc && (
+        <div className="mb-3 space-y-2">
+          <div className="flex items-center gap-3">
+            <LogoPreview slug={svc.slug} version={version} />
+            <div>
+              <p className="font-medium">{svc.name}</p>
+              <p className="text-sm text-[var(--muted)]">{source}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`btn ${busy ? "opacity-60" : ""}`}>
+              {busy ? "Uploading…" : "Upload logo"}
+              <input type="file" className="sr-only" aria-label="Upload logo" accept={LOGO_TYPES.join(",")} disabled={busy} onChange={upload} />
+            </label>
+            {svc.logo_source === "upload" && (
+              <ConfirmAction label="Remove upload" title={`Remove the uploaded logo for ${svc.name}?`} confirmLabel="Remove"
+                body="The app goes back to the free icon set's logo, or a letter tile if it has none."
+                onConfirm={async () => {
+                  const r = await api<{ logo_source: ServiceItem["logo_source"] }>(`/services/${encodeURIComponent(svc.slug)}/logo`, { method: "DELETE" });
+                  setSvc({ ...svc, logo_source: r.logo_source });
+                  setVersion((v) => v + 1);
+                  setMsg({ ok: true, text: "Upload removed." });
+                }} />
+            )}
+            <Button onClick={() => setSvc(null)}>Done</Button>
+          </div>
+        </div>
+      )}
+      {msg && <p role="status" className={`mb-2 text-sm ${msg.ok ? "text-[var(--green)]" : "text-[var(--red)]"}`}>{msg.text}</p>}
+      {!svc && <ServiceSearch label="Find an app for its logo" onPick={choose} action={(s) => `Choose ${s.name}`} />}
+    </Card>
+  );
+}
+
 export default function PricingPage() {
   const { data, error, loading, reload } = useApi<Settings>("/settings");
   const [version, setVersion] = useState(0);
@@ -234,6 +333,7 @@ export default function PricingPage() {
           <FXHistory version={version} />
           <Markups onChange={() => setVersion((v) => v + 1)} />
           <Popular />
+          <Logos />
         </div>
       )}
     </>

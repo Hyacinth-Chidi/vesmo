@@ -117,3 +117,14 @@ func TestAdminLogoRejectsBadUploads(t *testing.T) {
 		t.Fatalf("unauthenticated upload = %d", r.status)
 	}
 }
+
+func TestAdminCanPreviewLogoWithToken(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	if r := e.doRaw(t, "GET", "/admin/v1/services/whatsapp/logo", tok, "", nil); r.status != 200 || r.ct != "image/svg+xml" {
+		t.Fatalf("admin preview = %d %s", r.status, r.ct)
+	}
+	if r := e.doRaw(t, "GET", "/admin/v1/services/whatsapp/logo", "", "", nil); r.status != 401 {
+		t.Fatalf("preview without token = %d", r.status)
+	}
+}

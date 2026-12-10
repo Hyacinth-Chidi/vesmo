@@ -70,7 +70,10 @@ export type Settings = {
 export type FXEntry = { fx_kobo_per_usd: number; admin_id: number | null; at: string };
 export type Markup = { product: string; markup_bp: number };
 
-export type ServiceItem = { slug: string; name: string; popular_rank: number | null; in_stock: boolean; country_count: number };
+export type ServiceItem = {
+  slug: string; name: string; popular_rank: number | null; in_stock: boolean; country_count: number;
+  logo_source?: "upload" | "bundled" | null;
+};
 
 export type SecretItem = { name: string; set: boolean; masked?: string; updated_at?: string };
 

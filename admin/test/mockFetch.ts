@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-export type Call = { method: string; path: string; query: URLSearchParams; body: unknown; headers: Headers };
+export type Call = { method: string; path: string; query: URLSearchParams; body: unknown; raw: unknown; headers: Headers };
 type Reply = { status?: number; body?: unknown };
 type Handler = (req: { body: unknown; query: URLSearchParams; call: number }) => Reply | Promise<Reply>;
 
@@ -12,7 +12,7 @@ export function mockFetch(routes: Record<string, Handler | Reply>) {
     const url = new URL(String(input), "http://admin.test");
     const method = (init?.method ?? "GET").toUpperCase();
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-    const call: Call = { method, path: url.pathname, query: url.searchParams, body, headers: new Headers(init?.headers) };
+    const call: Call = { method, path: url.pathname, query: url.searchParams, body, raw: init?.body, headers: new Headers(init?.headers) };
     calls.push(call);
     const key = `${method} ${url.pathname}`;
     counts[key] = (counts[key] ?? 0) + 1;

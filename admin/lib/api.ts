@@ -13,18 +13,19 @@ const NETWORK = "Could not reach the server. Check your connection and try again
 /** Indirection so tests can observe full-page redirects. */
 export const nav = { assign: (url: string) => window.location.assign(url) };
 
-/** Calls /admin/v1{path}. A 401 (except on /login) signs out and returns to sign-in. */
-export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+type Init = { method?: string; body?: unknown; file?: Blob; signal?: AbortSignal };
+
+async function send(path: string, init: Init, accept: string): Promise<Response> {
+  const headers: Record<string, string> = { Accept: accept };
   const s = getSession();
   if (s) headers.Authorization = `Bearer ${s.token}`;
-  if (init.body !== undefined) headers["Content-Type"] = "application/json";
-  let res: Response;
+  if (init.file) headers["Content-Type"] = init.file.type;
+  else if (init.body !== undefined) headers["Content-Type"] = "application/json";
   try {
-    res = await fetch(`/admin/v1${path}`, {
+    return await fetch(`/admin/v1${path}`, {
       method: init.method ?? "GET",
       headers,
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.file ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       signal: init.signal,
       cache: "no-store",
     });
@@ -32,6 +33,24 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     if ((e as Error)?.name === "AbortError") throw e;
     throw new ApiError(NETWORK, 0, "network");
   }
+}
+
+/** Calls /admin/v1{path}. A 401 (except on /login) signs out and returns to sign-in.
+ * Pass `file` to send a raw upload with the file's own content type. */
+export async function api<T>(path: string, init: Init = {}): Promise<T> {
+  const res = await send(path, init, "application/json");
+  return (await read(res, path)) as T;
+}
+
+/** Downloads an image from /admin/v1{path}; null when the API answers 404. */
+export async function apiBlob(path: string, init: Init = {}): Promise<Blob | null> {
+  const res = await send(path, init, "image/*");
+  if (res.status === 404) return null;
+  if (res.ok) return res.blob();
+  return (await read(res, path)) as never;
+}
+
+async function read(res: Response, path: string): Promise<unknown> {
   const text = await res.text();
   let data: { error?: { message?: string; code?: string } } | undefined;
   if (text) {
@@ -41,7 +60,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
       data = undefined;
     }
   }
-  if (res.ok) return data as unknown as T;
+  if (res.ok) return data;
   const err = new ApiError(data?.error?.message ?? `Request failed (${res.status}).`, res.status, data?.error?.code ?? "error");
   if (res.status === 401 && !path.startsWith("/login")) {
     clearSession();
