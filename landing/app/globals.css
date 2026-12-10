@@ -207,3 +207,6 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--text); outline
   .toc { position: static; display: none; }
   .doc { grid-column: 1; }
 }
+
+.notfound { min-height: 60vh; padding-top: 72px; padding-bottom: 72px; }
+.notfound h1 { font-size: clamp(30px, 4vw, 44px); letter-spacing: -.025em; font-weight: 500; margin: 0 0 10px; }
