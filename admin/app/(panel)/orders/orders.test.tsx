@@ -36,6 +36,16 @@ describe("orders list", () => {
     expect(m.calls[0].query.get("limit")).toBe("50");
   });
 
+  it("shows app logos and vCredit prices", async () => {
+    signIn();
+    mockFetch({ "GET /admin/v1/orders": { body: { orders: [row] } } });
+    render(<OrdersPage />);
+    await screen.findAllByText("c@x.com");
+    expect(document.querySelector('img[src="/v1/logos/whatsapp"]')).not.toBeNull();
+    expect(screen.getAllByRole("img", { name: "vCredits" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("302").length).toBeGreaterThan(0);
+  });
+
   it("reads filters from the URL", async () => {
     signIn();
     navState.search = "status=ACTIVE&q=%2B1555";

@@ -36,11 +36,11 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 export type Tone = "green" | "amber" | "red" | "grey" | "blue";
 
 const toneClass: Record<Tone, string> = {
-  green: "bg-green-50 text-[var(--green)] ring-green-200",
-  amber: "bg-amber-50 text-[var(--amber)] ring-amber-200",
-  red: "bg-red-50 text-[var(--red)] ring-red-200",
-  grey: "bg-gray-50 text-[var(--grey)] ring-gray-200",
-  blue: "bg-blue-50 text-[var(--blue)] ring-blue-200",
+  green: "bg-[#10291c] text-[var(--green)] ring-[#1d4a33]",
+  amber: "bg-[#2e2210] text-[var(--amber)] ring-[#4d3a17]",
+  red: "bg-[#2c1414] text-[var(--red)] ring-[#4d2224]",
+  grey: "bg-[#1e1e1e] text-[var(--grey)] ring-[#2a2a2a]",
+  blue: "bg-[#10213a] text-[var(--blue)] ring-[#1d3a5c]",
 };
 
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
@@ -57,13 +57,13 @@ export function statusTone(status: string): Tone {
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl bg-[var(--card)] p-4 ring-1 ring-[var(--line)] ${className}`}>{children}</section>;
+  return <section className={`rounded-2xl bg-[var(--card)] p-4 ring-1 ring-[var(--line)] ${className}`}>{children}</section>;
 }
 
 export function PageHeader({ title, actions }: { title: string; actions?: ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-center gap-3">
-      <h1 className="mr-auto min-w-0 text-xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
+      <h1 className="mr-auto min-w-0 text-2xl font-medium tracking-tight [overflow-wrap:anywhere]">{title}</h1>
       {actions}
     </div>
   );
@@ -72,7 +72,7 @@ export function PageHeader({ title, actions }: { title: string; actions?: ReactN
 export function ErrorBanner({ error, onRetry }: { error?: ApiError | Error; onRetry?: () => void }) {
   if (!error) return null;
   return (
-    <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-red-50 p-3 text-sm text-[var(--red)] ring-1 ring-red-200">
+    <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#2c1414] p-3 text-sm text-[var(--red)] ring-1 ring-[#4d2224]">
       <span className="mr-auto [overflow-wrap:anywhere]">{error.message}</span>
       {onRetry && <Button onClick={onRetry}>Retry</Button>}
     </div>

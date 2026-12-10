@@ -3,7 +3,9 @@
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePaged } from "@/lib/hooks";
-import { formatCredits, formatDate } from "@/lib/money";
+import { formatDate } from "@/lib/money";
+import AppLogo from "@/components/AppLogo";
+import { VAmount } from "@/components/VCoin";
 import { withQuery } from "@/lib/url";
 import type { OrderRow } from "@/lib/types";
 import ListView from "@/components/ListView";
@@ -56,9 +58,9 @@ function OrdersView() {
           empty="No orders match."
           href={(o) => `/orders/view?id=${o.id}`}
           columns={[
-            { header: "Order", primary: true, cell: (o) => `${o.product} · ${o.country}` },
+            { header: "Order", primary: true, cell: (o) => <span className="inline-flex items-center gap-2"><AppLogo slug={o.product} />{`${o.product} · ${o.country}`}</span> },
             { header: "Customer", cell: (o) => o.email },
-            { header: "Credits", cell: (o) => formatCredits(o.credits) },
+            { header: "Price", cell: (o) => <VAmount value={o.credits} /> },
             { header: "Status", cell: (o) => (
               <span className="inline-flex gap-1">
                 <Badge tone={statusTone(o.status)}>{o.status.toLowerCase()}</Badge>

@@ -54,7 +54,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         return (
           <li key={n.href}>
             <Link href={n.href} aria-current={cur ? "page" : undefined}
-              className={`block rounded-lg px-3 py-2 text-sm ${cur ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent)]" : "hover:bg-[var(--hover)]"}`}>
+              className={`block rounded-xl px-3 py-2 text-sm ${cur ? "bg-[var(--raised)] font-semibold text-[var(--text)] ring-1 ring-[var(--line)]" : "text-[#bdbdbd] hover:bg-[var(--hover)] hover:text-[var(--text)]"}`}>
               {n.label}
             </Link>
           </li>
@@ -65,22 +65,22 @@ export default function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh bg-[var(--bg)] md:flex">
-      <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--line)] bg-[var(--card)] p-4">
-        <p className="mb-4 px-3 text-lg font-semibold">Vesmo</p>
+      <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--line)] bg-[#0b0b0b] p-4">
+        <p className="mb-5 px-3 text-xl font-bold tracking-tight">vesmo<span className="ml-1.5 text-xs font-medium text-[var(--muted)]">admin</span></p>
         <nav aria-label="Main">{links}</nav>
       </aside>
       <div className="flex-1 min-w-0">
-        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] bg-[var(--card)] px-4 py-3">
+        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] bg-[#000000e6] px-4 py-3 backdrop-blur">
           <button type="button" className="btn btn-secondary md:hidden" aria-expanded={open} aria-controls="mobile-nav"
             onClick={() => setOpenOn(open ? null : pathname)}>
             Menu
           </button>
-          <span className="font-semibold md:hidden">Vesmo</span>
+          <span className="font-bold tracking-tight md:hidden">vesmo</span>
           <span className="ml-auto truncate text-sm text-[var(--muted)]">{me?.email}</span>
           <button type="button" className="btn btn-secondary" onClick={signOut}>Sign out</button>
         </header>
         {open && (
-          <nav id="mobile-nav" aria-label="Main" className="md:hidden border-b border-[var(--line)] bg-[var(--card)] p-3">
+          <nav id="mobile-nav" aria-label="Main" className="md:hidden border-b border-[var(--line)] bg-[#0b0b0b] p-3">
             {links}
           </nav>
         )}

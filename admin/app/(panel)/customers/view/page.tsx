@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatCredits, formatDate, formatKobo } from "@/lib/money";
+import { VAmount } from "@/components/VCoin";
 import type { UserDetail } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
 import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, Field, Loading, PageHeader, statusTone } from "@/components/ui";
@@ -74,7 +75,7 @@ function CustomerViewInner() {
           <dl>
             <DetailRow label="Name">{u.name || "—"}</DetailRow>
             <DetailRow label="Balance">
-              <span data-tone={u.balance < 0 ? "red" : undefined} className={`font-semibold ${u.balance < 0 ? "text-[var(--red)]" : ""}`}>{formatCredits(u.balance)}</span>
+              <span data-tone={u.balance < 0 ? "red" : undefined} className={`font-semibold ${u.balance < 0 ? "text-[var(--red)]" : ""}`}><VAmount value={u.balance} /></span>
             </DetailRow>
             <DetailRow label="Email">{u.email_verified ? <Badge tone="green">verified</Badge> : <Badge tone="grey">not verified</Badge>}</DetailRow>
             <DetailRow label="Account">{u.blocked ? <Badge tone="red">blocked</Badge> : <Badge tone="green">active</Badge>}</DetailRow>

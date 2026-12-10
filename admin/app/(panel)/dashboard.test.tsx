@@ -33,7 +33,8 @@ describe("dashboard", () => {
     expect(screen.getByText("₦900.00")).toBeInTheDocument();
     expect(screen.getByText("100%")).toBeInTheDocument();
     expect(screen.getByText("$1.2345")).toBeInTheDocument();
-    expect(screen.getByText("500 credits")).toBeInTheDocument();
+    expect(within(tile("Credits customers hold")).getByText("500")).toBeInTheDocument();
+    expect(within(tile("Credits customers hold")).getByRole("img", { name: "vCredits" })).toBeInTheDocument();
     expect(screen.getByText("5SIM balance is low")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Orders to review/ })).toHaveAttribute("href", "/orders?review=1");
   });

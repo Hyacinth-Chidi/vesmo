@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApi } from "@/lib/hooks";
-import { formatBP, formatCredits, formatDate, formatKobo, formatUSD4 } from "@/lib/money";
+import { formatBP, formatDate, formatKobo, formatUSD4 } from "@/lib/money";
+import { VAmount } from "@/components/VCoin";
 import type { Dashboard as D, Settings } from "@/lib/types";
 import { Card, ErrorBanner, Loading, PageHeader, type Tone } from "@/components/ui";
 
@@ -46,7 +47,7 @@ function DashboardView() {
             {PERIODS.map((p) => (
               <button key={p.id} type="button" aria-pressed={p.id === period}
                 onClick={() => router.replace(`/?period=${p.id}`)}
-                className={`rounded-md px-3 py-1 text-sm ${p.id === period ? "bg-[var(--accent)] text-white" : "hover:bg-[var(--hover)]"}`}>
+                className={`rounded-full px-3 py-1 text-sm ${p.id === period ? "bg-white font-semibold text-black" : "text-[var(--muted)] hover:bg-[var(--hover)]"}`}>
                 {p.label}
               </button>
             ))}
@@ -67,7 +68,7 @@ function DashboardView() {
             <Tile label="Money in" value={formatKobo(data.cash_in_kobo)} hint="Received after payment fees" />
             <Tile label="Money out" value={formatKobo(data.cash_out_kobo)} hint="Paid to 5SIM" />
             <Tile label="Estimated profit" value={formatKobo(data.est_profit_kobo)} hint="Values credits at the credit value for pricing" />
-            <Tile label="Credits customers hold" value={formatCredits(data.credits_held)}
+            <Tile label="Credits customers hold" value={<VAmount value={data.credits_held} size={20} />}
               hint={data.negative_accounts > 0 ? (
                 <span data-tone="red" className="text-[var(--red)]">
                   {data.negative_accounts} {data.negative_accounts === 1 ? "account" : "accounts"} below zero

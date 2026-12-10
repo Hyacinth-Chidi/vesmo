@@ -3,7 +3,8 @@
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePaged } from "@/lib/hooks";
-import { formatCredits, formatDate, formatKobo } from "@/lib/money";
+import { formatDate, formatKobo } from "@/lib/money";
+import { VAmount } from "@/components/VCoin";
 import { withQuery } from "@/lib/url";
 import type { PaymentRow } from "@/lib/types";
 import ListView from "@/components/ListView";
@@ -59,7 +60,7 @@ function PaymentsView() {
         </label>
       </div>
       {unreported && n > 0 && (
-        <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-[var(--amber)] ring-1 ring-amber-200">
+        <p className="mb-4 rounded-xl bg-[#2e2210] p-3 text-sm text-[var(--amber)] ring-1 ring-[#4d3a17]">
           {n}{list.hasMore ? "+" : ""} Korapay {n === 1 ? "purchase" : "purchases"} not yet reported to Google
         </p>
       )}
@@ -75,7 +76,7 @@ function PaymentsView() {
             { header: "Provider", cell: (p) => providerName(p.provider) },
             { header: "Status", cell: (p) => <Badge tone={statusTone(p.status)}>{p.status}</Badge> },
             { header: "Paid", cell: (p) => (p.paid_kobo != null ? formatKobo(p.paid_kobo) : "—") },
-            { header: "Credits", cell: (p) => (p.credits_granted != null ? formatCredits(p.credits_granted) : "—") },
+            { header: "vCredits", cell: (p) => (p.credits_granted != null ? <VAmount value={p.credits_granted} /> : "—") },
             { header: "Created", cell: (p) => formatDate(p.created_at) },
           ]}
         />

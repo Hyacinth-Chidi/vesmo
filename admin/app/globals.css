@@ -1,42 +1,71 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f6f7f9;
-  --card: #ffffff;
-  --line: #e3e6eb;
-  --hover: #f0f2f5;
-  --text: #17202c;
-  --muted: #5d6878;
-  --accent: #4338ca;
-  --accent-soft: #eef0ff;
-  --green: #15803d;
-  --amber: #b45309;
-  --red: #b91c1c;
-  --blue: #1d4ed8;
-  --grey: #4b5563;
+  /* The app's dark style (see app/lib/ui/theme.dart). */
+  --bg: #000000;
+  --card: #161616;
+  --raised: #1e1e1e;
+  --line: #2a2a2a;
+  --hover: #1e1e1e;
+  --text: #f5f5f5;
+  --muted: #8a8a8a;
+  --accent: #f5f5f5;
+  --accent-soft: #2a2a2a;
+  --green: #3dd68c;
+  --amber: #f5a524;
+  --red: #ff6b6f; /* the app's #E5484D, lightened for small text on charcoal */
+  --blue: #6cb6ff;
+  --grey: #a3a3a3;
+  --silver: linear-gradient(135deg, #cfcfcf 0%, #f4f4f4 38%, #bdbdbd 66%, #e8e8e8 100%);
+  color-scheme: dark;
+}
+
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("/fonts/HankenGrotesk-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo";
+  src: url("/fonts/Archivo-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
 }
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
+
+.num { font-family: "Archivo", sans-serif; font-stretch: 115%; font-weight: 700; font-variant-numeric: tabular-nums; }
+.coin {
+  display: inline-grid; place-items: center; flex: none; border-radius: 50%;
+  background: var(--silver); color: #141414; box-shadow: inset 0 0 0 1px #9a9a9a;
+  font-family: "Archivo", sans-serif; font-stretch: 125%; font-weight: 800; line-height: 1;
+}
+.logo { display: inline-block; flex: none; object-fit: cover; }
+.logo-letter { display: inline-grid; place-items: center; flex: none; background: var(--raised); color: var(--text); font-weight: 700; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 @layer components {
   .input {
-    @apply block w-full rounded-lg border border-[var(--line)] bg-white px-3 py-2 text-base outline-none focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)];
+    @apply block w-full rounded-xl border border-[var(--line)] bg-[#0d0d0d] px-3 py-2 text-base text-[var(--text)] outline-none placeholder:text-[var(--muted)] focus:border-[#5c5c5c] focus:ring-2 focus:ring-[var(--accent-soft)];
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply bg-[var(--accent)] text-white hover:opacity-90;
+    @apply bg-white font-semibold text-black hover:bg-[#e6e6e6];
   }
   .btn-secondary {
-    @apply bg-white text-[var(--text)] ring-1 ring-[var(--line)] hover:bg-[var(--hover)];
+    @apply bg-transparent text-[var(--text)] ring-1 ring-[var(--line)] hover:bg-[var(--hover)];
   }
   .btn-danger {
-    @apply bg-[var(--red)] text-white hover:opacity-90;
+    @apply bg-[#e5484d] font-semibold text-white hover:opacity-90;
   }
 }
 

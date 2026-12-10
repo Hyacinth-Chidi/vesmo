@@ -3,7 +3,8 @@
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePaged } from "@/lib/hooks";
-import { formatCredits, formatDate } from "@/lib/money";
+import { formatDate } from "@/lib/money";
+import { VAmount } from "@/components/VCoin";
 import { withQuery } from "@/lib/url";
 import type { UserRow } from "@/lib/types";
 import ListView from "@/components/ListView";
@@ -37,7 +38,7 @@ function CustomersView() {
           columns={[
             { header: "Email", primary: true, cell: (u) => u.email },
             { header: "Name", cell: (u) => u.name || "—" },
-            { header: "Balance", cell: (u) => <span data-tone={u.balance < 0 ? "red" : undefined} className={u.balance < 0 ? "text-[var(--red)]" : ""}>{formatCredits(u.balance)}</span> },
+            { header: "Balance", cell: (u) => <span data-tone={u.balance < 0 ? "red" : undefined} className={u.balance < 0 ? "text-[var(--red)]" : ""}><VAmount value={u.balance} /></span> },
             { header: "Status", cell: (u) => (
               <span className="inline-flex gap-1">
                 {u.email_verified ? <Badge tone="green">verified</Badge> : <Badge tone="grey">not verified</Badge>}

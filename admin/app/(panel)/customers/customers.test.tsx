@@ -88,6 +88,8 @@ describe("customer detail", () => {
     navState.search = "id=9";
     mockFetch({ "GET /admin/v1/users/9": { body: user({ balance: -400 }) } });
     render(<CustomerView />);
-    expect(await screen.findByText("-400 credits")).toHaveAttribute("data-tone", "red");
+    const bal = await screen.findByText("-400");
+    expect(bal.closest("[data-tone]")).toHaveAttribute("data-tone", "red");
+    expect(bal.closest("[data-tone]")?.querySelector('[aria-label="vCredits"]')).not.toBeNull();
   });
 });

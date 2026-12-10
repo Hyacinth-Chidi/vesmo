@@ -59,9 +59,9 @@ export default function ConfirmAction({ label, title, body, confirmLabel, varian
         {label}
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4">
           <div role="dialog" aria-modal="true" aria-labelledby={titleId}
-            className="w-full max-w-md space-y-4 rounded-2xl bg-[var(--card)] p-5 shadow-xl">
+            className="w-full max-w-md space-y-4 rounded-2xl bg-[var(--card)] p-5 shadow-xl ring-1 ring-[var(--line)]">
             <h2 id={titleId} className="text-lg font-semibold">{title}</h2>
             {body && <div className="text-sm text-[var(--muted)] [overflow-wrap:anywhere]">{body}</div>}
             {requireReason && (

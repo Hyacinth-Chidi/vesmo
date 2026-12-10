@@ -41,6 +41,11 @@ export const formatKobo = (k: number) => fixed(k, 2, "₦");
 export const formatUSD4 = (u: number) => fixed(u, 4, "$");
 
 /** 1 → "1 credit", 1234 → "1,234 credits" */
+/** -400 → "-400", 12500 → "12,500" (the number beside a V coin). */
+export function formatAmount(c: number): string {
+  return (c < 0 ? "-" : "") + groupThousands(BigInt(Math.abs(c)));
+}
+
 export function formatCredits(c: number): string {
   const s = (c < 0 ? "-" : "") + groupThousands(BigInt(Math.abs(c)));
   return `${s} ${Math.abs(c) === 1 ? "credit" : "credits"}`;
