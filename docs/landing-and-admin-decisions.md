@@ -30,3 +30,10 @@ Rulings taken on the owner's behalf while executing [the plan](superpowers/plans
 - Final: minor (deferred): legal pages render in the browser; if search-engine indexing of legal text matters, prerender them at build time later.
 - Final: minor (deferred): admin signed-in screens not visually checked (preview-admin creation denied) — owner to look after signing in.
 - Final: minor (deferred): in-app and API account deletion still to build before Play submission (the page asks people to email for now).
+
+## Logo (owner picked D1, the split V)
+
+- Ruling: icons and the launch screen are generated with flutter_launcher_icons 0.14.0 and flutter_native_splash 2.4.8 from `brand/png/`; the adaptive foreground already sits in the safe zone, so the tool's extra 16% inset is set to 0 — cost if wrong: the V looks slightly large on launchers with very round masks.
+- Ruling: the SIM card in the app keeps the "vesmo" text (a silver mark would vanish on the silver card); the guest home header, website header, admin sidebar and sign-in show the mark — none.
+- Ruling: the wordmark is plain text in Hanken Grotesk ExtraBold (not outlined artwork), so it stays crisp and editable — cost if wrong: outline it for print later.
+- Deferred: the icon and launch screen were build-checked but not yet seen on the owner's phone (it was disconnected).
