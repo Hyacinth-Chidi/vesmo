@@ -15,3 +15,6 @@ final apiProvider = Provider<VesmoApi>(
 );
 
 final sessionProvider = NotifierProvider<SessionController, SessionState>(SessionController.new);
+
+/// The clock, replaceable in tests.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

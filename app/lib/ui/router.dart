@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/forgot_password_screen.dart';
 import '../api/vesmo_api.dart';
 import 'screens/home_screen.dart';
+import 'screens/order_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/service_screen.dart';
 import 'screens/sign_in_screen.dart';
@@ -34,7 +35,7 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
           ],
         ),
         GoRoute(path: '/service/:slug', builder: (_, s) => ServiceScreen(slug: s.pathParameters['slug']!, service: s.extra is Service ? s.extra as Service : null)),
-        GoRoute(path: '/order/:id', builder: (_, s) => PlaceholderScreen('Number ${s.pathParameters['id']}')),
+        GoRoute(path: '/order/:id', builder: (_, s) => OrderScreen(id: s.pathParameters['id']!)),
         GoRoute(
           path: '/sign-in',
           builder: (context, s) => SignInScreen(
