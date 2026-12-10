@@ -31,12 +31,13 @@ class Panel extends StatelessWidget {
   final EdgeInsets padding;
   @override
   Widget build(BuildContext context) => Container(
-        padding: padding,
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: VesmoColors.panel,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: VesmoColors.line),
         ),
-        child: child,
+        // Its own transparent Material, so tap ripples inside show above the panel colour.
+        child: Material(type: MaterialType.transparency, child: Padding(padding: padding, child: child)),
       );
 }

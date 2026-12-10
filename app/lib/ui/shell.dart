@@ -1,10 +1,12 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../state/providers.dart';
 import 'theme.dart';
 
 /// The tab scaffold with the floating pill menu from the reference design.
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.shell});
   final StatefulNavigationShell shell;
 
@@ -16,7 +18,13 @@ class AppShell extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // "You were signed out" and similar session notices, shown on whichever tab is open.
+    ref.listen(sessionProvider.select((s) => s.notice), (_, notice) {
+      if (notice == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(notice)));
+      ref.read(sessionProvider.notifier).clearNotice();
+    });
     return Scaffold(
       body: shell,
       extendBody: true,
@@ -67,12 +75,4 @@ class AppShell extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Stand-in for screens built in later tasks.
-class PlaceholderScreen extends StatelessWidget {
-  const PlaceholderScreen(this.title, {super.key});
-  final String title;
-  @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(title)), body: const SizedBox.shrink());
 }
