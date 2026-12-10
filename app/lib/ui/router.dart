@@ -1,0 +1,48 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'screens/forgot_password_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/register_screen.dart';
+import 'screens/sign_in_screen.dart';
+import 'screens/verify_email_screen.dart';
+import 'shell.dart';
+
+/// Sign-in flows return to `next` when given, otherwise to where they came from.
+void _finish(BuildContext context, String? next) {
+  if (next != null && next.startsWith('/')) {
+    context.go(next);
+  } else if (context.canPop()) {
+    context.pop(true);
+  } else {
+    context.go('/');
+  }
+}
+
+GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
+      initialLocation: initialLocation,
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) => AppShell(shell: shell),
+          branches: [
+            StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())]),
+            StatefulShellBranch(routes: [GoRoute(path: '/orders', builder: (_, _) => const PlaceholderScreen('Orders'))]),
+            StatefulShellBranch(routes: [GoRoute(path: '/wallet', builder: (_, _) => const PlaceholderScreen('Wallet'))]),
+            StatefulShellBranch(routes: [GoRoute(path: '/account', builder: (_, _) => const PlaceholderScreen('Account'))]),
+          ],
+        ),
+        GoRoute(path: '/service/:slug', builder: (_, s) => PlaceholderScreen(s.pathParameters['slug']!)),
+        GoRoute(path: '/order/:id', builder: (_, s) => PlaceholderScreen('Number ${s.pathParameters['id']}')),
+        GoRoute(
+          path: '/sign-in',
+          builder: (context, s) => SignInScreen(
+            onDone: () => _finish(context, s.uri.queryParameters['next']),
+            onRegister: () => context.pushReplacement(Uri(path: '/register', queryParameters: s.uri.queryParameters.isEmpty ? null : s.uri.queryParameters).toString()),
+            onForgot: () => context.push('/forgot-password'),
+          ),
+        ),
+        GoRoute(path: '/register', builder: (context, s) => RegisterScreen(onDone: () => context.pushReplacement('/verify-email'))),
+        GoRoute(path: '/verify-email', builder: (context, s) => VerifyEmailScreen(onDone: () => _finish(context, s.uri.queryParameters['next']))),
+        GoRoute(path: '/forgot-password', builder: (context, s) => ForgotPasswordScreen(onDone: () => context.pop())),
+      ],
+    );
