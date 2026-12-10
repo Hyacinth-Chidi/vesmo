@@ -46,13 +46,16 @@ A later plan does the design polish and onboarding.
 - **API base URL:** `--dart-define=VESMO_API=…`, default `https://api.vesmo.techfamz.com`. In dev it is `http://10.0.2.2:8080` (Android emulator → host).
 - **Android app id `com.techfamz.vesmo`** (owner's domain). It cannot change after the first Play upload; the owner confirms it before Plan 4.
 - **App name:** "Vesmo".
-- **Visual tokens** (`lib/ui/theme.dart`):
+- **Visual tokens** (`lib/ui/theme.dart`). The owner's reference (2026-12-10): a premium dark finance app — black background, charcoal panels, a brushed-silver card, white pill primary buttons, a floating pill menu. It replaces the earlier lilac/sea-blue colours; the layouts stay (C's chat-style list, A's SIM card).
 
   | Group | Values |
   |---|---|
-  | Main | background `#F2F1F7`, ink `#211E4D`, muted `#6A6790`, violet `#5B4FE8`, mint `#1F9D74`, red `#C2412D`, white cards |
-  | SIM card | sea `#163A4A`, gold `#C9A227`, teal `#0E7C7B` |
-  | Type | Hanken Grotesk for the UI; Archivo (wide) for phone numbers and codes |
+  | Main | background `#000000`, panel `#161616`, raised `#1F1F1F`, line `#2A2A2A`, text `#F5F5F5`, muted `#8A8A8A`, faint `#5C5C5C` |
+  | Primary button | white `#FFFFFF` pill with black text; secondary is a raised tile with a `#2A2A2A` border |
+  | Signals | success `#3DD68C`, danger `#E5484D`, warning `#F5A524` — used only for status, never decoration |
+  | Silver SIM card | brushed metal: linear gradient `#CFCFCF → #F4F4F4 → #BDBDBD → #E8E8E8` at 135°, chip `#B9B9B9` with darker lines, text `#141414` |
+  | Type | Hanken Grotesk for the UI (large light-weight balance with grey decimals-style secondary part); Archivo (wide) for phone numbers and codes |
+  | Navigation | floating pill bottom bar (`#1A1A1A`, 1 px `#2A2A2A` border, 28 px radius) with icon tabs; the active tab sits in a lighter `#2A2A2A` circle |
 - **Copy:**
   - sentence case, plain verbs, active voice
   - errors say what happened and what to do
