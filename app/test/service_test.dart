@@ -1,19 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
+import 'package:vesmo/ui/widgets/flag.dart';
 import 'package:vesmo/ui/widgets/v_coin.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
 
-Country country(String slug, String name, int credits, {bool inStock = true, double? rate = 82.4, String prefix = '+1'}) =>
-    Country(slug: slug, name: name, iso: '', prefix: prefix, credits: credits, successRate: rate, inStock: inStock);
+Country country(String slug, String name, int credits,
+        {bool inStock = true, double? rate = 82.4, String prefix = '+1', String iso = ''}) =>
+    Country(slug: slug, name: name, iso: iso, prefix: prefix, credits: credits, successRate: rate, inStock: inStock);
 
 FakeVesmoApi api() => FakeVesmoApi()
   ..services_ = [Service(slug: 'whatsapp', name: 'WhatsApp', fromCredits: 99, inStock: true, countryCount: 3, popular: true)]
   ..countriesBySlug = {
     'whatsapp': [
-      country('usa', 'USA', 302),
+      country('usa', 'USA', 302, iso: 'us'),
       country('england', 'England', 400, inStock: false, prefix: '+44'),
       country('nigeria', 'Nigeria', 99, rate: null, prefix: '+234'),
     ],
@@ -69,5 +71,27 @@ void main() {
     await tester.tap(find.text('USA'));
     await tester.pumpAndSettle();
     expect(find.text('WhatsApp in USA'), findsOneWidget);
+  });
+
+  testWidgets('countryRowsShowFlags', (tester) async {
+    await pumpApp(tester, testContainer(api()), location: '/service/whatsapp');
+    await tester.pumpAndSettle();
+    final usaRow = find.ancestor(of: find.text('USA'), matching: find.byType(InkWell));
+    final flag = find.descendant(of: usaRow, matching: find.byType(Flag));
+    expect(flag, findsOneWidget);
+    expect(tester.widget<Flag>(flag).iso, 'us');
+    expect(find.descendant(of: usaRow, matching: find.byKey(const ValueKey('flag-us'))), findsOneWidget);
+  });
+
+  testWidgets('missingIsoShowsNeutralCircle', (tester) async {
+    await pumpApp(tester, testContainer(api()), location: '/service/whatsapp');
+    await tester.pumpAndSettle();
+    final ngRow = find.ancestor(of: find.text('Nigeria'), matching: find.byType(InkWell));
+    expect(find.descendant(of: ngRow, matching: find.byKey(const ValueKey('flag-none'))), findsOneWidget);
+  });
+
+  testWidgets('unknownIsoShowsNeutralCircle', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Flag('zz'))));
+    expect(find.byKey(const ValueKey('flag-none')), findsOneWidget);
   });
 }

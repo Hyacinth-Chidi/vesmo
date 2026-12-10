@@ -8,6 +8,7 @@ import '../../format.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
+import '../widgets/flag.dart';
 import '../widgets/service_avatar.dart';
 import '../widgets/v_coin.dart';
 import 'confirm_sheet.dart';
@@ -152,6 +153,8 @@ class _CountryRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(children: [
+            Flag(c.iso),
+            const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c.name, style: ui(15, weight: 500)),
               const SizedBox(height: 2),
