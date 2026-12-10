@@ -36,6 +36,12 @@ func TestTileUsesBrandColourAndLightensDarkBrands(t *testing.T) {
 	if !strings.Contains(x, `fill="#F5F5F5"`) {
 		t.Fatalf("dark brand not lightened: %.200s", x)
 	}
+	if nf := string(logos.Tile(logos.Match("netflix", "Netflix"))); !strings.Contains(nf, `fill="#E50914"`) {
+		t.Fatalf("red brand lightened: %.200s", nf)
+	}
+	if pp := string(logos.Tile(logos.Match("paypal", "PayPal"))); !strings.Contains(pp, `fill="#F5F5F5"`) {
+		t.Fatalf("navy brand not lightened: %.200s", pp)
+	}
 }
 
 func TestCheckUpload(t *testing.T) {

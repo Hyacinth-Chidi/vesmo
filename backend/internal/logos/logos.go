@@ -116,7 +116,7 @@ func Tile(ic *Icon) []byte {
 	r, g, b := rgb(ic.Hex)
 	fg := "#" + strings.ToUpper(ic.Hex)
 	tr, tg, tb := r*18/100, g*18/100, b*18/100
-	if (2126*r+7152*g+722*b)/10000 < 64 { // relative luminance below 0.25
+	if (2126*r+7152*g+722*b)/10000 < 40 { // too dark to read on black (luminance below ~0.16)
 		fg, tr, tg, tb = "#F5F5F5", 0x24, 0x24, 0x24
 	}
 	return fmt.Appendf(nil, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">`+
