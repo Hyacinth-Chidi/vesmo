@@ -1,0 +1,247 @@
+# CI/CD for the vesmo repo — design
+
+Owner's choices on 2026-12-11:
+
+- GitHub repo `Hyacinth-Chidi/vesmo`.
+- **Approach A:** the backend runs in a Docker container, as slimshot and
+  delta already do.
+- **The database is Neon**, hosted outside the server.
+- **Deploys are automatic** when `main` changes.
+
+The Android app (`vesmo-app`) is a separate repo and not part of this.
+
+## Intent
+
+The repo checks itself on every push. Each change merged into `main` then
+goes live on the owner's VPS with no hand copying. The owner merges only
+when they decide to, so the merge is the "go".
+
+## The server, as it is today (from the owner's check)
+
+**Machine:** Contabo VPS, Ubuntu 24.04, 6 CPUs, 11 GB of memory (9.7 GB
+free), 68 GB of free disk.
+
+**Logins:** root over SSH; the firewall (ufw) allows only SSH and nginx.
+
+**Already running:**
+- nginx 1.24 with certbot 2.9, serving other `*.techfamz.com` sites (delta,
+  qlip, slimshot).
+- Docker 29 with Compose stacks (slimshot, delta). slimshot has its own
+  PostgreSQL container; Vesmo will not use it.
+
+**Not installed:** Go and the PostgreSQL client tools.
+
+**Free for Vesmo:** port 8080 on 127.0.0.1.
+
+## Goals
+
+### 1. Checks (CI) on every push and every pull request into `main`
+
+Only the parts that changed are checked. A change to `docs/` or `brand/`
+alone checks nothing.
+
+| Part | What runs |
+|---|---|
+| backend | `go vet ./...`, `go build ./...`, `go test ./...` against a throwaway PostgreSQL 17 in the runner (`TEST_DATABASE_URL`). The Docker image is built too, without being kept, so a broken Dockerfile fails here, not at deploy time. |
+| admin | `npm ci`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` |
+| landing | the same steps as admin (lint and typecheck where the scripts exist) |
+
+- Go comes from `go.mod` (1.27.4). Node is 26, matching the owner's machine.
+- The checks never touch Neon or the server.
+
+### 2. Deploy (CD) automatically after a push to `main`
+
+Each part whose checks passed in that run is deployed.
+
+**Backend:**
+1. Build the image `vesmo-api:<commit>` from `backend/Dockerfile`: a
+   multi-stage build, static Go binary, distroless base, running as a
+   non-root user (about 27 MB).
+2. Send it to the server over SSH (`docker save` piped to `docker load`).
+   There's no image registry.
+3. Run `vesmo migrate` in a one-off container with the server's `.env`.
+4. Switch the `vesmo-api` service to the new tag.
+5. Wait for `GET /healthz` on 127.0.0.1:8080. If it doesn't answer within
+   about 30 s, switch back to the previous tag and fail the deploy.
+
+**Admin and landing:**
+1. Build the static export (`out/`).
+2. Stream it over SSH into `/var/www/vesmo-<part>/releases/<commit>/`.
+3. Atomically repoint `/var/www/vesmo-<part>/current` to it.
+4. nginx serves `current`.
+
+**Retention:** the last 5 backend images and the last 5 web releases are
+kept; older ones are removed.
+
+**Ordering:** deploys never overlap (one queue for production). The backend
+deploys before the web parts in the same run.
+
+### 3. Manual button for redeploy and rollback
+
+GitHub Actions gets a "Deploy" run with two inputs:
+
+- **part:** backend, admin, landing or all;
+- **version:** a commit, defaulting to `main`.
+
+It deploys that version. A version still kept on the server is just
+switched to, which is instant.
+
+### 4. Locked-down access
+
+GitHub logs in as a dedicated `deploy` user with its own SSH key. That
+key is forced to run one script, `vesmo-deploy`, which accepts only these
+commands:
+
+- `backend <sha>`
+- `web <admin|landing> <sha>`
+- `rollback <part> <sha>`
+
+`<sha>` must be a 40-character hex commit.
+
+- A leaked key can't open a shell, forward ports, or touch any other
+  project. SSH runs with `no-pty`, `no-port-forwarding`, and the
+  restricting options in `authorized_keys`.
+- The host key is pinned in GitHub (`known_hosts`), so the deploy can't be
+  redirected to another machine.
+
+### 5. Secrets stay on the server
+
+`/opt/vesmo/.env` holds the three startup values:
+
+- `DATABASE_URL` (the Neon direct connection string, `sslmode=require`)
+- `JWT_SECRET`
+- `SETTINGS_ENCRYPTION_KEY`
+
+The file is created once by hand, readable only by `deploy`.
+
+- It never goes in git or GitHub.
+- GitHub's secrets are only `VPS_HOST`, `VPS_SSH_KEY` and
+  `VPS_KNOWN_HOSTS`, in a "production" environment.
+- Provider keys (5SIM, Korapay, SMTP, Google) stay in the database, set from
+  the admin panel (owner's rule).
+
+### 6. One-time server setup the owner runs once, as root
+
+`deploy/server-setup.sh` is idempotent and safe to re-run. It:
+
+- creates the `deploy` user (key-only, in the `docker` group, no password)
+  and `/opt/vesmo`;
+- installs `compose.yml` and the `vesmo-deploy` script;
+- creates `/var/www/vesmo-admin` and `/var/www/vesmo-landing`;
+- generates the deploy key pair, installs the public half with the forced
+  command, and prints the private half once for GitHub before deleting it;
+- prints the `known_hosts` line;
+- installs the three nginx sites (admin, landing, and the new API site).
+
+It never restarts other projects or edits their nginx sites. nginx is
+reloaded only after `nginx -t` passes.
+
+**nginx files and certbot:**
+- The sites start as plain HTTP, so `nginx -t` passes before any
+  certificate exists. certbot then adds HTTPS to them.
+- The setup installs a site file only if it isn't there yet, so a re-run
+  never undoes certbot's changes.
+
+**Before `.env` exists:** a backend deploy stops with "create
+/opt/vesmo/.env first" and changes nothing. The web parts can still deploy.
+
+**The owner then:**
+1. adds three DNS A records (`vesmo`, `admin.vesmo`, `api.vesmo` →
+   the VPS IP);
+2. runs certbot for the three names;
+3. writes `/opt/vesmo/.env` (a command generates the two secrets);
+4. adds the three secrets to GitHub.
+
+**The runbook** (`deploy/README.md`) covers these steps, rollback, logs
+(`docker logs vesmo-api`) and where everything lives.
+
+## Container settings (`deploy/compose.yml`)
+
+- Service `vesmo-api`, image `vesmo-api:${VESMO_TAG}`.
+- `env_file: .env`.
+- Environment:
+  - `HTTP_ADDR=0.0.0.0:8080`, because inside a container the default
+    127.0.0.1 would be unreachable;
+  - non-secret tuning stays at its defaults.
+- Port published to `127.0.0.1:8080` only.
+- `mem_limit: 256m`, `restart: unless-stopped`, read-only root filesystem.
+- Logging: `json-file`, max 10 MB × 3 files.
+
+## Non-goals
+
+- CI/CD for the app repo.
+- A staging environment.
+- Zero-downtime blue/green for the API. A few seconds' pause on deploy is
+  acceptable: all state is in the database, and the backend re-checks
+  half-finished orders on start.
+- Monitoring and alerting beyond the deploy health check.
+- Nightly `pg_dump`: Neon's restore history covers backups for now (owner
+  may revisit).
+- Fixing the VPS's other findings: root/password SSH, and Docker ports 3000
+  and 4477 open to the network.
+- Creating the Neon project; the owner does that and pastes its URL.
+
+## Anti-goals (failure even if it "works")
+
+- Any secret in the repo or in GitHub besides the deploy login.
+- A deploy that leaves the API down: a failed health check must put the
+  previous version back.
+- Anything that touches slimshot, delta, qlip or their nginx sites.
+- A GitHub key that can do more than run `vesmo-deploy`.
+
+## Constraints
+
+- **GitHub actions:** only official ones (`actions/checkout`,
+  `actions/setup-go`, `actions/setup-node`). Changed parts are detected with
+  `git diff` in a shell step, not a third-party action.
+- **Database migrations must stay backward-compatible with the previous
+  release** (add, don't drop or rename in the same release), so a rollback
+  still runs against the migrated database. This becomes a rule for future
+  backend work.
+- **Neon:** PostgreSQL 17 project, in a region close to the VPS; direct
+  (non-pooled) connection string. The backend needs PostgreSQL 15 or later.
+- **Ports:** the container may only bind 127.0.0.1:8080, so nginx is the one
+  door in.
+
+## Approaches
+
+1. **A. Docker container for the backend; web parts as static files
+   (chosen).** Matches how the VPS already runs projects and gives instant
+   rollback by image tag. Neon removes the need for a database container.
+2. **B. The Go binary as a systemd service.** About the same weight with
+   Neon, but runs differently from everything else on the server.
+3. **C. Build on the server.** Needs Go and Node there, and builds would
+   compete with live projects for CPU. Dropped.
+
+## Repo changes
+
+- `.github/workflows/ci-cd.yml`: the checks, the automatic deploy, and the
+  manual "Deploy" run.
+- `backend/Dockerfile` and `backend/.dockerignore`.
+- `deploy/` (new, at the repo root), holding:
+  - `server-setup.sh` and `vesmo-deploy`;
+  - `compose.yml`;
+  - `nginx/`: the admin and landing sites moved here from `docs/deploy`,
+    roots changed to `/var/www/vesmo-*/current`, plus the new
+    `api.vesmo.techfamz.com` site;
+  - `README.md` (the runbook).
+- Links to `docs/deploy` (admin README) are updated.
+
+## How we'll know it's done
+
+**On GitHub:**
+- A push touching only `admin/` runs only the admin checks.
+- A pull request runs checks and never deploys.
+- The workflows pass `actionlint`.
+
+**Locally:**
+- `vesmo-deploy` refuses anything but its exact commands; tests run it
+  against a fake `docker` in a temporary folder.
+- `server-setup.sh` passes a dry run: it lists what it would do without
+  doing it.
+
+**On the server, after the owner's one-time setup:**
+- The first push to `main` puts the API (`https://api.vesmo.techfamz.com/healthz`),
+  the admin panel and the landing site live.
+- A deliberately broken backend version rolls itself back.
+- The "Deploy" button can switch to the previous version.
