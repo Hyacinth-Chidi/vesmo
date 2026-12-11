@@ -5,17 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
+import '../motion/sheet.dart';
 import '../theme.dart';
 import '../widgets/form_bits.dart';
 import '../widgets/v_coin.dart';
 
 /// Opens the delete-account sheet from the Account tab.
-Future<void> showDeleteAccountSheet(BuildContext context) => showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const DeleteAccountSheet(),
-    );
+Future<void> showDeleteAccountSheet(BuildContext context) =>
+    showVesmoSheet<void>(context, builder: (_) => const DeleteAccountSheet());
 
 /// Says what deleting the account means, then asks for the password. If a
 /// number is still waiting for a code, asks to finish or cancel it first.

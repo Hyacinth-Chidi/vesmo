@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
+import '../motion/sheet.dart';
 import '../theme.dart';
 import '../widgets/form_bits.dart';
 import '../widgets/v_coin.dart';
@@ -16,11 +17,7 @@ import 'sign_in_screen.dart';
 
 /// Opens the buy sheet for one service in one country.
 Future<void> showConfirmSheet(BuildContext context, {required Service service, required Country country}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => ConfirmSheet(service: service, country: country),
-    );
+    showVesmoSheet<void>(context, builder: (_) => ConfirmSheet(service: service, country: country));
 
 class ConfirmSheet extends ConsumerStatefulWidget {
   const ConfirmSheet({super.key, required this.service, required this.country});
