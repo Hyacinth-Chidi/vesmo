@@ -90,4 +90,54 @@ void main() {
     final m = tester.widget<Material>(inner);
     expect(m.type, MaterialType.transparency);
   });
+
+  Future<FakeVesmoApi> openDelete(WidgetTester tester, {List<Order> orders = const []}) async {
+    final a = await openAccount(tester, me: Me(id: 'u1', email: 'ada@example.com', name: 'Ada', emailVerified: true, balance: 1000));
+    a.orders_ = orders;
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+    return a;
+  }
+
+  testWidgets('deleteSheetShowsWhatIsLost', (tester) async {
+    await openDelete(tester);
+    expect(find.text('Delete your account?'), findsOneWidget);
+    expect(find.textContaining('1,000 vCredits'), findsOneWidget);
+    final btn = find.widgetWithText(FilledButton, 'Delete my account');
+    expect(tester.widget<FilledButton>(btn).onPressed, isNull, reason: 'disabled until the password is typed');
+    await tester.enterText(find.byType(TextField), 'password123');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(btn).onPressed, isNotNull);
+  });
+
+  testWidgets('activeNumberMustFinishFirst', (tester) async {
+    await openDelete(tester, orders: [testOrder(status: 'ACTIVE')]);
+    expect(find.textContaining('You have a number waiting for a code'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Delete my account'), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'See my numbers'));
+    await tester.pumpAndSettle();
+    expect(find.text('My numbers'), findsOneWidget);
+  });
+
+  testWidgets('wrongPasswordStaysSignedIn', (tester) async {
+    final a = await openDelete(tester);
+    a.errors['deleteAccount'] = [ApiException(403, 'wrong_password', "That password isn't right.")];
+    await tester.enterText(find.byType(TextField), 'nope-nope');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete my account'));
+    await tester.pumpAndSettle();
+    expect(find.text("That password isn't right."), findsOneWidget);
+    expect(find.text('Delete your account?'), findsOneWidget);
+  });
+
+  testWidgets('deleteSignsOutWithNotice', (tester) async {
+    final a = await openDelete(tester);
+    await tester.enterText(find.byType(TextField), 'password123');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete my account'));
+    await tester.pumpAndSettle();
+    expect(a.calls, contains('deleteAccount(password123)'));
+    expect(find.text('Your account was deleted.'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+  });
 }

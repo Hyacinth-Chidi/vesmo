@@ -82,6 +82,9 @@ class FakeVesmoApi implements VesmoApi {
 
   @override
   Future<void> logout() => _do('logout', () => _signedIn = false);
+
+  @override
+  Future<void> deleteAccount(String password) => _do('deleteAccount($password)', () => _signedIn = false);
   @override
   Future<void> forgotPassword(String email) => _do('forgotPassword($email)', () {});
   @override

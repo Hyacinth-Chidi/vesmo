@@ -169,6 +169,12 @@ class HttpVesmoApi implements VesmoApi {
   }
 
   @override
+  Future<void> deleteAccount(String password) async {
+    await _call('POST', '/v1/me/delete', body: {'password': password}, auth: true);
+    await _signOutLocally();
+  }
+
+  @override
   Future<void> forgotPassword(String email) => _call('POST', '/v1/auth/forgot-password', body: {'email': email});
 
   @override

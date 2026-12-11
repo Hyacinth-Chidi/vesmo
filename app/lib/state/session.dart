@@ -84,6 +84,13 @@ class SessionController extends Notifier<SessionState> {
     state = const SessionState();
   }
 
+  /// Deletes the account (the server anonymises it) and signs out here.
+  Future<void> deleteAccount(String password) async {
+    await _api.deleteAccount(password);
+    await ref.read(tokenStoreProvider).write(null);
+    state = const SessionState(notice: 'Your account was deleted.');
+  }
+
   void clearNotice() {
     if (state.notice != null) state = SessionState(signedIn: state.signedIn, me: state.me);
   }

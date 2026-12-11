@@ -172,4 +172,21 @@ void main() {
     expect(tg.bytes, [0x89, 0x50, 0x4e, 0x47]);
     expect(await api.logo('nope'), isNull);
   });
+
+  test('deleteAccountSendsPasswordAndSignsOutLocally', () async {
+    final saved = <String?>[];
+    final api = HttpVesmoApi(MockClient((req) async {
+      if (req.url.path == '/v1/auth/login') return json(tokens('a1', 'r1'));
+      if (req.url.path == '/v1/me/delete') {
+        expect(req.headers['Authorization'], 'Bearer a1');
+        expect(jsonDecode(req.body), {'password': 'password123'});
+        return json({'deleted': true});
+      }
+      return json({}, 404);
+    }), 'https://api.test', saveRefresh: (r) async => saved.add(r));
+    await api.login('a@x.com', 'password123');
+    await api.deleteAccount('password123');
+    expect(api.signedIn, isFalse);
+    expect(saved.last, isNull);
+  });
 }

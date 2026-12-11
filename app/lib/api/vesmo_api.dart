@@ -31,6 +31,9 @@ abstract class VesmoApi {
   Future<Tokens> register(String email, String password, String name);
   Future<Tokens> login(String email, String password);
   Future<void> logout();
+
+  /// Deletes the signed-in account (confirmed with its password) and signs out locally.
+  Future<void> deleteAccount(String password);
   Future<void> forgotPassword(String email);
   Future<void> resetPassword(String email, String code, String newPassword);
   Future<void> verifyEmail(String code);

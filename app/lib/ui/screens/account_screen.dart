@@ -6,6 +6,7 @@ import '../../config.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
+import 'delete_account_sheet.dart';
 
 /// The Account tab: who is signed in, sign out, help and the legal pages.
 class AccountScreen extends ConsumerWidget {
@@ -85,6 +86,8 @@ class AccountScreen extends ConsumerWidget {
               _link(Icons.lock_outline, 'Privacy', null, () => _open(context, ref, Uri.parse(privacyUrl))),
               if (session.signedIn)
                 _link(Icons.logout_rounded, 'Sign out', null, () => _signOut(context, ref), color: VesmoColors.danger),
+              if (session.signedIn)
+                _link(Icons.close_rounded, 'Delete account', null, () => showDeleteAccountSheet(context), color: VesmoColors.danger),
             ]),
           ),
           const SizedBox(height: 20),
