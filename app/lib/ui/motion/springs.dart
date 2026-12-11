@@ -21,12 +21,13 @@ abstract final class VesmoSprings {
 
 final _settle = <SpringDescription, Duration>{};
 
-/// How long a 0→1 run of [s] takes to come to rest (within 0.001).
+/// How long a 0→1 run of [s] takes to look at rest: within 0.2 % of the end
+/// and slower than 0.02/s, i.e. well under a pixel of movement.
 Duration settleTime(SpringDescription s) => _settle.putIfAbsent(s, () {
       final sim = SpringSimulation(s, 0, 1, 0);
       for (var ms = 1; ms <= 3000; ms++) {
         final t = ms / 1000;
-        if ((sim.x(t) - 1).abs() < .001 && sim.dx(t).abs() < .001) return Duration(milliseconds: ms);
+        if ((sim.x(t) - 1).abs() < .002 && sim.dx(t).abs() < .02) return Duration(milliseconds: ms);
       }
       return const Duration(seconds: 3);
     });

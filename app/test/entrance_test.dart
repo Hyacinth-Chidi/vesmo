@@ -103,4 +103,34 @@ void main() {
     final after = find.ancestor(of: find.text('WhatsApp'), matching: find.byType(Opacity));
     expect(t.widgetList<Opacity>(after).every((w) => w.opacity == 1), isTrue);
   });
+
+  testWidgets('itemsKeepTheirStateWhenTheEntranceEnds', (t) async {
+    _Probe.created = 0;
+    await pumpWith(
+      t,
+      testContainer(FakeVesmoApi()),
+      const Scaffold(body: EntranceGroup(ready: true, child: Entrance(index: 0, child: _Probe()))),
+      motion: true,
+    );
+    await t.pumpAndSettle();
+    expect(_Probe.created, 1, reason: 'the row is not rebuilt from scratch when its entrance ends');
+  });
+}
+
+class _Probe extends StatefulWidget {
+  const _Probe();
+  static int created = 0;
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  void initState() {
+    super.initState();
+    _Probe.created++;
+  }
+
+  @override
+  Widget build(BuildContext context) => const Text('probe');
 }

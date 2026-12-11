@@ -13,14 +13,29 @@ class SimCard extends StatelessWidget {
     required this.subtitle,
     required this.left,
     this.onCopy,
+    this.bump,
   });
   final String phone;
   final String subtitle;
   final Duration? left;
   final VoidCallback? onCopy;
 
+  /// Scales the card by 1 + 0.08 × value: a spring kick makes it bump.
+  final Animation<double>? bump;
+
   @override
   Widget build(BuildContext context) {
+    final b = bump;
+    final card = _card();
+    if (b == null) return card;
+    return AnimatedBuilder(
+      animation: b,
+      child: card,
+      builder: (context, child) => Transform.scale(scale: 1 + .08 * b.value, child: child),
+    );
+  }
+
+  Widget _card() {
     return AspectRatio(
       aspectRatio: 1.62,
       child: ClipPath(

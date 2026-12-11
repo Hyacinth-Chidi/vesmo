@@ -87,14 +87,16 @@ class Entrance extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<_EntranceScope>();
-    if (scope == null || !scope.playing || index >= _maxItems) return child;
+    if (scope == null || index >= _maxItems) return child;
     final delay = _firstDelayMs + _staggerMs * index;
+    // The same wrapper before, during and after the entrance: swapping it for
+    // the bare child would rebuild the row from scratch (and lose its state).
     return AnimatedBuilder(
       animation: scope.animation,
       child: child,
       builder: (context, child) {
         final elapsed = scope.animation.value * scope.totalMs;
-        final p = _curve.transform(((elapsed - delay) / scope.settleMs).clamp(0.0, 1.0));
+        final p = scope.playing ? _curve.transform(((elapsed - delay) / scope.settleMs).clamp(0.0, 1.0)) : 1.0;
         final faded = Opacity(opacity: (p * 1.3).clamp(0.0, 1.0), child: child);
         return rise ? Transform.translate(offset: Offset(0, (1 - p) * 18), child: faded) : faded;
       },

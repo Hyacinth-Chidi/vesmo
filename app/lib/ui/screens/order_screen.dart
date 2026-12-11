@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,9 +11,12 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
+import '../motion/pop_in.dart';
+import '../motion/springs.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
+import '../widgets/code_digits.dart';
 import '../widgets/sim_card.dart';
 
 /// The number screen: watches the order until a code arrives.
@@ -23,13 +27,20 @@ class OrderScreen extends ConsumerStatefulWidget {
   ConsumerState<OrderScreen> createState() => _OrderScreenState();
 }
 
-class _OrderScreenState extends ConsumerState<OrderScreen> {
+class _OrderScreenState extends ConsumerState<OrderScreen> with SingleTickerProviderStateMixin {
   static const pollEvery = Duration(seconds: 3);
   Order? _order;
   Object? _error;
   Timer? _poll, _tick;
   late final AppLifecycleListener _life;
   bool _busy = false;
+
+  /// Whether the order had a code last time we looked (null before the first look).
+  bool? _hadCode;
+
+  /// True once a code arrived while this screen was open: it then pops in.
+  bool _reveal = false;
+  late final AnimationController _bump = AnimationController.unbounded(vsync: this);
 
   @override
   void initState() {
@@ -46,6 +57,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     _poll?.cancel();
     _tick?.cancel();
     _life.dispose();
+    _bump.dispose();
     super.dispose();
   }
 
@@ -53,6 +65,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     try {
       final o = await ref.read(apiProvider).order(widget.id);
       if (!mounted) return;
+      _noteCode(o);
       setState(() {
         _order = o;
         _error = null;
@@ -70,7 +83,19 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     if (_order == null || _order!.isActive) _poll = Timer(pollEvery, _refresh);
   }
 
+  /// The first time a code shows up while this screen is open: the code pops
+  /// in, its digits drop, the SIM card bumps and the phone buzzes once.
+  void _noteCode(Order o) {
+    final has = o.sms.isNotEmpty, had = _hadCode;
+    _hadCode = has || (had ?? false);
+    if (had == null || had || !has) return;
+    _reveal = true;
+    HapticFeedback.mediumImpact();
+    if (!reduceMotion(context)) _bump.animateWith(SpringSimulation(VesmoSprings.bump, 0, 0, 7));
+  }
+
   void _adopt(Order o) {
+    _noteCode(o);
     setState(() => _order = o);
     _schedule();
     ref.read(sessionProvider.notifier).refreshMe().ignore();
@@ -172,6 +197,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
               subtitle: '$service in ${prettyName(o.country)}',
               left: o.isActive ? left : null,
               onCopy: o.phone.isEmpty ? null : () => _copy(o.phone, 'Number'),
+              bump: _bump,
             ),
             const SizedBox(height: 22),
             ..._status(o, left, service, code, latest),
@@ -235,17 +261,22 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       ];
     }
     return [
-      Text('Code from $service', style: ui(13, color: VesmoColors.muted)),
-      const SizedBox(height: 4),
-      if (code != null) SelectableText(code, style: codeStyle(size: 40)),
-      for (final s in latest)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            '“${s.text}”',
-            style: ui(13, color: VesmoColors.muted, height: 1.45),
-          ),
-        ),
+      PopIn(
+        animate: _reveal,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Code from $service', style: ui(13, color: VesmoColors.muted)),
+          const SizedBox(height: 4),
+          if (code != null) CodeDigits(code, style: codeStyle(size: 40), animate: _reveal),
+          for (final s in latest)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                '“${s.text}”',
+                style: ui(13, color: VesmoColors.muted, height: 1.45),
+              ),
+            ),
+        ]),
+      ),
     ];
   }
 

@@ -13,6 +13,7 @@ Future<FakeVesmoApi> open(
   WidgetTester tester,
   List<Order> replies, {
   DateTime Function()? clock,
+  bool motion = false,
 }) async {
   final a = FakeVesmoApi()
     ..signIn(
@@ -31,7 +32,7 @@ Future<FakeVesmoApi> open(
   addTearDown(tester.view.reset);
   final c = testContainer(a, clock: clock ?? () => t0);
   await c.read(sessionProvider.notifier).signIn('a@x.com', 'x');
-  await pumpApp(tester, c, location: '/order/o1');
+  await pumpApp(tester, c, location: '/order/o1', motion: motion);
   await tester.pump();
   await tester.pump();
   return a;
@@ -188,6 +189,64 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Message support'), findsOneWidget);
     expect(find.text('WhatsApp in United Kingdom'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  /// Records haptic feedback the screen asks the phone for.
+  List<String> recordHaptics(WidgetTester tester) {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'HapticFeedback.vibrate') calls.add('${call.arguments}');
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    return calls;
+  }
+
+  testWidgets('codeArrivalBuzzesOnce', (tester) async {
+    final haptics = recordHaptics(tester);
+    final exp = t0.add(const Duration(minutes: 15));
+    await open(tester, [
+      testOrder(expiresAt: exp),
+      testOrder(expiresAt: exp, sms: [testSms('482913')], canCancel: false),
+      testOrder(expiresAt: exp, sms: [testSms('482913')], canCancel: false),
+    ]);
+    expect(haptics, isEmpty);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(haptics, ['HapticFeedbackType.mediumImpact']);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(haptics, ['HapticFeedbackType.mediumImpact'], reason: 'one buzz per code');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('openingWithCodeDoesNotBuzz', (tester) async {
+    final haptics = recordHaptics(tester);
+    await open(tester, [
+      testOrder(status: 'COMPLETED', expiresAt: t0.add(const Duration(minutes: 5)), sms: [testSms('482913')], canCancel: false),
+    ]);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('482913'), findsOneWidget);
+    expect(haptics, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('codeDigitsDropIn', (tester) async {
+    final exp = t0.add(const Duration(minutes: 15));
+    await open(tester, [
+      testOrder(expiresAt: exp),
+      testOrder(expiresAt: exp, sms: [testSms('482913')], canCancel: false),
+    ], motion: true);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byKey(const ValueKey('code-digits')), findsOneWidget);
+    expect(find.text('482913'), findsOneWidget, reason: 'the real, copyable code is always there');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(); // the frame after the drop ends swaps in the plain code
+    expect(find.byKey(const ValueKey('code-digits')), findsNothing);
+    expect(find.text('482913'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 }
