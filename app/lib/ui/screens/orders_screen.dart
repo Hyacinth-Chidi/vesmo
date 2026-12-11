@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
@@ -93,7 +94,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             Text('Numbers you buy and their codes show up here.',
                 style: ui(14, color: VesmoColors.muted), textAlign: TextAlign.center),
             const SizedBox(height: 20),
-            FilledButton(onPressed: () => context.push('/sign-in?next=/orders'), child: const Text('Sign in')),
+            Pressable(child: FilledButton(onPressed: () => context.push('/sign-in?next=/orders'), child: const Text('Sign in'))),
           ]),
         ),
         ],
@@ -157,7 +158,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     } else {
       trailing = const SizedBox.shrink();
     }
-    return InkWell(
+    return Pressable(scale: .985, highlight: true, child: InkWell(
       onTap: () => context.push('/order/${o.id}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -189,6 +190,6 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           trailing,
         ]),
       ),
-    );
+    ));
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
@@ -101,15 +102,15 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton(
+        Pressable(child: FilledButton(
           onPressed: () {
             final router = GoRouter.of(context);
             Navigator.of(context).pop();
             router.go('/orders');
           },
           child: const Text('See my numbers'),
-        ),
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+        )),
+        Pressable(child: TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))),
       ]);
     } else {
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -133,12 +134,12 @@ class _DeleteAccountSheetState extends ConsumerState<DeleteAccountSheet> {
         ),
         const SizedBox(height: 10),
         ErrorLine(_error),
-        FilledButton(
+        Pressable(child: FilledButton(
           style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE5484D), foregroundColor: Colors.white),
           onPressed: _busy || _password.text.isEmpty ? null : _delete,
           child: Text(_busy ? 'Deleting…' : 'Delete my account'),
-        ),
-        TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Keep my account')),
+        )),
+        Pressable(child: TextButton(onPressed: _busy ? null : () => Navigator.of(context).pop(), child: const Text('Keep my account'))),
       ]);
     }
     return Padding(

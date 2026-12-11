@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
@@ -82,12 +83,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         title: const Text('Verify your email to buy vCredits'),
         content: const Text('We sent a 6-digit code to your email when you signed up. Enter it to unlock buying vCredits.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-          FilledButton(
+          Pressable(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now'))),
+          Pressable(child: FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Verify email'),
-          ),
+          )),
         ],
       ),
     );
@@ -179,7 +180,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             Text('vCredits pay for numbers. Buy them once, use them any time.',
                 style: ui(14, color: VesmoColors.muted), textAlign: TextAlign.center),
             const SizedBox(height: 20),
-            FilledButton(onPressed: () => context.push('/sign-in?next=/wallet'), child: const Text('Sign in')),
+            Pressable(child: FilledButton(onPressed: () => context.push('/sign-in?next=/wallet'), child: const Text('Sign in'))),
           ]),
         ),
         ],
@@ -210,11 +211,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               child: Row(children: [
                 Expanded(child: Text('Waiting for Korapay to confirm your payment…', style: ui(14, weight: 500))),
                 const SizedBox(width: 10),
-                OutlinedButton(
+                Pressable(child: OutlinedButton(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
                   onPressed: _checking ? null : _check,
                   child: const Text('Check again'),
-                ),
+                )),
               ]),
             ),
           ],
@@ -257,13 +258,13 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               Text(formatNaira(p.korapayKobo), style: ui(13, color: VesmoColors.muted)),
             ]),
           ),
-          FilledButton(
+          Pressable(child: FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(84, 42)),
             onPressed: _buying != null ? null : () => _buy(p),
             child: _buying == p.id
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Text('Buy'),
-          ),
+          )),
         ]),
       );
 

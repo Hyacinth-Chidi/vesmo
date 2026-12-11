@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../state/providers.dart';
 import '../widgets/form_bits.dart';
 
@@ -44,13 +45,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         children: [
           LabeledField(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress),
           ErrorLine(_error),
-          FilledButton(
+          Pressable(child: FilledButton(
             onPressed: _busy ? null : () => _run(() async {
               await api.forgotPassword(_email.text.trim());
               if (mounted) setState(() => _sent = true);
             }),
             child: Text(_busy ? 'Sending…' : 'Send code'),
-          ),
+          )),
         ],
       );
     }
@@ -61,7 +62,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         LabeledField(label: '6-digit code', controller: _code, keyboard: TextInputType.number, formatters: digitsOnly6),
         LabeledField(label: 'New password', controller: _password, obscure: true, hint: '8 to 72 characters'),
         ErrorLine(_error),
-        FilledButton(
+        Pressable(child: FilledButton(
           onPressed: _busy ? null : () {
             final messenger = ScaffoldMessenger.of(context);
             _run(() async {
@@ -71,7 +72,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             });
           },
           child: Text(_busy ? 'Saving…' : 'Set new password'),
-        ),
+        )),
       ],
     );
   }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../format.dart';
 import '../../names.dart';
 import '../theme.dart';
@@ -80,7 +81,7 @@ class SimCard extends StatelessWidget {
                       ),
                     ),
                     if (onCopy != null)
-                      IconButton(
+                      Pressable(scale: .85, child: IconButton(
                         tooltip: 'Copy number',
                         onPressed: onCopy,
                         icon: const Icon(
@@ -88,7 +89,7 @@ class SimCard extends StatelessWidget {
                           size: 19,
                           color: VesmoColors.simInk,
                         ),
-                      ),
+                      )),
                   ],
                 ),
               ),

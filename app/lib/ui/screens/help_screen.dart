@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../config.dart';
 import '../../state/providers.dart';
@@ -109,7 +110,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       bottomNavigationBar: signedIn
           ? SafeArea(
               minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              child: FilledButton(onPressed: () => _open('/help/new'), child: const Text('Message support')),
+              child: Pressable(child: FilledButton(onPressed: () => _open('/help/new'), child: const Text('Message support'))),
             )
           : null,
     );
@@ -125,11 +126,11 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
           const SizedBox(height: 6),
           Text('Your conversations stay in the app, next to your numbers.', style: ui(13.5, color: VesmoColors.muted)),
           const SizedBox(height: 14),
-          FilledButton(onPressed: () => context.push('/sign-in?next=/help'), child: const Text('Sign in')),
-          TextButton(
+          Pressable(child: FilledButton(onPressed: () => context.push('/sign-in?next=/help'), child: const Text('Sign in'))),
+          Pressable(child: TextButton(
             onPressed: () => ref.read(launcherProvider)(Uri(scheme: 'mailto', path: supportEmail)),
             child: Text('Or email $supportEmail'),
-          ),
+          )),
         ]),
       );
 
@@ -158,7 +159,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
       'open' => (VesmoColors.raised, const Color(0xFFA3A3A3)),
       _ => (VesmoColors.raised, VesmoColors.faint),
     };
-    return InkWell(
+    return Pressable(scale: .985, highlight: true, child: InkWell(
       onTap: () => _open('/help/${t.id}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -192,6 +193,6 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
           ),
         ]),
       ),
-    );
+    ));
   }
 }

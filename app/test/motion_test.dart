@@ -61,4 +61,15 @@ void main() {
     expect(pressScale(t), 1);
     await g.up();
   });
+
+  testWidgets('disabledButtonDoesNotSink', (t) async {
+    await t.pumpWidget(const MaterialApp(
+      home: Center(child: Pressable(child: FilledButton(onPressed: null, child: Text('Buy')))),
+    ));
+    final g = await t.startGesture(t.getCenter(find.text('Buy')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(pressScale(t), 1);
+    await g.up();
+  });
 }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
@@ -142,7 +143,7 @@ class _CountryRow extends StatelessWidget {
       if (c.prefix.isNotEmpty) c.prefix,
       if (!c.inStock) 'Out of stock' else if (c.successRate != null) '${c.successRate!.round()}% success',
     ];
-    return InkWell(
+    return Pressable(scale: .985, highlight: true, child: InkWell(
       onTap: c.inStock ? onTap : null,
       child: Opacity(
         opacity: c.inStock ? 1 : 0.5,
@@ -165,6 +166,6 @@ class _CountryRow extends StatelessWidget {
           ]),
         ),
       ),
-    );
+    ));
   }
 }

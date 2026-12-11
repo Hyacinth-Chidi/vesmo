@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
@@ -123,11 +124,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const VesmoLogo(),
                 const Spacer(),
                 if (!session.signedIn)
-                  OutlinedButton(
+                  Pressable(child: OutlinedButton(
                     style: OutlinedButton.styleFrom(minimumSize: const Size(96, 40)),
                     onPressed: () => context.push('/sign-in'),
                     child: const Text('Sign in'),
-                  ),
+                  )),
               ]),
               if (me != null) ...[
                 const SizedBox(height: 20),
@@ -202,7 +203,7 @@ class _Tile extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Expanded(
-        child: InkWell(
+        child: Pressable(scale: .94, child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Container(
@@ -214,7 +215,7 @@ class _Tile extends StatelessWidget {
               Text(label, style: ui(12, color: const Color(0xFFCFCFCF))),
             ]),
           ),
-        ),
+        )),
       );
 }
 
@@ -248,7 +249,7 @@ class _ServiceRow extends StatelessWidget {
     final sub = waiting > 0
         ? Text('$waiting waiting for a code', style: ui(12, color: VesmoColors.success))
         : Text(s.inStock ? '${s.countryCount} countries' : 'Out of stock', style: ui(12, color: VesmoColors.muted));
-    return InkWell(
+    return Pressable(scale: .985, highlight: true, child: InkWell(
       onTap: () => context.push('/service/${s.slug}', extra: s),
       child: Opacity(
         opacity: s.inStock ? 1 : 0.55,
@@ -267,6 +268,6 @@ class _ServiceRow extends StatelessWidget {
           ]),
         ),
       ),
-    );
+    ));
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
 import '../widgets/form_bits.dart';
@@ -68,8 +69,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
         const SizedBox(height: 14),
         ErrorLine(_error),
         if (_info != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_info!, style: ui(13, color: VesmoColors.success))),
-        FilledButton(onPressed: _busy ? null : _verify, child: Text(_busy ? 'Checking…' : 'Verify')),
-        TextButton(onPressed: _resend, child: const Text('Send a new code')),
+        Pressable(child: FilledButton(onPressed: _busy ? null : _verify, child: Text(_busy ? 'Checking…' : 'Verify'))),
+        Pressable(child: TextButton(onPressed: _resend, child: const Text('Send a new code'))),
       ],
     );
   }

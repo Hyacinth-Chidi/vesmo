@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../config.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
@@ -26,12 +27,12 @@ class AccountScreen extends ConsumerWidget {
         title: const Text('Sign out of Vesmo?'),
         content: const Text('Your vCredits and numbers stay in your account. Sign in again any time to use them.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay signed in')),
-          FilledButton(
+          Pressable(child: TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Stay signed in'))),
+          Pressable(child: FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Sign out'),
-          ),
+          )),
         ],
       ),
     );
@@ -50,9 +51,9 @@ class AccountScreen extends ConsumerWidget {
           if (!session.signedIn) ...[
             Text('Sign in to buy numbers and keep your vCredits safe.', style: ui(15, color: VesmoColors.muted)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => context.push('/sign-in?next=/account'), child: const Text('Sign in')),
+            Pressable(child: FilledButton(onPressed: () => context.push('/sign-in?next=/account'), child: const Text('Sign in'))),
             const SizedBox(height: 10),
-            OutlinedButton(onPressed: () => context.push('/register'), child: const Text('Create an account')),
+            Pressable(child: OutlinedButton(onPressed: () => context.push('/register'), child: const Text('Create an account'))),
           ] else ...[
             Panel(
               padding: const EdgeInsets.all(16),
@@ -70,11 +71,11 @@ class AccountScreen extends ConsumerWidget {
                     Text('Email verified', style: ui(13, weight: 500, color: VesmoColors.success)),
                   ])
                 else
-                  OutlinedButton(
+                  Pressable(child: OutlinedButton(
                     style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
                     onPressed: () => context.push('/verify-email?next=/account'),
                     child: const Text('Verify email'),
-                  ),
+                  )),
               ]),
             ),
           ],
@@ -99,7 +100,7 @@ class AccountScreen extends ConsumerWidget {
   }
 
   Widget _link(IconData icon, String label, String? detail, VoidCallback onTap, {Color color = VesmoColors.text, bool dot = false}) =>
-      ListTile(
+      Pressable(scale: .985, highlight: true, child: ListTile(
         leading: Icon(icon, color: color, size: 21),
         title: Text(label, style: ui(15, weight: 500, color: color)),
         subtitle: detail == null ? null : Text(detail, style: ui(12, color: VesmoColors.muted)),
@@ -115,5 +116,5 @@ class AccountScreen extends ConsumerWidget {
           const Icon(Icons.chevron_right_rounded, color: VesmoColors.faint),
         ]),
         onTap: onTap,
-      );
+      ));
 }

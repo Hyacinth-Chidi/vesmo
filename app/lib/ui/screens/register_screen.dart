@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../state/providers.dart';
 import '../widgets/form_bits.dart';
 
@@ -44,7 +45,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         LabeledField(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email]),
         LabeledField(label: 'Password', controller: _password, obscure: true, hint: '8 to 72 characters', autofill: const [AutofillHints.newPassword]),
         ErrorLine(_error),
-        FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Creating…' : 'Create account')),
+        Pressable(child: FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Creating…' : 'Create account'))),
       ],
     );
   }

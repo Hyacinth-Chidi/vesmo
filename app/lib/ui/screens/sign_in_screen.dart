@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../state/providers.dart';
 import '../widgets/form_bits.dart';
 
@@ -44,10 +45,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         LabeledField(label: 'Email', controller: _email, keyboard: TextInputType.emailAddress, autofill: const [AutofillHints.email]),
         LabeledField(label: 'Password', controller: _password, obscure: true, autofill: const [AutofillHints.password]),
         ErrorLine(_error),
-        FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Signing in…' : 'Sign in')),
+        Pressable(child: FilledButton(onPressed: _busy ? null : _submit, child: Text(_busy ? 'Signing in…' : 'Sign in'))),
         const SizedBox(height: 8),
-        if (widget.onRegister != null) TextButton(onPressed: widget.onRegister, child: const Text('Create an account')),
-        if (widget.onForgot != null) TextButton(onPressed: widget.onForgot, child: const Text('Forgot password?')),
+        if (widget.onRegister != null) Pressable(child: TextButton(onPressed: widget.onRegister, child: const Text('Create an account'))),
+        if (widget.onForgot != null) Pressable(child: TextButton(onPressed: widget.onForgot, child: const Text('Forgot password?'))),
       ],
     );
   }

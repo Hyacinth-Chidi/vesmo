@@ -38,8 +38,19 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
     }
   }
 
+  /// A disabled button or row doesn't sink, so it never looks tappable.
+  bool get _active {
+    final c = widget.child;
+    if (!widget.enabled) return false;
+    if (c is ButtonStyleButton) return c.enabled;
+    if (c is IconButton) return c.onPressed != null;
+    if (c is InkWell) return c.onTap != null;
+    if (c is ListTile) return c.enabled && c.onTap != null;
+    return true;
+  }
+
   void _onDown(PointerDownEvent e) {
-    if (!widget.enabled || _pointer != null) return;
+    if (!_active || _pointer != null) return;
     _pointer = e.pointer;
     _down = e.position;
     _to(1, VesmoSprings.press);

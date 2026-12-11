@@ -8,6 +8,7 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
+import '../motion/pressable.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
@@ -111,7 +112,7 @@ class _SupportThreadScreenState extends ConsumerState<SupportThreadScreen> {
 
   Widget _linked(SupportOrderRef o) => Padding(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-        child: Material(
+        child: Pressable(scale: .97, child: Material(
           color: const Color(0xFF0D0D0D),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFF222222))),
           child: InkWell(
@@ -130,7 +131,7 @@ class _SupportThreadScreenState extends ConsumerState<SupportThreadScreen> {
               ]),
             ),
           ),
-        ),
+        )),
       );
 
   Widget _bubble(SupportMessage m) {

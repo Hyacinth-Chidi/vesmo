@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
@@ -118,16 +119,16 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
 
     Widget action;
     if (!session.signedIn || me == null) {
-      action = FilledButton(onPressed: _signIn, child: const Text('Sign in to buy'));
+      action = Pressable(child: FilledButton(onPressed: _signIn, child: const Text('Sign in to buy')));
     } else if (short > 0) {
       action = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('You need ${formatCredits(short).replaceFirst(' vCredit', ' more vCredit')}',
             style: ui(14, color: VesmoColors.warning), textAlign: TextAlign.center),
         const SizedBox(height: 10),
-        FilledButton(onPressed: () => _leaveTo('/wallet'), child: const Text('Top up')),
+        Pressable(child: FilledButton(onPressed: () => _leaveTo('/wallet'), child: const Text('Top up'))),
       ]);
     } else {
-      action = FilledButton(onPressed: _busy ? null : _buy, child: Text(_busy ? 'Buying…' : 'Buy for ${formatCredits(_price)}'));
+      action = Pressable(child: FilledButton(onPressed: _busy ? null : _buy, child: Text(_busy ? 'Buying…' : 'Buy for ${formatCredits(_price)}')));
     }
 
     return SafeArea(
@@ -150,7 +151,7 @@ class _ConfirmSheetState extends ConsumerState<ConfirmSheet> {
           const SizedBox(height: 18),
           if (_priceNote != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_priceNote!, style: ui(14, color: VesmoColors.warning))),
           if (_error != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_error!, style: ui(14, color: VesmoColors.danger))),
-          if (_tooMany) TextButton(onPressed: () => _leaveTo('/orders'), child: const Text('See my numbers')),
+          if (_tooMany) Pressable(child: TextButton(onPressed: () => _leaveTo('/orders'), child: const Text('See my numbers'))),
           action,
         ]),
       ),

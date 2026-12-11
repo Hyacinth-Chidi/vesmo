@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
@@ -96,15 +97,15 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
           title: Text(title),
           content: Text(body),
           actions: [
-            TextButton(
+            Pressable(child: TextButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Keep it'),
-            ),
-            FilledButton(
+            )),
+            Pressable(child: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
               onPressed: () => Navigator.pop(ctx, true),
               child: Text(yes),
-            ),
+            )),
           ],
         ),
       ) ??
@@ -131,11 +132,11 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       appBar: AppBar(
         title: const Text('Your number'),
         actions: [
-          IconButton(
+          Pressable(scale: .85, child: IconButton(
             tooltip: 'Close',
             icon: const Icon(Icons.close),
             onPressed: () => context.canPop() ? context.pop() : context.go('/'),
-          ),
+          )),
         ],
       ),
       body: o == null
@@ -255,7 +256,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
     final tiles = <Widget>[];
     if (o.isActive && o.canCancel) {
       tiles.add(
-        OutlinedButton(
+        Pressable(child: OutlinedButton(
           onPressed: _busy
               ? null
               : () async {
@@ -268,12 +269,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                   }
                 },
           child: const Text('Cancel'),
-        ),
+        )),
       );
     }
     if (o.isActive && !hasSms) {
       tiles.add(
-        OutlinedButton(
+        Pressable(child: OutlinedButton(
           onPressed: _busy
               ? null
               : () async {
@@ -286,33 +287,33 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
                   }
                 },
           child: const Text('Number already used'),
-        ),
+        )),
       );
     }
     if (hasSms) {
       tiles.add(
-        OutlinedButton(
+        Pressable(child: OutlinedButton(
           onPressed: _reportProblem,
           child: const Text('Report a problem'),
-        ),
+        )),
       );
     }
     if (o.isActive && hasSms) {
       tiles.add(
-        OutlinedButton(
+        Pressable(child: OutlinedButton(
           onPressed: _busy
               ? null
               : () => _act(() => ref.read(apiProvider).done(o.id)),
           child: const Text('Done'),
-        ),
+        )),
       );
     }
     return [
       if (code != null) ...[
-        FilledButton(
+        Pressable(child: FilledButton(
           onPressed: () => _copy(code, 'Code'),
           child: const Text('Copy code'),
-        ),
+        )),
         const SizedBox(height: 10),
       ],
       for (final t in tiles)
