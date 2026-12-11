@@ -7,6 +7,8 @@ Owner's choices on 2026-12-11:
   delta already do.
 - **The database is Neon**, hosted outside the server.
 - **Deploys are automatic** when `main` changes.
+- **Everything on the server lives under `/var/www/vesmo/`.**
+- **The GitHub repo is public.**
 
 The Android app (`vesmo-app`) is a separate repo and not part of this.
 
@@ -66,8 +68,8 @@ Each part whose checks passed in that run is deployed.
 
 **Admin and landing:**
 1. Build the static export (`out/`).
-2. Stream it over SSH into `/var/www/vesmo-<part>/releases/<commit>/`.
-3. Atomically repoint `/var/www/vesmo-<part>/current` to it.
+2. Stream it over SSH into `/var/www/vesmo/<part>/releases/<commit>/`.
+3. Atomically repoint `/var/www/vesmo/<part>/current` to it.
 4. nginx serves `current`.
 
 **Retention:** the last 5 backend images and the last 5 web releases are
@@ -106,7 +108,7 @@ commands:
 
 ### 5. Secrets stay on the server
 
-`/opt/vesmo/.env` holds the three startup values:
+`/var/www/vesmo/backend/.env` holds the three startup values:
 
 - `DATABASE_URL` (the Neon direct connection string, `sslmode=require`)
 - `JWT_SECRET`
@@ -124,10 +126,10 @@ The file is created once by hand, readable only by `deploy`.
 
 `deploy/server-setup.sh` is idempotent and safe to re-run. It:
 
-- creates the `deploy` user (key-only, in the `docker` group, no password)
-  and `/opt/vesmo`;
-- installs `compose.yml` and the `vesmo-deploy` script;
-- creates `/var/www/vesmo-admin` and `/var/www/vesmo-landing`;
+- creates the `deploy` user (key-only, in the `docker` group, no password);
+- creates the folder layout (below);
+- installs `backend/compose.yml` and the `vesmo-deploy` script (owned by
+  root, so `deploy` can't change it);
 - generates the deploy key pair, installs the public half with the forced
   command, and prints the private half once for GitHub before deleting it;
 - prints the `known_hosts` line;
@@ -143,17 +145,38 @@ reloaded only after `nginx -t` passes.
   never undoes certbot's changes.
 
 **Before `.env` exists:** a backend deploy stops with "create
-/opt/vesmo/.env first" and changes nothing. The web parts can still deploy.
+/var/www/vesmo/backend/.env first" and changes nothing. The web parts can still deploy.
 
 **The owner then:**
 1. adds three DNS A records (`vesmo`, `admin.vesmo`, `api.vesmo` →
    the VPS IP);
 2. runs certbot for the three names;
-3. writes `/opt/vesmo/.env` (a command generates the two secrets);
+3. writes `/var/www/vesmo/backend/.env` (a command generates the two
+   secrets);
 4. adds the three secrets to GitHub.
 
 **The runbook** (`deploy/README.md`) covers these steps, rollback, logs
 (`docker logs vesmo-api`) and where everything lives.
+
+## Folder layout on the server (owner's choice)
+
+```
+/var/www/vesmo/
+├── admin/
+│   ├── releases/<commit>/   last 5 builds
+│   └── current → releases/<commit>   nginx root for admin.vesmo.techfamz.com
+├── landing/
+│   ├── releases/<commit>/
+│   └── current → releases/<commit>   nginx root for vesmo.techfamz.com
+├── backend/
+│   ├── compose.yml          runs the vesmo-api container
+│   └── .env                 3 secrets, mode 600, owned by deploy
+└── vesmo-deploy             the forced-command script, owned by root
+```
+
+nginx serves only `admin/current` and `landing/current`. No site's root is
+`/var/www/vesmo` or `backend/`, so `.env` can never be downloaded. The
+backend program itself lives in the Docker image, not in this folder.
 
 ## Container settings (`deploy/compose.yml`)
 
@@ -202,6 +225,13 @@ reloaded only after `nginx -t` passes.
   (non-pooled) connection string. The backend needs PostgreSQL 15 or later.
 - **Ports:** the container may only bind 127.0.0.1:8080, so nginx is the one
   door in.
+- **Public repo:**
+  - Deploys run only on pushes to `main`. The "production" environment
+    holding the deploy secrets is restricted to the `main` branch.
+  - Pull requests (including from forks) run checks without secrets.
+  - Never `pull_request_target` with the PR's code.
+  - Actions minutes are free for public repos.
+  - Making the repo private later changes nothing here.
 
 ## Approaches
 
@@ -222,7 +252,7 @@ reloaded only after `nginx -t` passes.
   - `server-setup.sh` and `vesmo-deploy`;
   - `compose.yml`;
   - `nginx/`: the admin and landing sites moved here from `docs/deploy`,
-    roots changed to `/var/www/vesmo-*/current`, plus the new
+    roots changed to `/var/www/vesmo/<part>/current`, plus the new
     `api.vesmo.techfamz.com` site;
   - `README.md` (the runbook).
 - Links to `docs/deploy` (admin README) are updated.
