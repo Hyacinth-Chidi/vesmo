@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'motion/page_transitions.dart';
+
 /// The owner's dark reference style (2026-12-10).
 abstract final class VesmoColors {
   static const background = Color(0xFF000000);
@@ -59,6 +61,14 @@ ThemeData vesmoTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: VesmoColors.background,
     fontFamily: _ui,
+    // No Android ripples: things sink under the finger instead (Pressable).
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    hoverColor: Colors.transparent,
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+      TargetPlatform.android: VesmoPageTransitionsBuilder(),
+      TargetPlatform.iOS: VesmoPageTransitionsBuilder(),
+    }),
     textTheme: TextTheme(
       headlineMedium: ui(26, weight: 500),
       titleLarge: ui(20, weight: 500),

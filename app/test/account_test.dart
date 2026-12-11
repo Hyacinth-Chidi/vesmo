@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
-import 'package:vesmo/ui/widgets/error_view.dart';
 
 import 'fake_api.dart';
 import 'test_app.dart';
@@ -84,14 +83,6 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('You were signed out. Please sign in again.'), findsOneWidget);
-  });
-
-  testWidgets('panelsShowTapRipples', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Panel(child: InkWell(onTap: () {}, child: const Text('row'))))));
-    final inner = find.descendant(of: find.byType(Panel), matching: find.byType(Material));
-    expect(inner, findsOneWidget, reason: 'ripples must paint above the panel background');
-    final m = tester.widget<Material>(inner);
-    expect(m.type, MaterialType.transparency);
   });
 
   Future<FakeVesmoApi> openDelete(WidgetTester tester, {List<Order> orders = const []}) async {

@@ -174,14 +174,15 @@ void main() {
   });
 
   testWidgets('reportProblemOpensSupportAboutThisNumber', (tester) async {
-    await open(tester, [
-      testOrder(
-        status: 'COMPLETED',
-        expiresAt: t0.add(const Duration(minutes: 5)),
-        sms: [testSms('482913')],
-        canCancel: false,
-      ),
-    ]);
+    final done = testOrder(
+      status: 'COMPLETED',
+      expiresAt: t0.add(const Duration(minutes: 5)),
+      sms: [testSms('482913')],
+      canCancel: false,
+    );
+    final a = await open(tester, [done]);
+    // The support screen lists the customer's numbers to pick from.
+    a.orders_ = [done];
     await tester.tap(find.widgetWithText(OutlinedButton, 'Report a problem'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

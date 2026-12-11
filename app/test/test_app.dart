@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/ui/app.dart';
 import 'package:vesmo/ui/router.dart';
 import 'package:vesmo/ui/theme.dart';
 
@@ -30,21 +31,30 @@ ProviderContainer testContainer(FakeVesmoApi api,
       launcherProvider.overrideWithValue(launcher ?? (_) async => true),
     ]);
 
+/// Turns on the phone's "Remove animations" for this test, so springs jump,
+/// loops stop and screens fade. Tests that check motion pass `motion: true`.
+void reduceMotionFor(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
 /// Pumps [child] inside the app theme with the given container.
-Future<void> pumpWith(WidgetTester tester, ProviderContainer c, Widget child) async {
+Future<void> pumpWith(WidgetTester tester, ProviderContainer c, Widget child, {bool motion = false}) async {
+  if (!motion) reduceMotionFor(tester);
   await tester.pumpWidget(UncontrolledProviderScope(
     container: c,
-    child: MaterialApp(theme: vesmoTheme(), home: child),
+    child: MaterialApp(theme: vesmoTheme(), scrollBehavior: const VesmoScrollBehavior(), home: child),
   ));
   await tester.pump();
 }
 
 /// Pumps the full app (router + shell) at [location].
-Future<GoRouter> pumpApp(WidgetTester tester, ProviderContainer c, {String location = '/'}) async {
+Future<GoRouter> pumpApp(WidgetTester tester, ProviderContainer c, {String location = '/', bool motion = false}) async {
+  if (!motion) reduceMotionFor(tester);
   final router = buildRouter(initialLocation: location);
   await tester.pumpWidget(UncontrolledProviderScope(
     container: c,
-    child: MaterialApp.router(theme: vesmoTheme(), routerConfig: router),
+    child: VesmoMaterialApp(router: router),
   ));
   await tester.pump();
   return router;
