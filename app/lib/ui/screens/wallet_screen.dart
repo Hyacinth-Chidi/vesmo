@@ -12,6 +12,7 @@ import '../motion/rolling_number.dart';
 import '../art/empty_art.dart';
 import '../widgets/empty_state.dart';
 import '../theme.dart';
+import 'top_up_sheet.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
@@ -135,7 +136,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         case 'succeeded':
           ref.read(pendingPaymentProvider.notifier).clear();
           _stillPending = false;
-          messenger.showSnackBar(SnackBar(content: Text('${formatCredits(p.creditsGranted ?? 0)} added')));
+          if (mounted) showTopUpReceived(context, p.creditsGranted ?? 0);
           ref.read(sessionProvider.notifier).refreshMe().ignore();
           _reloadLedger();
         case 'pending':

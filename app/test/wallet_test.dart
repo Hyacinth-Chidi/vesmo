@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vesmo/api/vesmo_api.dart';
 import 'package:vesmo/state/providers.dart';
+import 'package:vesmo/ui/art/coin_flow.dart';
 import 'package:vesmo/ui/widgets/v_coin.dart';
 
 import 'fake_api.dart';
@@ -102,7 +103,11 @@ void main() {
     resume(tester);
     await tester.pumpAndSettle();
     expect(a.calls, contains('checkPayment(p1)'));
-    expect(find.text('500 vCredits added'), findsOneWidget);
+    expect(find.text('Top-up received'), findsOneWidget);
+    expect(find.text('+V 500 is in your wallet.'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Top-up received'), findsNothing);
     expect(find.text('Waiting for Korapay to confirm your payment…'), findsNothing);
   });
 
@@ -132,5 +137,19 @@ void main() {
     expect(find.text('+V 500'), findsOneWidget);
     expect(find.text('Number bought'), findsOneWidget);
     expect(find.text('-V 302'), findsOneWidget);
+  });
+
+  testWidgets('coinFlowIsStillWhenMotionReduced', (tester) async {
+    await pumpWith(tester, testContainer(FakeVesmoApi()), const Scaffold(body: Center(child: CoinFlowArt())));
+    await tester.pumpAndSettle(); // would time out if the coins kept flying
+    expect(find.byType(CoinFlowArt), findsOneWidget);
+  });
+
+  testWidgets('coinFlowFliesWithMotionOn', (tester) async {
+    await pumpWith(tester, testContainer(FakeVesmoApi()), const Scaffold(body: Center(child: CoinFlowArt())), motion: true);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.binding.hasScheduledFrame, isTrue);
+    await tester.pumpWidget(const SizedBox());
   });
 }
