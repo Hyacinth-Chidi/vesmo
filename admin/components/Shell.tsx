@@ -6,13 +6,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { clearSession } from "@/lib/session";
-import type { AdminMe } from "@/lib/types";
+import type { AdminMe, SupportCounts } from "@/lib/types";
 
 export const NAV = [
   { href: "/", label: "Dashboard" },
   { href: "/orders", label: "Orders" },
   { href: "/customers", label: "Customers" },
   { href: "/payments", label: "Payments" },
+  { href: "/support", label: "Support" },
   { href: "/pricing", label: "Pricing" },
   { href: "/packs", label: "Packs" },
   { href: "/review", label: "Review & alerts" },
@@ -34,9 +35,23 @@ export default function Shell({ children }: { children: ReactNode }) {
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn === pathname;
 
+  const [waiting, setWaiting] = useState(0);
+
   useEffect(() => {
     api<AdminMe>("/me").then(setMe, () => {});
   }, []);
+
+  // Conversations needing a reply, refreshed on every page change and each minute.
+  useEffect(() => {
+    let live = true;
+    const load = () => api<SupportCounts>("/support/counts").then((c) => live && setWaiting(c.open), () => {});
+    load();
+    const t = setInterval(load, 60_000);
+    return () => {
+      live = false;
+      clearInterval(t);
+    };
+  }, [pathname]);
 
   async function signOut() {
     try {
@@ -56,7 +71,12 @@ export default function Shell({ children }: { children: ReactNode }) {
           <li key={n.href}>
             <Link href={n.href} aria-current={cur ? "page" : undefined}
               className={`block rounded-xl px-3 py-2 text-sm ${cur ? "bg-[var(--raised)] font-semibold text-[var(--text)] ring-1 ring-[var(--line)]" : "text-[#bdbdbd] hover:bg-[var(--hover)] hover:text-[var(--text)]"}`}>
-              {n.label}
+              <span className="flex items-center justify-between gap-2">
+                {n.label}
+                {n.href === "/support" && waiting > 0 && (
+                  <span className="num rounded-full bg-[var(--green)] px-2 text-xs text-black">{waiting}</span>
+                )}
+              </span>
             </Link>
           </li>
         );

@@ -83,3 +83,16 @@ export type AuditEntry = {
   id: number; admin_id: number | null; admin_email: string | null; action: string; target: string;
   detail: unknown; ip: string; at: string;
 };
+
+export type SupportStatus = "open" | "answered" | "closed";
+export type SupportRow = {
+  id: string; topic: string; status: SupportStatus; user_id: number; email: string;
+  preview: string; last_author: "customer" | "support"; last_message_at: string; created_at: string;
+};
+export type SupportMessage = { id: number; author: "customer" | "support"; body: string; at: string; admin_id: number | null };
+export type SupportDetail = {
+  id: string; topic: string; status: SupportStatus; created_at: string; messages: SupportMessage[];
+  customer: { id: number; email: string; name: string; balance: number };
+  order: { id: number; public_id: string; service: string; country: string; status: string; credits: number; phone: string } | null;
+};
+export type SupportCounts = Record<SupportStatus, number>;
