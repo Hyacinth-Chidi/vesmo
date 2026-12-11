@@ -7,6 +7,7 @@ import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
+import '../motion/entrance.dart';
 import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
@@ -83,7 +84,7 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
   Widget build(BuildContext context) {
     final svc = _svc;
     return Scaffold(
-      body: VesmoScrollView(
+      body: EntranceGroup(ready: _countries != null, child: VesmoScrollView(
         title: svc.name,
         titleLeading: ServiceAvatar(slug: svc.slug, name: svc.name, size: 34),
         showBack: true,
@@ -117,16 +118,24 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
           else if (_countries!.isEmpty)
             Padding(padding: const EdgeInsets.all(20), child: Text('No countries match.', style: ui(14, color: VesmoColors.muted)))
           else
-            Panel(
-              child: Column(children: [
-                for (var i = 0; i < _countries!.length; i++) ...[
-                  if (i > 0) const Divider(height: 1, color: Color(0xFF232323)),
-                  _CountryRow(country: _countries![i], onTap: () => showConfirmSheet(context, service: svc, country: _countries![i])),
-                ],
-              ]),
+            Entrance(
+              index: 0,
+              rise: false,
+              child: Panel(
+                child: Column(children: [
+                  for (var i = 0; i < _countries!.length; i++)
+                    Entrance(
+                      index: i,
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        if (i > 0) const Divider(height: 1, color: Color(0xFF232323)),
+                        _CountryRow(country: _countries![i], onTap: () => showConfirmSheet(context, service: svc, country: _countries![i])),
+                      ]),
+                    ),
+                ]),
+              ),
             ),
         ],
-      ),
+      )),
     );
   }
 }

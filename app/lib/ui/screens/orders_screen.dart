@@ -9,6 +9,7 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
+import '../motion/entrance.dart';
 import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
@@ -79,7 +80,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
     });
     final signedIn = ref.watch(sessionProvider.select((s) => s.signedIn));
     return Scaffold(
-      body: !signedIn ? _guest(context) : _signedIn(),
+      body: EntranceGroup(ready: _history != null, child: !signedIn ? _guest(context) : _signedIn()),
     );
   }
 
@@ -119,7 +120,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
       children: [
           if (active.isNotEmpty) ...[
             _heading('Active'),
-            Panel(child: Column(children: [for (final o in active) _row(o, now)])),
+            Entrance(
+              index: 0,
+              rise: false,
+              child: Panel(child: Column(children: [
+                for (var i = 0; i < active.length; i++) Entrance(index: i, child: _row(active[i], now)),
+              ])),
+            ),
             const SizedBox(height: 22),
           ],
           _heading('History'),
@@ -132,7 +139,13 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
               ),
             )
           else
-            Panel(child: Column(children: [for (final o in history) _row(o, now)])),
+            Entrance(
+              index: active.length,
+              rise: false,
+              child: Panel(child: Column(children: [
+                for (var i = 0; i < history.length; i++) Entrance(index: active.length + i, child: _row(history[i], now)),
+              ])),
+            ),
       ],
     );
   }

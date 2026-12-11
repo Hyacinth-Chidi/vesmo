@@ -8,6 +8,7 @@ import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
+import '../motion/entrance.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 import '../widgets/service_avatar.dart';
@@ -103,7 +104,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final greeting = hour < 12 ? 'Good morning,' : (hour < 17 ? 'Good afternoon,' : 'Good evening,');
 
     return Scaffold(
-      body: VesmoScrollView(
+      body: EntranceGroup(ready: _all != null, child: VesmoScrollView(
         onRefresh: () async {
           await _load();
           await _loadWaiting();
@@ -161,7 +162,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 12),
               ..._lists(),
             ],
-      ),
+      )),
     );
   }
 
@@ -181,7 +182,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: 18),
         _Heading('All apps'),
       ],
-      _ServiceList(services: _all!.where((s) => !popularSlugs.contains(s.slug)).toList(), waiting: _waiting),
+      _ServiceList(
+        services: _all!.where((s) => !popularSlugs.contains(s.slug)).toList(),
+        waiting: _waiting,
+        startIndex: popularSlugs.isEmpty ? 0 : _popular!.length,
+      ),
     ];
   }
 }
@@ -220,20 +225,31 @@ class _Tile extends StatelessWidget {
 }
 
 class _ServiceList extends StatelessWidget {
-  const _ServiceList({required this.services, required this.waiting});
+  const _ServiceList({required this.services, required this.waiting, this.startIndex = 0});
   final List<Service> services;
   final Map<String, int> waiting;
+
+  /// Where this list's rows fall in the screen's entrance order.
+  final int startIndex;
 
   @override
   Widget build(BuildContext context) {
     if (services.isEmpty) return const SizedBox.shrink();
-    return Panel(
-      child: Column(children: [
-        for (var i = 0; i < services.length; i++) ...[
-          if (i > 0) const Divider(height: 1, color: Color(0xFF232323)),
-          _ServiceRow(service: services[i], waiting: waiting[services[i].slug] ?? 0),
-        ],
-      ]),
+    return Entrance(
+      index: startIndex,
+      rise: false,
+      child: Panel(
+        child: Column(children: [
+          for (var i = 0; i < services.length; i++)
+            Entrance(
+              index: startIndex + i,
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (i > 0) const Divider(height: 1, color: Color(0xFF232323)),
+                _ServiceRow(service: services[i], waiting: waiting[services[i].slug] ?? 0),
+              ]),
+            ),
+        ]),
+      ),
     );
   }
 }

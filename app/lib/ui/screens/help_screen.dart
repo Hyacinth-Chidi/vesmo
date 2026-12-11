@@ -6,6 +6,7 @@ import '../motion/pressable.dart';
 import '../../api/vesmo_api.dart';
 import '../../config.dart';
 import '../../state/providers.dart';
+import '../motion/entrance.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 
@@ -83,7 +84,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
     final signedIn = ref.watch(sessionProvider.select((s) => s.signedIn));
     return Scaffold(
       appBar: AppBar(title: const Text('Help and support')),
-      body: ListView(
+      body: EntranceGroup(ready: _threads != null, child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
         children: [
           _heading('Common questions'),
@@ -106,7 +107,7 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
           const SizedBox(height: 8),
           if (!signedIn) _guest() else ..._conversations(),
         ],
-      ),
+      )),
       bottomNavigationBar: signedIn
           ? SafeArea(
               minimum: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -148,7 +149,11 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
           child: Text('No conversations yet. Message us any time.', style: ui(14, color: VesmoColors.muted)),
         )
       else
-        Panel(child: Column(children: [for (final th in t) _row(th)])),
+        Entrance(
+          index: 0,
+          rise: false,
+          child: Panel(child: Column(children: [for (var i = 0; i < t.length; i++) Entrance(index: i, child: _row(t[i]))])),
+        ),
     ];
   }
 

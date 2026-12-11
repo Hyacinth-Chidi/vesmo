@@ -7,6 +7,7 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
+import '../motion/entrance.dart';
 import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
@@ -165,7 +166,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     });
     final session = ref.watch(sessionProvider);
     return Scaffold(
-      body: !session.signedIn ? _guest() : _signedIn(session.me?.balance ?? 0),
+      body: EntranceGroup(ready: _ledger != null, child: !session.signedIn ? _guest() : _signedIn(session.me?.balance ?? 0)),
     );
   }
 
@@ -234,7 +235,13 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           if (_ledger != null && _ledger!.isEmpty)
             Text('No vCredit movements yet.', style: ui(14, color: VesmoColors.muted))
           else if (_ledger != null)
-            Panel(child: Column(children: [for (final e in _ledger!) _entry(e)])),
+            Entrance(
+              index: 0,
+              rise: false,
+              child: Panel(child: Column(children: [
+                for (var i = 0; i < _ledger!.length; i++) Entrance(index: i, child: _entry(_ledger![i])),
+              ])),
+            ),
       ],
     );
   }
