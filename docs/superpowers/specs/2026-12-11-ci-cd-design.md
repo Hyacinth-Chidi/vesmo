@@ -1,6 +1,6 @@
 # CI/CD for the vesmo repo — design
 
-Owner's choices on 2026-12-11:
+Approved by the owner on 2026-12-11. The owner's choices:
 
 - GitHub repo `Hyacinth-Chidi/vesmo`.
 - **Approach A:** the backend runs in a Docker container, as slimshot and
@@ -9,6 +9,9 @@ Owner's choices on 2026-12-11:
 - **Deploys are automatic** when `main` changes.
 - **Everything on the server lives under `/var/www/vesmo/`.**
 - **The GitHub repo is public.**
+- **No separate deploy user.** GitHub logs in as root with its own key,
+  restricted to the deploy script. `.env` is owned by root, so the owner
+  can open and edit it.
 
 The Android app (`vesmo-app`) is a separate repo and not part of this.
 
@@ -90,9 +93,12 @@ switched to, which is instant.
 
 ### 4. Locked-down access
 
-GitHub logs in as a dedicated `deploy` user with its own SSH key. That
-key is forced to run one script, `vesmo-deploy`, which accepts only these
-commands:
+GitHub logs in as root, the owner's choice: no separate user. It uses its
+own SSH key, separate from the owner's login.
+
+In root's `authorized_keys`, that key is restricted with
+`restrict,command="/var/www/vesmo/vesmo-deploy"`. It can only run that one
+script, which accepts only these commands:
 
 - `backend <sha>`
 - `web <admin|landing> <sha>`
@@ -114,7 +120,8 @@ commands:
 - `JWT_SECRET`
 - `SETTINGS_ENCRYPTION_KEY`
 
-The file is created once by hand, readable only by `deploy`.
+The file is created once by hand, owned by root with mode 600. The owner,
+logged in as root, can open and edit it.
 
 - It never goes in git or GitHub.
 - GitHub's secrets are only `VPS_HOST`, `VPS_SSH_KEY` and
@@ -126,12 +133,13 @@ The file is created once by hand, readable only by `deploy`.
 
 `deploy/server-setup.sh` is idempotent and safe to re-run. It:
 
-- creates the `deploy` user (key-only, in the `docker` group, no password);
 - creates the folder layout (below);
 - installs `backend/compose.yml` and the `vesmo-deploy` script (owned by
-  root, so `deploy` can't change it);
-- generates the deploy key pair, installs the public half with the forced
-  command, and prints the private half once for GitHub before deleting it;
+  root);
+- generates a separate GitHub key pair;
+- adds the public half to root's `authorized_keys`, restricted to
+  `vesmo-deploy`;
+- prints the private half once for GitHub, then deletes it from the server;
 - prints the `known_hosts` line;
 - installs the three nginx sites (admin, landing, and the new API site).
 
@@ -170,7 +178,7 @@ reloaded only after `nginx -t` passes.
 │   └── current → releases/<commit>   nginx root for vesmo.techfamz.com
 ├── backend/
 │   ├── compose.yml          runs the vesmo-api container
-│   └── .env                 3 secrets, mode 600, owned by deploy
+│   └── .env                 3 secrets, mode 600, owned by root
 └── vesmo-deploy             the forced-command script, owned by root
 ```
 
@@ -206,7 +214,7 @@ backend program itself lives in the Docker image, not in this folder.
 
 ## Anti-goals (failure even if it "works")
 
-- Any secret in the repo or in GitHub besides the deploy login.
+- Any secret in the repo or in GitHub besides the restricted deploy key.
 - A deploy that leaves the API down: a failed health check must put the
   previous version back.
 - Anything that touches slimshot, delta, qlip or their nginx sites.
