@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:vesmo/state/onboarding.dart';
 import 'package:vesmo/state/providers.dart';
 import 'package:vesmo/ui/app.dart';
 import 'package:vesmo/ui/router.dart';
@@ -22,11 +23,25 @@ class MemoryTokenStore implements TokenStore {
   }
 }
 
+/// Onboarding's "seen it" flag, in memory. Defaults to seen, so tests start in the app.
+class MemoryOnboardingStore implements OnboardingStore {
+  MemoryOnboardingStore([this.value = true]);
+  bool value;
+  @override
+  Future<bool> seen() async => value;
+  @override
+  Future<void> markSeen() async => value = true;
+}
+
 ProviderContainer testContainer(FakeVesmoApi api,
-        {MemoryTokenStore? store, DateTime Function()? clock, Future<bool> Function(Uri)? launcher}) =>
+        {MemoryTokenStore? store,
+        DateTime Function()? clock,
+        Future<bool> Function(Uri)? launcher,
+        OnboardingStore? onboarding}) =>
     ProviderContainer(overrides: [
       apiProvider.overrideWithValue(api),
       tokenStoreProvider.overrideWithValue(store ?? MemoryTokenStore()),
+      onboardingStoreProvider.overrideWithValue(onboarding ?? MemoryOnboardingStore()),
       if (clock != null) clockProvider.overrideWithValue(clock),
       launcherProvider.overrideWithValue(launcher ?? (_) async => true),
     ]);

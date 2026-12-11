@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'state/providers.dart';
 import 'ui/app.dart';
+import 'ui/onboarding/onboarding_gate.dart';
 import 'ui/router.dart';
 
 void main() {
@@ -26,6 +27,10 @@ class _VesmoAppState extends ConsumerState<VesmoApp> {
 
   @override
   Widget build(BuildContext context) {
-    return VesmoMaterialApp(router: _router);
+    return VesmoMaterialApp(
+      router: _router,
+      // First launch, signed out: onboarding once, above the router.
+      builder: (context, child) => OnboardingGate(router: _router, child: child!),
+    );
   }
 }
