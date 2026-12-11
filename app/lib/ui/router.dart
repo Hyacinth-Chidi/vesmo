@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'motion/fading_branches.dart';
 import 'screens/account_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import '../api/vesmo_api.dart';
@@ -31,8 +32,10 @@ void _finish(BuildContext context, String? next) {
 GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
       initialLocation: initialLocation,
       routes: [
-        StatefulShellRoute.indexedStack(
+        StatefulShellRoute(
           builder: (context, state, shell) => AppShell(shell: shell),
+          // Tabs stay alive like an IndexedStack but cross-fade when switched.
+          navigatorContainerBuilder: (context, shell, children) => FadingBranches(index: shell.currentIndex, children: children),
           branches: [
             StatefulShellBranch(routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())]),
             StatefulShellBranch(routes: [GoRoute(path: '/orders', builder: (_, _) => const OrdersScreen())]),
