@@ -10,6 +10,8 @@ import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
 import '../motion/entrance.dart';
+import '../art/empty_art.dart';
+import '../widgets/empty_state.dart';
 import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
@@ -90,6 +92,8 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
           Padding(
           padding: const EdgeInsets.fromLTRB(14, 48, 14, 0),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const NumbersArt(),
+            const SizedBox(height: 12),
             Text('Sign in to see your numbers', style: ui(18, weight: 600), textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text('Numbers you buy and their codes show up here.',
@@ -129,14 +133,22 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
             ),
             const SizedBox(height: 22),
           ],
+          if (active.isEmpty && history.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 36),
+              child: EmptyState(
+                art: const NumbersArt(),
+                title: 'No numbers yet',
+                body: 'Numbers you get show up here, with their codes.',
+                action: Pressable(child: FilledButton(onPressed: () => context.go('/'), child: const Text('Get a number'))),
+              ),
+            )
+          else ...[
           _heading('History'),
           if (history.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                active.isEmpty ? 'No numbers yet. Pick an app on the Numbers tab to buy your first one.' : 'Nothing finished yet.',
-                style: ui(14, color: VesmoColors.muted),
-              ),
+              child: Text('Nothing finished yet.', style: ui(14, color: VesmoColors.muted)),
             )
           else
             Entrance(
@@ -146,6 +158,7 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> {
                 for (var i = 0; i < history.length; i++) Entrance(index: active.length + i, child: _row(history[i], now)),
               ])),
             ),
+          ],
       ],
     );
   }

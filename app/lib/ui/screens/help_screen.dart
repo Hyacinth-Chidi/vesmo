@@ -7,6 +7,8 @@ import '../../api/vesmo_api.dart';
 import '../../config.dart';
 import '../../state/providers.dart';
 import '../motion/entrance.dart';
+import '../art/empty_art.dart';
+import '../widgets/empty_state.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 
@@ -144,9 +146,13 @@ class _HelpScreenState extends ConsumerState<HelpScreen> {
             ? ErrorView(error: _error!, onRetry: _load)
             : const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
       else if (t.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text('No conversations yet. Message us any time.', style: ui(14, color: VesmoColors.muted)),
+        const Padding(
+          padding: EdgeInsets.only(top: 6),
+          child: EmptyState(
+            art: ChatArt(),
+            title: 'No conversations yet',
+            body: 'Ask about a number, a payment or your account. We reply right here.',
+          ),
         )
       else
         Entrance(

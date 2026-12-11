@@ -9,6 +9,8 @@ import '../../names.dart';
 import '../../state/providers.dart';
 import '../motion/entrance.dart';
 import '../motion/rolling_number.dart';
+import '../art/empty_art.dart';
+import '../widgets/empty_state.dart';
 import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
@@ -177,6 +179,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           Padding(
           padding: const EdgeInsets.fromLTRB(14, 48, 14, 0),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const CoinsArt(),
+            const SizedBox(height: 12),
             Text('Sign in to buy vCredits', style: ui(18, weight: 600), textAlign: TextAlign.center),
             const SizedBox(height: 8),
             Text('vCredits pay for numbers. Buy them once, use them any time.',
@@ -234,7 +238,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           Text('History', style: ui(15, weight: 600)),
           const SizedBox(height: 10),
           if (_ledger != null && _ledger!.isEmpty)
-            Text('No vCredit movements yet.', style: ui(14, color: VesmoColors.muted))
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: EmptyState(
+                art: CoinsArt(),
+                title: 'No payments yet',
+                body: 'Top-ups, purchases and refunds show up here.',
+              ),
+            )
           else if (_ledger != null)
             Entrance(
               index: 0,

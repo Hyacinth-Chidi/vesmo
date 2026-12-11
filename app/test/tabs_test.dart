@@ -4,6 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'fake_api.dart';
 import 'test_app.dart';
 
+/// The Wallet tab's art floats forever, so on it "settle" means waiting long
+/// enough for every spring to finish, plus a frame to apply the result.
+Future<void> settleOnWallet(WidgetTester t) async {
+  await t.pump(const Duration(seconds: 2));
+  await t.pump();
+}
+
 double highlightOffset(WidgetTester t) =>
     t.getTopLeft(find.byKey(const ValueKey('tab-highlight'))).dx - t.getTopLeft(find.byKey(const ValueKey('tab-bar'))).dx;
 
@@ -19,7 +26,7 @@ void main() {
     final mid = highlightOffset(t);
     expect(mid, greaterThan(home));
     expect(mid, lessThan(home + 120));
-    await t.pumpAndSettle();
+    await settleOnWallet(t);
     expect(highlightOffset(t), closeTo(home + 2 * 60, .5));
   });
 
@@ -31,7 +38,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 60));
     expect(find.text('Who needs to text you?'), findsOneWidget, reason: 'home is still fading out');
     expect(find.text('Sign in to buy vCredits'), findsOneWidget, reason: 'wallet is fading in');
-    await t.pumpAndSettle();
+    await settleOnWallet(t);
     expect(find.text('Who needs to text you?'), findsNothing);
     expect(find.text('Sign in to buy vCredits'), findsOneWidget);
   });
@@ -44,7 +51,7 @@ void main() {
     r.pop();
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Wallet'));
-    await t.pumpAndSettle();
+    await settleOnWallet(t);
     await t.tap(find.byTooltip('Numbers'));
     await t.pumpAndSettle();
     expect(find.text('Who needs to text you?'), findsOneWidget);

@@ -9,10 +9,10 @@ class VCoin extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        label: 'vCredits',
-        excludeSemantics: true,
-        child: Container(
+  Widget build(BuildContext context) => Semantics(label: 'vCredits', excludeSemantics: true, child: face(size));
+
+  /// The coin's look alone, for decorative art (no "vCredits" label).
+  static Widget face(double size) => Container(
           width: size,
           height: size,
           alignment: Alignment.center,
@@ -27,8 +27,7 @@ class VCoin extends StatelessWidget {
             border: Border.all(color: const Color(0xFF9A9A9A), width: size >= 24 ? 1 : .7),
           ),
           child: Text('V', style: numberStyle(size * .58, color: VesmoColors.simInk, weight: 800, letterSpacing: 0).copyWith(height: 1)),
-        ),
-      );
+        );
 }
 
 /// A price or balance: coin, then the grouped number.

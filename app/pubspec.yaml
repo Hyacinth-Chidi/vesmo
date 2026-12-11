@@ -77,6 +77,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Brand marks for onboarding art, from Simple Icons (CC0); see assets/brands/README.md.
+  assets:
+    - assets/brands/
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
