@@ -190,11 +190,14 @@ backend program itself lives in the Docker image, not in this folder.
 
 - Service `vesmo-api`, image `vesmo-api:${VESMO_TAG}`.
 - `env_file: .env`.
-- Environment:
-  - `HTTP_ADDR=0.0.0.0:8080`, because inside a container the default
-    127.0.0.1 would be unreachable;
-  - non-secret tuning stays at its defaults.
-- Port published to `127.0.0.1:8080` only.
+- **Host network:** `network_mode: host`, with the backend listening on its
+  default `127.0.0.1:8080`, so it is still reachable only from the server.
+  - The backend trusts nginx's `X-Real-IP` only from a loopback address
+    (`ratelimit.ClientIP`).
+  - On Docker's bridge network, nginx's requests would come from the bridge
+    gateway instead. Every customer would then share one rate-limit bucket.
+  - The host network keeps the source as 127.0.0.1, with no backend change.
+- Non-secret tuning stays at its defaults.
 - `mem_limit: 256m`, `restart: unless-stopped`, read-only root filesystem.
 - Logging: `json-file`, max 10 MB × 3 files.
 
@@ -231,8 +234,8 @@ backend program itself lives in the Docker image, not in this folder.
   backend work.
 - **Neon:** PostgreSQL 17 project, in a region close to the VPS; direct
   (non-pooled) connection string. The backend needs PostgreSQL 15 or later.
-- **Ports:** the container may only bind 127.0.0.1:8080, so nginx is the one
-  door in.
+- **Ports:** the backend binds only 127.0.0.1:8080 (host network), so nginx
+  is the one door in.
 - **Public repo:**
   - Deploys run only on pushes to `main`. The "production" environment
     holding the deploy secrets is restricted to the `main` branch.
