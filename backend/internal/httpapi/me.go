@@ -22,9 +22,13 @@ func (a *api) me(w http.ResponseWriter, r *http.Request) {
 		Name          string        `json:"name"`
 		EmailVerified bool          `json:"email_verified"`
 		Balance       money.Credits `json:"balance"`
+		SupportUnread int           `json:"support_unread"`
 	}
 	err := a.DB.QueryRow(r.Context(), `SELECT public_id, email, name, email_verified_at IS NOT NULL, balance
 		FROM users WHERE id = $1`, userID(r)).Scan(&out.ID, &out.Email, &out.Name, &out.EmailVerified, &out.Balance)
+	if err == nil {
+		out.SupportUnread, err = a.supportStore().Unread(r.Context(), userID(r))
+	}
 	if err != nil {
 		a.fail(w, r, fmt.Errorf("httpapi: me: %w", err))
 		return

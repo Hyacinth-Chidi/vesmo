@@ -77,6 +77,8 @@ func (s *Service) DeleteAccount(ctx context.Context, userID int64, password, ema
 			`DELETE FROM push_tokens WHERE user_id = $1`,
 			`DELETE FROM order_sms WHERE order_id IN (SELECT id FROM orders WHERE user_id = $1)`,
 			`UPDATE orders SET problem_note = NULL WHERE user_id = $1 AND problem_note IS NOT NULL`,
+			`DELETE FROM support_messages WHERE thread_id IN (SELECT id FROM support_threads WHERE user_id = $1)`,
+			`DELETE FROM support_threads WHERE user_id = $1`,
 		}
 		for _, q := range steps {
 			if _, err := tx.Exec(ctx, q, userID); err != nil {

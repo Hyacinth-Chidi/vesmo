@@ -18,6 +18,7 @@ import (
 	"vesmo/internal/legal"
 	"vesmo/internal/ledger"
 	"vesmo/internal/logos"
+	"vesmo/internal/mail"
 	"vesmo/internal/orders"
 	"vesmo/internal/payments"
 	"vesmo/internal/ratelimit"
@@ -48,6 +49,8 @@ type Deps struct {
 	Payments *payments.Service
 	DB       *pgxpool.Pool
 	Log      *slog.Logger
+	// Mail sends support emails; nil sends none.
+	Mail mail.Mailer
 
 	// Admin and Secrets power the admin API (/admin/v1); optional.
 	Admin   *admin.Service
@@ -104,6 +107,10 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /v1/auth/reset-password", lim(a.resetPassword))
 	mux.HandleFunc("POST /v1/auth/verify-email", lim(a.authed(a.verifyEmail)))
 	mux.HandleFunc("POST /v1/me/delete", lim(a.authed(a.deleteAccount)))
+	mux.HandleFunc("GET /v1/support/threads", a.authed(a.supportThreads))
+	mux.HandleFunc("POST /v1/support/threads", a.authed(a.supportCreate))
+	mux.HandleFunc("GET /v1/support/threads/{id}", a.authed(a.supportThread))
+	mux.HandleFunc("POST /v1/support/threads/{id}/messages", a.authed(a.supportReply))
 	mux.HandleFunc("POST /v1/auth/verify-email/resend", lim(a.authed(a.resendVerification)))
 
 	mux.HandleFunc("GET /v1/me", a.authed(a.me))

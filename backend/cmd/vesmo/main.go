@@ -162,7 +162,7 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 	}
 	adm := &admin.Service{DB: pool, Secrets: sec, Now: time.Now}
 	handler := httpapi.New(httpapi.Deps{Catalog: store, Auth: asvc, Orders: osvc, Payments: psvc, DB: pool, Log: log,
-		Admin: adm, Secrets: sec})
+		Admin: adm, Secrets: sec, Mail: mailer})
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
