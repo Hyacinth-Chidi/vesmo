@@ -80,8 +80,8 @@ class AccountScreen extends ConsumerWidget {
           const SizedBox(height: 22),
           Panel(
             child: Column(children: [
-              _link(Icons.mail_outline, 'Help and support', supportEmail,
-                  () => _open(context, ref, Uri(scheme: 'mailto', path: supportEmail))),
+              _link(Icons.support_agent_outlined, 'Help and support', 'Questions and messages', () => context.push('/help'),
+                  dot: (me?.supportUnread ?? 0) > 0),
               _link(Icons.description_outlined, 'Terms', null, () => _open(context, ref, Uri.parse(termsUrl))),
               _link(Icons.lock_outline, 'Privacy', null, () => _open(context, ref, Uri.parse(privacyUrl))),
               if (session.signedIn)
@@ -97,12 +97,22 @@ class AccountScreen extends ConsumerWidget {
     );
   }
 
-  Widget _link(IconData icon, String label, String? detail, VoidCallback onTap, {Color color = VesmoColors.text}) =>
+  Widget _link(IconData icon, String label, String? detail, VoidCallback onTap, {Color color = VesmoColors.text, bool dot = false}) =>
       ListTile(
         leading: Icon(icon, color: color, size: 21),
         title: Text(label, style: ui(15, weight: 500, color: color)),
         subtitle: detail == null ? null : Text(detail, style: ui(12, color: VesmoColors.muted)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: VesmoColors.faint),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (dot)
+            Container(
+              key: const ValueKey('support-dot'),
+              width: 8,
+              height: 8,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: VesmoColors.success),
+            ),
+          const Icon(Icons.chevron_right_rounded, color: VesmoColors.faint),
+        ]),
         onTap: onTap,
       );
 }

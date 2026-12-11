@@ -189,4 +189,33 @@ void main() {
     expect(api.signedIn, isFalse);
     expect(saved.last, isNull);
   });
+
+  test('parsesSupportThreads', () async {
+    final api = HttpVesmoApi(MockClient((req) async {
+      if (req.url.path == '/v1/auth/login') return json(tokens('a1', 'r1'));
+      if (req.url.path == '/v1/support/threads' && req.method == 'GET') {
+        return json({'threads': [
+          {'id': 't1', 'topic': 'payment', 'status': 'answered', 'unread': true,
+           'order': {'id': 'o1', 'service': 'whatsapp', 'country': 'usa', 'status': 'COMPLETED'},
+           'last_message': {'id': 3, 'author': 'support', 'body': 'Done', 'at': '2026-12-11T11:38:00Z'},
+           'created_at': '2026-12-11T10:44:00Z', 'updated_at': '2026-12-11T11:38:00Z'},
+        ]});
+      }
+      if (req.url.path == '/v1/support/threads' && req.method == 'POST') {
+        expect(jsonDecode(req.body), {'topic': 'number', 'order_id': 'o1', 'body': 'Hi'});
+        return json({'id': 't9', 'topic': 'number', 'status': 'open', 'unread': false, 'order': null,
+          'messages': [{'id': 1, 'author': 'customer', 'body': 'Hi', 'at': '2026-12-11T10:44:00Z'}],
+          'created_at': '2026-12-11T10:44:00Z', 'updated_at': '2026-12-11T10:44:00Z'}, 201);
+      }
+      return json({}, 404);
+    }), 'https://api.test', saveRefresh: (_) async {});
+    await api.login('a@x.com', 'password123');
+    final list = await api.supportThreads();
+    expect(list.single.unread, isTrue);
+    expect(list.single.order!.service, 'whatsapp');
+    expect(list.single.lastMessage!.fromSupport, isTrue);
+    final t = await api.createSupportThread('number', 'o1', 'Hi');
+    expect(t.id, 't9');
+    expect(t.messages.single.body, 'Hi');
+  });
 }

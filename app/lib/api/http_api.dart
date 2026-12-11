@@ -227,6 +227,23 @@ class HttpVesmoApi implements VesmoApi {
       _call('POST', '/v1/orders/${Uri.encodeComponent(id)}/problem', body: {'note': note}, auth: true);
 
   @override
+  Future<List<SupportThread>> supportThreads() async =>
+      _list(await _call('GET', '/v1/support/threads', auth: true), 'threads').map(SupportThread.fromJson).toList();
+
+  @override
+  Future<SupportThread> createSupportThread(String topic, String? orderId, String body) async =>
+      SupportThread.fromJson(_obj(await _call('POST', '/v1/support/threads',
+          body: {'topic': topic, 'order_id': ?orderId, 'body': body}, auth: true)));
+
+  @override
+  Future<SupportThread> supportThread(String id) async =>
+      SupportThread.fromJson(_obj(await _call('GET', '/v1/support/threads/${Uri.encodeComponent(id)}', auth: true)));
+
+  @override
+  Future<SupportMessage> sendSupportMessage(String id, String body) async => SupportMessage.fromJson(
+      _obj(await _call('POST', '/v1/support/threads/${Uri.encodeComponent(id)}/messages', body: {'body': body}, auth: true)));
+
+  @override
   Future<List<Pack>> packs() async => _list(await _call('GET', '/v1/packs'), 'packs').map(Pack.fromJson).toList();
 
   @override

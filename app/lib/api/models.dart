@@ -91,17 +91,20 @@ class Order {
 }
 
 class Me {
-  Me({required this.id, required this.email, required this.name, required this.emailVerified, required this.balance});
+  Me({required this.id, required this.email, required this.name, required this.emailVerified, required this.balance, this.supportUnread = 0});
   factory Me.fromJson(Map<String, dynamic> j) => Me(
         id: j['id'] as String,
         email: j['email'] as String,
         name: j['name'] as String? ?? '',
         emailVerified: j['email_verified'] as bool? ?? false,
         balance: (j['balance'] as num).toInt(),
+        supportUnread: (j['support_unread'] as num?)?.toInt() ?? 0,
       );
   final String id, email, name;
   final bool emailVerified;
   final int balance;
+  /// Support conversations with a reply the customer hasn't seen.
+  final int supportUnread;
 }
 
 class LedgerEntry {
@@ -159,3 +162,55 @@ class Logo {
   final Uint8List bytes;
   final bool isSvg;
 }
+
+class SupportMessage {
+  SupportMessage({required this.id, required this.author, required this.body, required this.at});
+  factory SupportMessage.fromJson(Map<String, dynamic> j) => SupportMessage(
+        id: (j['id'] as num).toInt(),
+        author: j['author'] as String,
+        body: j['body'] as String,
+        at: _t(j['at']),
+      );
+  final int id;
+  final String author, body;
+  final DateTime at;
+  bool get fromSupport => author == 'support';
+}
+
+class SupportOrderRef {
+  SupportOrderRef({required this.id, required this.service, required this.country, required this.status});
+  factory SupportOrderRef.fromJson(Map<String, dynamic> j) => SupportOrderRef(
+        id: j['id'] as String,
+        service: j['service'] as String,
+        country: j['country'] as String,
+        status: j['status'] as String,
+      );
+  final String id, service, country, status;
+}
+
+/// A help-and-support conversation. `status`: open (waiting for support),
+/// answered (support replied), closed.
+class SupportThread {
+  SupportThread({
+    required this.id, required this.topic, required this.status, required this.unread, this.order,
+    this.lastMessage, this.messages = const [], required this.createdAt, required this.updatedAt,
+  });
+  factory SupportThread.fromJson(Map<String, dynamic> j) => SupportThread(
+        id: j['id'] as String,
+        topic: j['topic'] as String,
+        status: j['status'] as String,
+        unread: j['unread'] as bool? ?? false,
+        order: j['order'] == null ? null : SupportOrderRef.fromJson(j['order'] as Map<String, dynamic>),
+        lastMessage: j['last_message'] == null ? null : SupportMessage.fromJson(j['last_message'] as Map<String, dynamic>),
+        messages: [for (final m in (j['messages'] as List? ?? const [])) SupportMessage.fromJson(m as Map<String, dynamic>)],
+        createdAt: _t(j['created_at']),
+        updatedAt: _t(j['updated_at']),
+      );
+  final String id, topic, status;
+  final bool unread;
+  final SupportOrderRef? order;
+  final SupportMessage? lastMessage;
+  final List<SupportMessage> messages;
+  final DateTime createdAt, updatedAt;
+}
+

@@ -4,12 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import 'screens/account_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import '../api/vesmo_api.dart';
+import 'screens/help_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/order_screen.dart';
 import 'screens/orders_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/service_screen.dart';
 import 'screens/sign_in_screen.dart';
+import 'screens/support_new_screen.dart';
+import 'screens/support_thread_screen.dart';
 import 'screens/verify_email_screen.dart';
 import 'screens/wallet_screen.dart';
 import 'shell.dart';
@@ -39,6 +42,9 @@ GoRouter buildRouter({String initialLocation = '/'}) => GoRouter(
         ),
         GoRoute(path: '/service/:slug', builder: (_, s) => ServiceScreen(slug: s.pathParameters['slug']!, service: s.extra is Service ? s.extra as Service : null)),
         GoRoute(path: '/order/:id', builder: (_, s) => OrderScreen(id: s.pathParameters['id']!)),
+        GoRoute(path: '/help', builder: (_, _) => const HelpScreen()),
+        GoRoute(path: '/help/new', builder: (_, s) => SupportNewScreen(orderId: s.uri.queryParameters['order'])),
+        GoRoute(path: '/help/:id', builder: (_, s) => SupportThreadScreen(id: s.pathParameters['id']!)),
         GoRoute(
           path: '/sign-in',
           builder: (context, s) => SignInScreen(

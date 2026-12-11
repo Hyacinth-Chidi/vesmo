@@ -110,48 +110,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen> {
       ) ??
       false;
 
-  Future<void> _reportProblem() async {
-    final note = TextEditingController();
-    final send = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Report a problem'),
-        content: TextField(
-          controller: note,
-          maxLines: 3,
-          style: ui(14),
-          decoration: const InputDecoration(
-            hintText: 'What went wrong? For example: the SMS was not my code.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Send'),
-          ),
-        ],
-      ),
-    );
-    if (send != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref.read(apiProvider).reportProblem(widget.id, note.text.trim());
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Thanks — we'll look at it and refund you if the code wasn't yours.",
-          ),
-        ),
-      );
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(e))));
-    }
-  }
+  /// "Report a problem" opens a support message about this number.
+  void _reportProblem() => context.push('/help/new?order=${Uri.encodeComponent(widget.id)}');
+
 
   void _copy(String text, String what) {
     Clipboard.setData(ClipboardData(text: text));

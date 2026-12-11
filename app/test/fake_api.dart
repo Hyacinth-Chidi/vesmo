@@ -17,6 +17,8 @@ class FakeVesmoApi implements VesmoApi {
   List<LedgerEntry> ledger_ = [];
   List<Pack> packs_ = [];
   Map<String, Logo> logos_ = {};
+  List<SupportThread> supportThreads_ = [];
+  Map<String, SupportThread> supportThreadById = {};
   Payment? started;
   List<Payment> checkReplies = [];
 
@@ -130,6 +132,21 @@ class FakeVesmoApi implements VesmoApi {
   Future<void> reportProblem(String id, String note) => _do('reportProblem($id, $note)', () {});
 
   @override
+  Future<List<SupportThread>> supportThreads() => _do('supportThreads', () => supportThreads_);
+
+  @override
+  Future<SupportThread> createSupportThread(String topic, String? orderId, String body) =>
+      _do('createSupportThread($topic, $orderId, $body)', () => testThread(id: 't-new', topic: topic, messages: [testSupportMessage(body)]));
+
+  @override
+  Future<SupportThread> supportThread(String id) =>
+      _do('supportThread($id)', () => supportThreadById[id] ?? supportThreads_.firstWhere((t) => t.id == id));
+
+  @override
+  Future<SupportMessage> sendSupportMessage(String id, String body) =>
+      _do('sendSupportMessage($id, $body)', () => SupportMessage(id: 99, author: 'customer', body: body, at: DateTime(2026, 12, 11, 12, 5)));
+
+  @override
   Future<Logo?> logo(String slug) => _do('logo($slug)', () => logos_[slug]);
 
   @override
@@ -156,3 +173,17 @@ Order testOrder({
 
 Sms testSms(String code, {String text = 'Your WhatsApp code: 482-913. Don\'t share this code with others.'}) =>
     Sms(sender: 'WhatsApp', text: text, code: code, receivedAt: DateTime(2026, 12, 10, 12, 2));
+
+SupportMessage testSupportMessage(String body, {String author = 'customer', int id = 1}) =>
+    SupportMessage(id: id, author: author, body: body, at: DateTime(2026, 12, 11, 10, 44));
+
+SupportThread testThread({
+  String id = 't1', String topic = 'number', String status = 'open', bool unread = false,
+  SupportOrderRef? order, List<SupportMessage> messages = const [], SupportMessage? last,
+}) =>
+    SupportThread(
+      id: id, topic: topic, status: status, unread: unread, order: order, messages: messages,
+      lastMessage: last ?? (messages.isEmpty ? null : messages.last),
+      createdAt: DateTime(2026, 12, 11, 10, 44), updatedAt: DateTime(2026, 12, 11, 11, 38),
+    );
+

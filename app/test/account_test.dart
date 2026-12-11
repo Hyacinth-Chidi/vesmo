@@ -59,20 +59,23 @@ void main() {
     expect(find.widgetWithText(OutlinedButton, 'Create an account'), findsOneWidget);
   });
 
-  testWidgets('supportOpensMail', (tester) async {
+  testWidgets('legalLinksOpenAndHelpOpensSupport', (tester) async {
     final opened = <Uri>[];
     await openAccount(tester, opened: opened);
-    await tester.tap(find.text('Help and support'));
-    await tester.pump();
     await tester.tap(find.text('Terms'));
     await tester.pump();
     await tester.tap(find.text('Privacy'));
     await tester.pump();
     expect(opened, [
-      Uri.parse('mailto:support@techfamz.com'),
       Uri.parse('https://vesmo.techfamz.com/terms'),
       Uri.parse('https://vesmo.techfamz.com/privacy'),
     ]);
+    await tester.tap(find.text('Help and support'));
+    await tester.pumpAndSettle();
+    expect(find.text('Common questions'), findsOneWidget);
+    await tester.tap(find.text('Or email support@techfamz.com'));
+    await tester.pump();
+    expect(opened.last, Uri.parse('mailto:support@techfamz.com'));
   });
 
   testWidgets('signedOutNoticeShownOnAnyTab', (tester) async {
