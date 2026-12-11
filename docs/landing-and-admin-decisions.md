@@ -37,3 +37,9 @@ Rulings taken on the owner's behalf while executing [the plan](superpowers/plans
 - Ruling: the SIM card in the app keeps the "vesmo" text (a silver mark would vanish on the silver card); the guest home header, website header, admin sidebar and sign-in show the mark — none.
 - Ruling: the wordmark is plain text in Hanken Grotesk ExtraBold (not outlined artwork), so it stays crisp and editable — cost if wrong: outline it for print later.
 - Deferred: the icon and launch screen were build-checked but not yet seen on the owner's phone (it was disconnected).
+
+## Logo update (2026-12-11): owner picked A, the SIM card with the V in its chip
+
+- Ruling: the owner's SIM card image was redrawn as clean vector art (same proportions: tall card, large corner radius, clipped top-right corner, chip frame) without its rough stamp texture — the texture turns to noise at icon sizes — cost if wrong: add the texture back for marketing artwork only.
+- Ruling: the inline mark uses a square viewBox (14 14 72 72) around the card so existing square size props keep working — none.
+- Ruling: the split-V files moved to brand/archive/ rather than deleted — none.

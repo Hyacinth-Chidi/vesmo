@@ -29,7 +29,9 @@ describe("home", () => {
     mockFetch({});
     render(<Home />);
     const brand = screen.getByRole("link", { name: "Vesmo home" });
-    expect(brand.querySelector("svg path")?.getAttribute("d")).toBe("M6 16H31L44 50L50 72L56 50L69 16H80L94 30L63 86H37Z");
+    const paths = [...brand.querySelectorAll("svg path")].map((p) => p.getAttribute("d"));
+    expect(paths).toEqual(["M31 14H58.5Q60.5 14 62 15.5L76.5 30Q78 31.5 78 33.5V77Q78 86 69 86H31Q22 86 22 77V23Q22 14 31 14Z", "M34.79 46.04H43.29L47.71 57.6L49.75 65.08L51.79 57.6L56.21 46.04H59.95L64.71 50.8L54.17 69.84H45.33Z"]);
+    expect(brand.querySelector("svg rect")).not.toBeNull(); // the chip frame
   });
 
   it("answers questions in expandable items", () => {

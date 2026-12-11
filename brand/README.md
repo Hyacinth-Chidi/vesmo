@@ -1,18 +1,20 @@
 # Vesmo brand
 
-The mark is **the split V**: a heavy V in brushed silver with a slot cut into
-its centre and the SIM card's clipped corner on the right arm (owner's pick,
-2026-12-10, option D1). The name is set in Hanken Grotesk ExtraBold, lowercase:
-**vesmo**.
+The mark is **the SIM card with the V in its chip** (owner's pick, 2026-12-11,
+option A): a tall brushed-silver SIM card with the clipped top-right corner,
+whose chip frame holds the split V in black. It comes from the owner's SIM
+card image, redrawn as clean vector art so it stays sharp down to 16 px. The
+name is set in Hanken Grotesk ExtraBold, lowercase: **vesmo**.
 
 | File | Use |
 |---|---|
-| `vesmo-mark.svg` | The mark in silver (on dark backgrounds) |
-| `vesmo-mark-mono.svg` | One-colour mark (`currentColor`) for print, stamps, light backgrounds |
-| `vesmo-icon.svg` | App-icon tile: silver mark on black, rounded (also the site/admin favicon) |
-| `png/icon-1024.png` | Launcher icon source (black square, mark at 64%) |
-| `png/icon-fg-1024.png` | Android adaptive-icon foreground (transparent, mark at 46% = inside the safe zone) |
-| `png/splash-1152.png` | Launch-screen image (transparent, mark at 58%, fits Android 12's circle) |
+| `vesmo-mark.svg` | The mark: silver card, black chip frame and V (on dark backgrounds) |
+| `vesmo-mark-mono.svg` | One-colour mark (`currentColor`, chip and V cut out) for print, stamps, light backgrounds |
+| `vesmo-icon.svg` | App-icon tile: the mark on black, rounded (also the site/admin favicon) |
+| `png/icon-1024.png` | Launcher icon source (black square, card at 92%) |
+| `png/icon-fg-1024.png` | Android adaptive-icon foreground (transparent, card at 73% = inside the round safe zone) |
+| `png/splash-1152.png` | Launch-screen image (transparent, card at 76%, fits Android 12's circle) |
+| `archive/split-v-*` | The previous mark (the split V on its own), kept in case it's wanted again |
 
 Colours: silver gradient `#CFCFCF → #F4F4F4 → #BDBDBD → #E8E8E8` (top-left to
 bottom-right), black `#000000`.
