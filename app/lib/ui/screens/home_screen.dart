@@ -9,6 +9,8 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
 import '../motion/entrance.dart';
+import '../motion/gain_chip.dart';
+import '../motion/rolling_number.dart';
 import '../theme.dart';
 import '../widgets/error_view.dart';
 import '../widgets/service_avatar.dart';
@@ -28,6 +30,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   String _query = '';
   Timer? _debounce;
   Map<String, int> _waiting = {};
+  int? _gain;
+  int _gainKey = 0;
 
   @override
   void initState() {
@@ -133,14 +137,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ]),
               if (me != null) ...[
                 const SizedBox(height: 20),
-                Text('Your vCredits', style: ui(12, color: VesmoColors.muted)),
-                const SizedBox(height: 4),
-                Row(children: [
-                  const VCoin(size: 34),
-                  const SizedBox(width: 10),
-                  Text(_group(me.balance), style: ui(40, weight: 400, height: 1.1)),
-                  const SizedBox(width: 8),
-                  Padding(padding: const EdgeInsets.only(top: 12), child: Text('vCredits', style: ui(20, color: VesmoColors.faint))),
+                Stack(clipBehavior: Clip.none, children: [
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Your vCredits', style: ui(12, color: VesmoColors.muted)),
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      const VCoin(size: 34),
+                      const SizedBox(width: 10),
+                      RollingNumber(
+                        me.balance,
+                        key: ValueKey(me.id),
+                        style: ui(40, weight: 400, height: 1.1),
+                        onGain: (d) => setState(() {
+                          _gain = d;
+                          _gainKey++;
+                        }),
+                      ),
+                      const SizedBox(width: 8),
+                      Padding(padding: const EdgeInsets.only(top: 12), child: Text('vCredits', style: ui(20, color: VesmoColors.faint))),
+                    ]),
+                  ]),
+                  // A top-up or refund floats a "+V 302" in the corner for a moment.
+                  if (_gain != null) Positioned(right: 0, top: 0, child: GainChip(key: ValueKey(_gainKey), amount: _gain!)),
                 ]),
                 const SizedBox(height: 16),
                 Row(children: [
@@ -191,7 +209,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-String _group(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
 class _Heading extends StatelessWidget {
   const _Heading(this.text);

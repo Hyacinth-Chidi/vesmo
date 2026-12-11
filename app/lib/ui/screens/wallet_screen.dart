@@ -8,6 +8,7 @@ import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
 import '../motion/entrance.dart';
+import '../motion/rolling_number.dart';
 import '../theme.dart';
 import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
@@ -201,7 +202,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           Row(children: [
             const VCoin(size: 32),
             const SizedBox(width: 10),
-            Text(groupDigits(balance), style: numberStyle(30)),
+            RollingNumber(balance, key: ValueKey(ref.read(sessionProvider).me?.id), style: numberStyle(30)),
             const SizedBox(width: 8),
             Padding(padding: const EdgeInsets.only(top: 8), child: Text('vCredits', style: ui(17, color: VesmoColors.faint))),
           ]),
