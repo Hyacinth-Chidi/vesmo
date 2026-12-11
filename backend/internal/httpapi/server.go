@@ -103,6 +103,7 @@ func New(d Deps) http.Handler {
 	mux.HandleFunc("POST /v1/auth/forgot-password", lim(a.forgotPassword))
 	mux.HandleFunc("POST /v1/auth/reset-password", lim(a.resetPassword))
 	mux.HandleFunc("POST /v1/auth/verify-email", lim(a.authed(a.verifyEmail)))
+	mux.HandleFunc("POST /v1/me/delete", lim(a.authed(a.deleteAccount)))
 	mux.HandleFunc("POST /v1/auth/verify-email/resend", lim(a.authed(a.resendVerification)))
 
 	mux.HandleFunc("GET /v1/me", a.authed(a.me))

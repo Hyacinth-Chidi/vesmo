@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"vesmo/internal/auth"
 	"vesmo/internal/ledger"
 	"vesmo/internal/money"
 )
@@ -108,4 +110,25 @@ func (a *api) pushToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// deleteAccount closes the signed-in customer's account (see auth.DeleteAccount).
+func (a *api) deleteAccount(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Password, Email string }
+	if !decode(w, r, &in) {
+		return
+	}
+	err := a.Auth.DeleteAccount(r.Context(), userID(r), in.Password, in.Email)
+	switch {
+	case errors.Is(err, auth.ErrWrongConfirmation):
+		writeError(w, http.StatusForbidden, "wrong_password", "That password isn't right.", nil)
+	case errors.Is(err, auth.ErrActiveOrders):
+		writeError(w, http.StatusConflict, "active_orders", "Finish or cancel your active numbers first.", nil)
+	case errors.Is(err, auth.ErrAccountDeleted):
+		writeError(w, http.StatusUnauthorized, "signed_out", "This account was deleted.", nil)
+	case err != nil:
+		a.fail(w, r, err)
+	default:
+		writeJSON(w, http.StatusOK, map[string]any{"deleted": true})
+	}
 }

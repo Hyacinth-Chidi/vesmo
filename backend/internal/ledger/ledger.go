@@ -24,6 +24,8 @@ const (
 	KindRefund     Kind = "refund"
 	KindReversal   Kind = "reversal"
 	KindAdjustment Kind = "adjustment"
+	// KindForfeit writes off a positive balance when the customer deletes their account.
+	KindForfeit Kind = "forfeit"
 )
 
 type Entry struct {
@@ -48,7 +50,7 @@ var (
 func validate(e Entry) error {
 	bad := func(msg string) error { return fmt.Errorf("%w: %s", ErrInvalidEntry, msg) }
 	switch e.Kind {
-	case KindPurchase, KindReversal:
+	case KindPurchase, KindReversal, KindForfeit:
 		if e.Amount >= 0 {
 			return bad(string(e.Kind) + " must be negative")
 		}
@@ -75,6 +77,10 @@ func validate(e Entry) error {
 	case KindAdjustment:
 		if e.AdminID == nil || e.Reason == "" {
 			return bad("adjustment needs admin id and reason")
+		}
+	case KindForfeit:
+		if e.Reason == "" {
+			return bad("forfeit needs a reason")
 		}
 	}
 	return nil
