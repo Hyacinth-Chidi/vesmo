@@ -12,6 +12,7 @@ import '../widgets/error_view.dart';
 import '../widgets/service_avatar.dart';
 import '../widgets/v_coin.dart';
 import '../widgets/vesmo_logo.dart';
+import '../widgets/vesmo_scroll_view.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -101,17 +102,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final greeting = hour < 12 ? 'Good morning,' : (hour < 17 ? 'Good afternoon,' : 'Good evening,');
 
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await _load();
-            await _loadWaiting();
-            await ref.read(sessionProvider.notifier).refreshMe();
-          },
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 110),
-            children: [
+      body: VesmoScrollView(
+        onRefresh: () async {
+          await _load();
+          await _loadWaiting();
+          await ref.read(sessionProvider.notifier).refreshMe();
+        },
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 110),
+        children: [
               Row(children: [
                 if (me != null) ...[
                   CircleAvatar(radius: 19, backgroundColor: VesmoColors.line,
@@ -162,8 +160,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 12),
               ..._lists(),
             ],
-          ),
-        ),
       ),
     );
   }

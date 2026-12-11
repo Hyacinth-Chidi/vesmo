@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../config.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
+import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
 import 'delete_account_sheet.dart';
 
@@ -42,8 +43,8 @@ class AccountScreen extends ConsumerWidget {
     final session = ref.watch(sessionProvider);
     final me = session.me;
     return Scaffold(
-      appBar: AppBar(title: const Text('Account')),
-      body: ListView(
+      body: VesmoScrollView(
+        title: 'Account',
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
         children: [
           if (!session.signedIn) ...[

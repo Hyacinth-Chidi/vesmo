@@ -7,6 +7,7 @@ import '../../api/vesmo_api.dart';
 import '../../format.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
+import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
 import '../widgets/flag.dart';
 import '../widgets/service_avatar.dart';
@@ -81,15 +82,10 @@ class _ServiceScreenState extends ConsumerState<ServiceScreen> {
   Widget build(BuildContext context) {
     final svc = _svc;
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Row(children: [
-          ServiceAvatar(slug: svc.slug, name: svc.name, size: 30),
-          const SizedBox(width: 10),
-          Flexible(child: Text(svc.name, overflow: TextOverflow.ellipsis)),
-        ]),
-      ),
-      body: ListView(
+      body: VesmoScrollView(
+        title: svc.name,
+        titleLeading: ServiceAvatar(slug: svc.slug, name: svc.name, size: 34),
+        showBack: true,
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
         children: [
           Text('Pick a country', style: ui(14, color: VesmoColors.muted)),

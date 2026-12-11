@@ -7,6 +7,7 @@ import '../../format.dart';
 import '../../names.dart';
 import '../../state/providers.dart';
 import '../theme.dart';
+import '../widgets/vesmo_scroll_view.dart';
 import '../widgets/error_view.dart';
 import '../widgets/form_bits.dart';
 import '../widgets/v_coin.dart';
@@ -163,14 +164,15 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     });
     final session = ref.watch(sessionProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Wallet')),
       body: !session.signedIn ? _guest() : _signedIn(session.me?.balance ?? 0),
     );
   }
 
-  Widget _guest() => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
+  Widget _guest() => VesmoScrollView(
+        title: 'Wallet',
+        children: [
+          Padding(
+          padding: const EdgeInsets.fromLTRB(14, 48, 14, 0),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('Sign in to buy vCredits', style: ui(18, weight: 600), textAlign: TextAlign.center),
             const SizedBox(height: 8),
@@ -180,18 +182,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             FilledButton(onPressed: () => context.push('/sign-in?next=/wallet'), child: const Text('Sign in')),
           ]),
         ),
+        ],
       );
 
   Widget _signedIn(int balance) {
     final pending = ref.watch(pendingPaymentProvider);
-    return RefreshIndicator(
+    return VesmoScrollView(
+      title: 'Wallet',
       onRefresh: () async {
         await Future.wait([_load(), ref.read(sessionProvider.notifier).refreshMe()]);
       },
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
-        children: [
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+      children: [
           Text('Your vCredits', style: ui(13, color: VesmoColors.muted)),
           const SizedBox(height: 6),
           Row(children: [
@@ -232,8 +234,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             Text('No vCredit movements yet.', style: ui(14, color: VesmoColors.muted))
           else if (_ledger != null)
             Panel(child: Column(children: [for (final e in _ledger!) _entry(e)])),
-        ],
-      ),
+      ],
     );
   }
 
