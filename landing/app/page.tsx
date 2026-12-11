@@ -11,7 +11,7 @@ const faq = [
   { q: "What if the app says the number is already used?", a: "Before a code arrives, tap “Number already used” on the number screen. Your vCredits come back straight away." },
   { q: "How do I pay?", a: "Open the Wallet tab and buy a vCredit pack with your card or a bank transfer through Korapay. Prices are in naira." },
   { q: "Can I get my vCredits back as naira?", a: "No. vCredits are for buying numbers in Vesmo and can't be exchanged for money. If a code doesn't arrive, the vCredits for that number come back automatically." },
-  { q: "How do I delete my account?", a: "See the Delete account page for how to ask, and what we keep by law." },
+  { q: "How do I delete my account?", a: "In the app, open Account and tap Delete account. The Delete account page explains what we erase and what the law makes us keep." },
 ];
 
 export default function Home() {

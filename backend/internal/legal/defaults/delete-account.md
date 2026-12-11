@@ -1,8 +1,10 @@
-**The short version:** email us from the address on your account and we'll delete it within 7 days. Unused vCredits are lost.
+**The short version:** in the app, open Account and tap Delete account. Or email us from the address on your account and we'll delete it within 7 days. Unused vCredits are lost.
 
-## How to ask
+## How to delete it
 
-Send an email to support@techfamz.com **from the email address you use for Vesmo**, with the subject "Delete my account". We reply to confirm, and delete the account within 7 days. You'll soon be able to do this in the app too, under Account.
+**In the app:** open the Account tab, tap **Delete account**, enter your password and confirm. It's deleted straight away. If a number is still waiting for a code, finish or cancel it first.
+
+**By email:** send an email to support@techfamz.com **from the email address you use for Vesmo**, with the subject "Delete my account". We reply to confirm, and delete the account within 7 days.
 
 If you can no longer reach that email address, tell us what you can about the account and we'll help you prove it's yours.
 
