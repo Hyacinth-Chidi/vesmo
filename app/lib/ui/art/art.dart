@@ -141,14 +141,14 @@ class SilverMark extends StatelessWidget {
         child: Stack(clipBehavior: Clip.none, children: [
           // The card fills 78 % of the mark's width; its shadow sits below it.
           Positioned(
-            left: size * .14,
-            right: size * .14,
-            top: size * .12,
-            bottom: 0,
+            left: size * .2,
+            right: size * .2,
+            top: size * .25,
+            bottom: size * .05,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(size * .12),
-                boxShadow: [BoxShadow(color: const Color(0xD9000000), blurRadius: size * .16, offset: Offset(0, size * .14))],
+                borderRadius: BorderRadius.circular(size * .14),
+                boxShadow: [BoxShadow(color: const Color(0xB3000000), blurRadius: size * .24, offset: Offset(0, size * .12))],
               ),
             ),
           ),
