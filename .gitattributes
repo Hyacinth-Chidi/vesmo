@@ -1,0 +1,7 @@
+# Shell scripts and CI files run on Linux: always LF, even on a Windows checkout.
+*.sh                text eol=lf
+deploy/vesmo-deploy text eol=lf
+deploy/test/fakes/* text eol=lf
+*.yml               text eol=lf
+*.conf              text eol=lf
+Dockerfile          text eol=lf
