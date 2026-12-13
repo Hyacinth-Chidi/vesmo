@@ -65,7 +65,15 @@ for f in vesmo-api.conf vesmo-admin.conf vesmo-landing.conf; do
     do_ "install nginx site $f" install_site "$f"
   fi
 done
-reload_nginx() { nginx -t && systemctl reload nginx; }
+# A broken config must never stay enabled: the next reload anywhere (certbot
+# renewing another site, say) would fail for every project on this server.
+reload_nginx() {
+  if ! nginx -t; then
+    rm -f "$NGINX_DIR"/sites-enabled/vesmo-api.conf "$NGINX_DIR"/sites-enabled/vesmo-admin.conf "$NGINX_DIR"/sites-enabled/vesmo-landing.conf
+    die "nginx -t failed; Vesmo's sites were switched off again and nginx was not reloaded"
+  fi
+  systemctl reload nginx
+}
 do_ "nginx -t && systemctl reload nginx" reload_nginx
 
 # ---------------------------------------------------------------- 6. GitHub's deploy key

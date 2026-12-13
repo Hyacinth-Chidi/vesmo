@@ -26,7 +26,7 @@ setup() {
   printf 'DATABASE_URL=postgres://u:p@neon/db\nJWT_SECRET=x\nSETTINGS_ENCRYPTION_KEY=y\n' > "$ROOT/backend/.env"
   : > "$FAKE_LOG"
   export FAKE_DIR FAKE_LOG
-  unset FAKE_MIGRATE_EXIT FAKE_UNHEALTHY_TAG SSH_ORIGINAL_COMMAND
+  unset FAKE_MIGRATE_EXIT FAKE_UNHEALTHY_TAG FAKE_COMPOSE_FAIL_TAG SSH_ORIGINAL_COMMAND
 }
 
 # Runs vesmo-deploy; sets $code, $out (stdout) and $err (stderr).
@@ -97,6 +97,13 @@ check '[[ "$(tag)" == "$A" ]]'
 setup unhealthyRollsBack
 run backend "$A" < <(image "$A")
 FAKE_UNHEALTHY_TAG="$B" run backend "$B" < <(image "$B")
+check '[[ $code -eq 5 ]]'
+check '[[ "$(tag)" == "$A" ]]'
+check '[[ "$(last_compose)" == "$A" ]]'
+
+setup composeFailureRollsBack
+run backend "$A" < <(image "$A")
+FAKE_COMPOSE_FAIL_TAG="$B" run backend "$B" < <(image "$B")
 check '[[ $code -eq 5 ]]'
 check '[[ "$(tag)" == "$A" ]]'
 check '[[ "$(last_compose)" == "$A" ]]'

@@ -71,8 +71,8 @@ healthy() {
 switch_backend() {
   local sha=$1 previous; previous="$(current_tag)"
   echo "VESMO_TAG=$sha" > "$TAG_FILE"
-  "${COMPOSE[@]}"
-  if healthy; then echo "backend $sha is live"; return 0; fi
+  # A failed `compose up` is handled like a failed health check: put the previous one back.
+  if "${COMPOSE[@]}" && healthy; then echo "backend $sha is live"; return 0; fi
   if [[ -n "$previous" && "$previous" != "$sha" ]]; then
     echo "VESMO_TAG=$previous" > "$TAG_FILE"
     "${COMPOSE[@]}" || true

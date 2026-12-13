@@ -14,7 +14,10 @@ case "$1" in
   run) # run ... <image> migrate
     exit "${FAKE_MIGRATE_EXIT:-0}" ;;
   compose) # compose -f F --env-file T up -d
-    tagfile="$5"; sed -n 's/^VESMO_TAG=//p' "$tagfile" >> "$FAKE_DIR/compose_tags" ;;
+    tagfile="$5"; t="$(sed -n 's/^VESMO_TAG=//p' "$tagfile")"
+    echo "$t" >> "$FAKE_DIR/compose_tags"
+    [[ -n "${FAKE_COMPOSE_FAIL_TAG:-}" && "$t" == "$FAKE_COMPOSE_FAIL_TAG" ]] && { echo "fake compose failed" >&2; exit 1; }
+    true ;;
   images) # images vesmo-api --format '{{.Tag}}' : newest first
     tac "$images" | sed 's/^vesmo-api://' ;;
   rmi)
