@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Fake docker for vesmo-deploy tests. State lives in $FAKE_DIR; calls go to $FAKE_LOG.
+set -euo pipefail
+echo "$*" >> "$FAKE_LOG"
+images="$FAKE_DIR/images"; touch "$images"
+case "$1" in
+  load)
+    first="$(head -n 1)"; cat > /dev/null
+    [[ "$first" == FAIL_LOAD* ]] && { echo "fake load failed" >&2; exit 1; }
+    grep -qx "$first" "$images" || echo "$first" >> "$images"
+    echo "Loaded image: $first" ;;
+  image) # image inspect <ref>
+    grep -qx "$3" "$images" ;;
+  run) # run ... <image> migrate
+    exit "${FAKE_MIGRATE_EXIT:-0}" ;;
+  compose) # compose -f F --env-file T up -d
+    tagfile="$5"; sed -n 's/^VESMO_TAG=//p' "$tagfile" >> "$FAKE_DIR/compose_tags" ;;
+  images) # images vesmo-api --format '{{.Tag}}' : newest first
+    tac "$images" | sed 's/^vesmo-api://' ;;
+  rmi)
+    grep -vx "$2" "$images" > "$images.new" || true; mv "$images.new" "$images" ;;
+  *) echo "fake docker: unexpected $*" >&2; exit 99 ;;
+esac

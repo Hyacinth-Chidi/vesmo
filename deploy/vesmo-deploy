@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# vesmo-deploy — the only thing GitHub's deploy key may run on the server.
+# Installed at /var/www/vesmo/vesmo-deploy (root, 0755) and forced from root's
+# authorized_keys:  restrict,command="/var/www/vesmo/vesmo-deploy" ssh-ed25519 … vesmo-github-deploy
+#
+# Commands (from SSH_ORIGINAL_COMMAND, or arguments when run by hand):
+#   backend <sha>             stdin: gzip of `docker save vesmo-api:<sha>`
+#   web <admin|landing> <sha> stdin: gzip'd tar of the site's out/ folder
+#   rollback <backend|admin|landing> <sha>   switch to a version still kept
+#   has <backend|admin|landing> <sha>        exit 0 if kept, 1 if not
+#
+# Exit codes: 0 ok · 2 bad command · 3 .env not ready · 4 version not kept
+#             5 unhealthy (rolled back if possible) · 6 bad upload
+#             7 migration failed · 8 another deploy still running
+set -euo pipefail
+
+ROOT="${VESMO_ROOT:-/var/www/vesmo}"
+HEALTH_URL="${VESMO_HEALTH_URL:-http://127.0.0.1:8080/healthz}"
+HEALTH_TRIES="${VESMO_HEALTH_TRIES:-30}"
+HEALTH_DELAY="${VESMO_HEALTH_DELAY:-1}"
+KEEP="${VESMO_KEEP:-5}"
+LOCK_WAIT="${VESMO_LOCK_WAIT:-600}"
+IMAGE=vesmo-api
+ENV_FILE="$ROOT/backend/.env"
+TAG_FILE="$ROOT/backend/.tag"
+COMPOSE=(docker compose -f "$ROOT/backend/compose.yml" --env-file "$TAG_FILE" up -d)
+PLACEHOLDER=PASTE_YOUR_NEON_DIRECT_URL_HERE
+
+die() { local code=$1; shift; echo "vesmo-deploy: $*" >&2; exit "$code"; }
+usage() { die 2 "usage: backend <sha> | web <admin|landing> <sha> | rollback <backend|admin|landing> <sha> | has <backend|admin|landing> <sha>"; }
+
+# ---------------------------------------------------------------- the command
+if [[ -n "${SSH_ORIGINAL_COMMAND+x}" ]]; then
+  read -r -a words <<<"$SSH_ORIGINAL_COMMAND"
+else
+  words=("$@")
+fi
+is_sha() { [[ "$1" =~ ^[0-9a-f]{40}$ ]]; }
+case "${#words[@]}:${words[0]:-}" in
+  2:backend) part=backend sha="${words[1]}" ;;
+  3:web) [[ "${words[1]}" =~ ^(admin|landing)$ ]] || usage; part="${words[1]}" sha="${words[2]}" ;;
+  3:rollback | 3:has) [[ "${words[1]}" =~ ^(backend|admin|landing)$ ]] || usage; part="${words[1]}" sha="${words[2]}" ;;
+  *) usage ;;
+esac
+cmd="${words[0]}"
+is_sha "$sha" || usage
+
+# ---------------------------------------------------------------- helpers
+image_kept() { docker image inspect "$IMAGE:$1" >/dev/null 2>&1; }
+release_kept() { [[ -d "$ROOT/$1/releases/$2" ]]; }
+
+env_ready() {
+  [[ -f "$ENV_FILE" ]] || die 3 "create $ENV_FILE first (DATABASE_URL, JWT_SECRET, SETTINGS_ENCRYPTION_KEY)"
+  grep -q '^DATABASE_URL=.' "$ENV_FILE" && ! grep -q "$PLACEHOLDER" "$ENV_FILE" \
+    || die 3 "set DATABASE_URL in $ENV_FILE first"
+}
+
+current_tag() { sed -n 's/^VESMO_TAG=//p' "$TAG_FILE" 2>/dev/null || true; }
+
+healthy() {
+  local i
+  for ((i = 0; i < HEALTH_TRIES; i++)); do
+    curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1 && return 0
+    sleep "$HEALTH_DELAY"
+  done
+  return 1
+}
+
+# Runs the backend at <sha>; if it never answers, puts the previous one back.
+switch_backend() {
+  local sha=$1 previous; previous="$(current_tag)"
+  echo "VESMO_TAG=$sha" > "$TAG_FILE"
+  "${COMPOSE[@]}"
+  if healthy; then echo "backend $sha is live"; return 0; fi
+  if [[ -n "$previous" && "$previous" != "$sha" ]]; then
+    echo "VESMO_TAG=$previous" > "$TAG_FILE"
+    "${COMPOSE[@]}" || true
+    die 5 "backend $sha failed its health check; rolled back to $previous"
+  fi
+  die 5 "backend $sha failed its health check and there is no previous version to go back to"
+}
+
+prune_images() {
+  local current n=0 t; current="$(current_tag)"
+  while read -r t; do
+    [[ -z "$t" ]] && continue
+    n=$((n + 1))
+    if ((n > KEEP)) && [[ "$t" != "$current" ]]; then docker rmi "$IMAGE:$t" >/dev/null 2>&1 || true; fi
+  done < <(docker images "$IMAGE" --format '{{.Tag}}')
+}
+
+switch_web() { # part sha
+  local dir="$ROOT/$1"
+  ln -sfn "releases/$2" "$dir/current.tmp"
+  mv -Tf "$dir/current.tmp" "$dir/current"
+  touch "$dir/releases/$2"
+  echo "$1 $2 is live"
+}
+
+prune_releases() { # part
+  local dir="$ROOT/$1" target n=0 r
+  target="$(readlink "$dir/current" 2>/dev/null || true)"; target="${target#releases/}"
+  while read -r r; do
+    [[ -z "$r" || "$r" == .incoming-* ]] && continue
+    n=$((n + 1))
+    if ((n > KEEP)) && [[ "$r" != "$target" ]]; then rm -rf "${dir:?}/releases/$r"; fi
+  done < <(ls -1t "$dir/releases")
+}
+
+# ---------------------------------------------------------------- commands
+deploy_backend() {
+  env_ready
+  if image_kept "$sha"; then
+    cat >/dev/null # already here: ignore the upload
+  else
+    gunzip -c | docker load >/dev/null || die 6 "the image upload was incomplete"
+  fi
+  image_kept "$sha" || die 6 "upload did not contain $IMAGE:$sha"
+  docker run --rm --network host --env-file "$ENV_FILE" "$IMAGE:$sha" migrate \
+    || die 7 "database migration failed; $IMAGE:$sha was not started"
+  switch_backend "$sha"
+  prune_images
+}
+
+deploy_web() {
+  local dir="$ROOT/$part/releases" incoming
+  if release_kept "$part" "$sha"; then
+    cat >/dev/null
+  else
+    incoming="$dir/.incoming-$sha"
+    rm -rf "$incoming"; mkdir -p "$incoming"
+    if ! tar -xzf - -C "$incoming"; then rm -rf "$incoming"; die 6 "the $part upload was incomplete"; fi
+    if [[ ! -f "$incoming/index.html" ]]; then rm -rf "$incoming"; die 6 "the $part upload has no index.html"; fi
+    mv "$incoming" "$dir/$sha"
+  fi
+  switch_web "$part" "$sha"
+  prune_releases "$part"
+}
+
+rollback() {
+  if [[ "$part" == backend ]]; then
+    image_kept "$sha" || die 4 "backend $sha is not kept on this server"
+    env_ready
+    switch_backend "$sha"
+  else
+    release_kept "$part" "$sha" || die 4 "$part $sha is not kept on this server"
+    switch_web "$part" "$sha"
+  fi
+}
+
+if [[ "$cmd" == has ]]; then
+  if [[ "$part" == backend ]]; then image_kept "$sha"; else release_kept "$part" "$sha"; fi
+  exit $?
+fi
+
+exec 9>"$ROOT/.deploy.lock"
+flock -w "$LOCK_WAIT" 9 || die 8 "another deploy is still running"
+
+case "$cmd" in
+  backend) deploy_backend ;;
+  web) deploy_web ;;
+  rollback) rollback ;;
+esac

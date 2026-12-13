@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fake curl: the health check fails while the running tag is $FAKE_UNHEALTHY_TAG.
+tag="$(sed -n 's/^VESMO_TAG=//p' "$VESMO_ROOT/backend/.tag" 2>/dev/null || true)"
+[[ -n "${FAKE_UNHEALTHY_TAG:-}" && "$tag" == "$FAKE_UNHEALTHY_TAG" ]] && exit 7
+exit 0
