@@ -33,9 +33,10 @@ drive-letter case Vitest needs.
 
 ## Deploy
 
-Copy `out/` to the server (e.g. `/srv/vesmo/admin/out`) and use
-[`docs/deploy/nginx-admin.conf`](../docs/deploy/nginx-admin.conf). TLS and the
-rest of the server setup are in Plan 4.
+CI builds `out/` and deploys it to `/var/www/vesmo/admin/current` on every
+merge to `main`; nginx serves it with
+[`deploy/nginx/vesmo-admin.conf`](../deploy/nginx/vesmo-admin.conf). See
+[`deploy/README.md`](../deploy/README.md).
 
 ## Rules
 

@@ -1,0 +1,24 @@
+# The Vesmo backend on the server. Installed at /var/www/vesmo/backend/compose.yml.
+# vesmo-deploy runs it as:
+#   docker compose -f compose.yml --env-file .tag up -d     (.tag holds VESMO_TAG=<sha>)
+# To look around by hand:  cd /var/www/vesmo/backend && docker compose --env-file .tag ps
+name: vesmo
+
+services:
+  vesmo-api:
+    image: vesmo-api:${VESMO_TAG:?run via vesmo-deploy, which sets VESMO_TAG}
+    container_name: vesmo-api
+    restart: unless-stopped
+    env_file: .env # DATABASE_URL, JWT_SECRET, SETTINGS_ENCRYPTION_KEY
+    # Host network: the backend listens on its default 127.0.0.1:8080, so nginx's
+    # requests arrive from 127.0.0.1 and X-Real-IP stays trusted (rate limits).
+    network_mode: host
+    mem_limit: 256m
+    read_only: true
+    tmpfs:
+      - /tmp
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
