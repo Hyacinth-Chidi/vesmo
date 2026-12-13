@@ -51,8 +51,9 @@ release_kept() { [[ -d "$ROOT/$1/releases/$2" ]]; }
 
 env_ready() {
   [[ -f "$ENV_FILE" ]] || die 3 "create $ENV_FILE first (DATABASE_URL, JWT_SECRET, SETTINGS_ENCRYPTION_KEY)"
-  grep -q '^DATABASE_URL=.' "$ENV_FILE" && ! grep -q "$PLACEHOLDER" "$ENV_FILE" \
-    || die 3 "set DATABASE_URL in $ENV_FILE first"
+  if ! grep -q '^DATABASE_URL=.' "$ENV_FILE" || grep -q "$PLACEHOLDER" "$ENV_FILE"; then
+    die 3 "set DATABASE_URL in $ENV_FILE first"
+  fi
 }
 
 current_tag() { sed -n 's/^VESMO_TAG=//p' "$TAG_FILE" 2>/dev/null || true; }

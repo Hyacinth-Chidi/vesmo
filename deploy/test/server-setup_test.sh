@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034 # checks are single-quoted strings run by eval
 # Tests for deploy/server-setup.sh (dry runs only). Run: bash deploy/test/server-setup_test.sh
 set -uo pipefail
 

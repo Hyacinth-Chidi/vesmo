@@ -1,0 +1,223 @@
+# Checks every push and pull request; deploys main to the VPS.
+# Design: docs/superpowers/specs/2026-12-11-ci-cd-design.md · Runbook: deploy/README.md
+name: CI/CD
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      part:
+        description: What to deploy
+        type: choice
+        options: [all, backend, admin, landing]
+        default: all
+      version:
+        description: Commit to deploy (empty = the branch's latest)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  # Which parts changed, which commit, and whether this run deploys.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.info.outputs.sha }}
+      deploying: ${{ steps.info.outputs.deploying }}
+      backend: ${{ steps.parts.outputs.backend }}
+      admin: ${{ steps.parts.outputs.admin }}
+      landing: ${{ steps.parts.outputs.landing }}
+      deploy_tools: ${{ steps.parts.outputs.deploy_tools }}
+      web_parts: ${{ steps.parts.outputs.web_parts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.version || github.sha }}
+      - id: info
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [[ "$REF" == refs/heads/main && ( "$EVENT" == push || "$EVENT" == workflow_dispatch ) ]]; then
+            echo deploying=true >> "$GITHUB_OUTPUT"
+          else
+            echo deploying=false >> "$GITHUB_OUTPUT"
+          fi
+      - id: parts
+        env:
+          EVENT: ${{ github.event_name }}
+          PART: ${{ inputs.part }}
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch ]]; then
+            for p in backend admin landing; do
+              if [[ "$PART" == all || "$PART" == "$p" ]]; then echo "$p=true"; else echo "$p=false"; fi
+            done > parts
+            echo deploy_tools=false >> parts
+          else
+            base="$BEFORE"
+            [[ "$EVENT" == pull_request ]] && base="$PR_BASE"
+            bash .github/scripts/changed-parts.sh "$base" HEAD > parts
+          fi
+          cat parts
+          cat parts >> "$GITHUB_OUTPUT"
+          web="$(for p in admin landing; do if grep -qx "$p=true" parts; then printf '"%s"\n' "$p"; fi; done | paste -sd, -)"
+          echo "web_parts=[$web]" >> "$GITHUB_OUTPUT"
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: vesmo
+          POSTGRES_PASSWORD: vesmo
+          POSTGRES_DB: vesmo_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vesmo"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://vesmo:vesmo@localhost:5432/vesmo_test?sslmode=disable
+      SHA: ${{ needs.changes.outputs.sha }}
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test ./...
+      - name: Build the image
+        run: docker build -t "vesmo-api:$SHA" .
+      - name: Smoke-test the image (migrate, serve, /healthz)
+        run: |
+          docker run --rm --network host -e DATABASE_URL="$TEST_DATABASE_URL" "vesmo-api:$SHA" migrate
+          docker run -d --name smoke --network host --read-only --tmpfs /tmp \
+            -e DATABASE_URL="$TEST_DATABASE_URL" \
+            -e JWT_SECRET="$(openssl rand -base64 48 | tr -d '\n')" \
+            -e SETTINGS_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+            "vesmo-api:$SHA"
+          if ! curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8080/healthz; then
+            docker logs smoke; exit 1
+          fi
+          docker rm -f smoke
+      - name: Save the image for deploy
+        if: needs.changes.outputs.deploying == 'true'
+        run: docker save "vesmo-api:$SHA" | gzip > vesmo-api.tar.gz
+      - if: needs.changes.outputs.deploying == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-image
+          path: backend/vesmo-api.tar.gz
+          retention-days: 1
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web_parts != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.web_parts) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ${{ matrix.part }}/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Pack the site for deploy
+        if: needs.changes.outputs.deploying == 'true'
+        run: tar -C out -czf site.tar.gz .
+      - if: needs.changes.outputs.deploying == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.part }}-site
+          path: ${{ matrix.part }}/site.tar.gz
+          retention-days: 1
+
+  deploy_tools:
+    needs: changes
+    if: needs.changes.outputs.deploy_tools == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+      - name: shellcheck
+        run: shellcheck -S warning deploy/vesmo-deploy deploy/server-setup.sh deploy/test/*.sh deploy/test/fakes/* .github/scripts/*.sh .github/scripts/test/*.sh
+      - name: Script tests
+        run: |
+          set -e
+          for t in .github/scripts/test/*_test.sh deploy/test/*_test.sh; do echo "== $t"; bash "$t"; done
+      - name: nginx -t on the three sites
+        run: docker run --rm -v "$PWD/deploy/nginx:/etc/nginx/conf.d:ro" nginx:1.24 nginx -t
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - name: actionlint
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+  # Pushes to main (and the "Run workflow" button on main) put the checked parts live.
+  deploy:
+    needs: [changes, backend, web]
+    if: >-
+      always() && needs.changes.result == 'success' && needs.changes.outputs.deploying == 'true' &&
+      (needs.backend.result == 'success' || needs.web.result == 'success' || needs.web.result == 'failure')
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      SHA: ${{ needs.changes.outputs.sha }}
+      HOST: ${{ secrets.VPS_HOST }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: SSH key and pinned host key
+        env:
+          KEY: ${{ secrets.VPS_SSH_KEY }}
+          KNOWN: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+      - name: Deploy backend
+        if: needs.backend.result == 'success'
+        run: ssh -o BatchMode=yes "root@$HOST" "backend $SHA" < artifacts/backend-image/vesmo-api.tar.gz
+      - name: Deploy admin and landing
+        run: |
+          for part in admin landing; do
+            f="artifacts/$part-site/site.tar.gz"
+            [[ -f "$f" ]] || continue
+            ssh -o BatchMode=yes "root@$HOST" "web $part $SHA" < "$f"
+          done

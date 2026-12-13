@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034 # checks are single-quoted strings run by eval
 # Tests for deploy/vesmo-deploy against fake docker/curl/flock.
 # Run: bash deploy/test/vesmo-deploy_test.sh
 set -uo pipefail

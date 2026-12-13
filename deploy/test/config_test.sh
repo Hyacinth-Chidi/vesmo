@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2034 # checks are single-quoted strings run by eval
 # Checks on deploy/compose.yml and deploy/nginx/*.conf. Run: bash deploy/test/config_test.sh
 set -uo pipefail
 
