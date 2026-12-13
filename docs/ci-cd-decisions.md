@@ -39,6 +39,13 @@ Runbook: `deploy/README.md`.
   | 7 | migration failed |
   | 8 | another deploy still running (lock timeout, 600 s) |
 
+- **Tests use a 4-connection database pool**, the smallest one production
+  gets (pgxpool's default on a 4-CPU machine). CI's first runs hung for
+  30 minutes: buying a number looked up the price through the pool while
+  holding a transaction, so concurrent buys could each hold one connection
+  and wait forever for a second. My PC's bigger default pool hid it. The
+  lookup now goes through the transaction. A run with a 1-connection pool
+  found no other place doing this.
 - **Rollback runs no migrations.** Migrations must stay backward-compatible
   with the previous release, so the old backend runs fine on the migrated
   database.

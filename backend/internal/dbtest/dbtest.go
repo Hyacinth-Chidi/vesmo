@@ -60,6 +60,10 @@ func New(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("dbtest: parse config: %v", err)
 	}
 	cfg.ConnConfig.RuntimeParams["search_path"] = schema
+	// The smallest pool production gets (pgxpool's default on a 4-CPU
+	// machine), whatever this machine has: code that asks the pool for a
+	// second connection while holding a transaction deadlocks here too.
+	cfg.MaxConns = 4
 	pool, err = pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatalf("dbtest: pool: %v", err)

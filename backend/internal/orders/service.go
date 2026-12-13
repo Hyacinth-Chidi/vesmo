@@ -204,7 +204,7 @@ func (s *Service) reserve(ctx context.Context, userID int64, r BuyRequest) (o Or
 			return ErrTooManyActive
 		}
 
-		l, err := s.Catalog.Listing(ctx, r.Product, r.Country)
+		l, err := catalog.LoadListing(ctx, tx, r.Product, r.Country)
 		if errors.Is(err, catalog.ErrNotListed) {
 			return ErrNotListed
 		}

@@ -114,8 +114,15 @@ func (s *Store) Countries(ctx context.Context, product, sort, q string) ([]Count
 
 // Listing returns one listing, including out-of-stock ones.
 func (s *Store) Listing(ctx context.Context, product, country string) (Listing, error) {
+	return LoadListing(ctx, s.DB, product, country)
+}
+
+// LoadListing is Listing through q. Inside a transaction, pass the
+// transaction: asking the pool for a second connection while holding one
+// deadlocks once every connection is held that way.
+func LoadListing(ctx context.Context, q db.Querier, product, country string) (Listing, error) {
 	l := Listing{Product: product, Country: country}
-	err := s.DB.QueryRow(ctx, `
+	err := q.QueryRow(ctx, `
 		SELECT l.credits, l.max_cost_usd4, l.in_stock,
 		       COALESCE(m.markup_bp, (SELECT default_markup_bp FROM settings WHERE id=1))
 		FROM listings l LEFT JOIN service_markups m ON m.product = l.product
