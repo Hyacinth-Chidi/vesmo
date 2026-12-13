@@ -1,0 +1,120 @@
+# Deploying Vesmo
+
+Every push gets checked by GitHub Actions
+([`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml)), but only
+the parts it changed. Every merge into `main` then deploys those parts to the
+VPS on its own.
+
+Design: [`docs/superpowers/specs/2026-12-11-ci-cd-design.md`](../docs/superpowers/specs/2026-12-11-ci-cd-design.md).
+
+## What runs where
+
+```
+api.vesmo.techfamz.com    → nginx → container vesmo-api (127.0.0.1:8080) → Neon
+admin.vesmo.techfamz.com  → nginx → /var/www/vesmo/admin/current   (+ /admin/v1 → vesmo-api)
+vesmo.techfamz.com        → nginx → /var/www/vesmo/landing/current (+ a few public /v1 reads)
+
+/var/www/vesmo/
+├── admin/releases/<commit>/ and current → releases/<commit>   (last 5 kept)
+├── landing/releases/<commit>/ and current → releases/<commit>
+├── backend/compose.yml    the container's settings
+├── backend/.env           DATABASE_URL, JWT_SECRET, SETTINGS_ENCRYPTION_KEY (root, 600)
+├── backend/.tag           which image is running (VESMO_TAG=<commit>)
+└── vesmo-deploy           the only command GitHub's key can run
+```
+
+The backend image is `vesmo-api:<commit>`, and the server keeps the last 5.
+The 5SIM, Korapay, email and Google keys are not in `.env`: you set them in
+the admin panel, and they're stored encrypted in the database.
+
+## One-time setup
+
+1. **Run the setup script** on the server, as root:
+
+   ```sh
+   git clone https://github.com/Hyacinth-Chidi/vesmo /tmp/vesmo
+   bash /tmp/vesmo/deploy/server-setup.sh --dry-run   # shows what it will do
+   bash /tmp/vesmo/deploy/server-setup.sh
+   ```
+
+   - It creates `/var/www/vesmo` and installs `vesmo-deploy` and
+     `compose.yml`.
+   - It writes `.env` with two fresh secrets (only if `.env` doesn't exist
+     yet).
+   - It adds the three nginx sites, then reloads nginx after `nginx -t`
+     passes.
+   - It adds GitHub's deploy key to root's `authorized_keys`, locked to
+     `vesmo-deploy`.
+   - It checks that certbot's renewal timer is on.
+   - It prints the three GitHub secrets.
+
+   The private key is shown once, then deleted from the server.
+2. **DNS:** add A records for `vesmo`, `admin.vesmo` and `api.vesmo` on
+   techfamz.com, pointing to the server.
+3. **Certificates**, once the names answer:
+
+   ```sh
+   certbot --nginx -d vesmo.techfamz.com -d admin.vesmo.techfamz.com -d api.vesmo.techfamz.com
+   certbot renew --dry-run    # proves automatic renewal works
+   ```
+
+   certbot's timer renews the certificates twice a day as needed and
+   reloads nginx itself.
+4. **`.env`:**
+   - Open `/var/www/vesmo/backend/.env` and set `DATABASE_URL` to your Neon
+     *direct* (not pooled) connection string. It should be PostgreSQL 17,
+     in a region near the server, with `sslmode=require`.
+   - Copy `SETTINGS_ENCRYPTION_KEY` into your password manager. If it's
+     lost, the provider keys stored in the database can't be read.
+   - Changing `JWT_SECRET` later signs everyone out of the app.
+5. **GitHub:** go to the repo's Settings → Environments → New environment
+   `production`.
+   - Under "Deployment branches", choose "Selected branches" and add `main`.
+   - Add the secrets `VPS_HOST`, `VPS_KNOWN_HOSTS` and `VPS_SSH_KEY`, as
+     printed by the setup script.
+6. **First deploy:** Actions → CI/CD → "Run workflow" on `main`, with part
+   `all`. Or just merge to `main`.
+
+## Day to day
+
+- **Deploying:** merge into `main`. The parts you changed are checked, then
+  deployed, backend first.
+  - If the new backend doesn't answer `/healthz` within about 30 seconds,
+    the previous version is put back and the run fails.
+  - Database migrations run before the new backend starts.
+- **The "Deploy" button:** Actions → CI/CD → "Run workflow" on `main`.
+  - Pick a part, and optionally a commit, to rebuild and deploy it. That
+    takes a few minutes.
+  - If the commit is still kept on the server, the server just switches to
+    it.
+- **Instant rollback** on the server, as root:
+
+  ```sh
+  cat /var/www/vesmo/backend/.tag                 # the running backend version
+  readlink /var/www/vesmo/admin/current           # the live admin version
+  docker images vesmo-api                         # backend versions kept
+  ls -t /var/www/vesmo/landing/releases           # site versions kept
+  /var/www/vesmo/vesmo-deploy rollback backend <commit>
+  /var/www/vesmo/vesmo-deploy rollback admin <commit>
+  ```
+
+- **Logs:** `docker logs -f vesmo-api`. Each container keeps at most
+  3 × 10 MB of logs.
+- **Restart:**
+
+  ```sh
+  cd /var/www/vesmo/backend && docker compose --env-file .tag restart
+  ```
+
+  After a server reboot, the container starts by itself.
+
+## Rules for future changes
+
+- **Database migrations must work with the previous release too.** Add
+  columns or tables; drop or rename only in a later release. A rollback runs
+  the old backend against the already-migrated database.
+- **Secrets never go into the repo or GitHub.** The only exception is the
+  restricted deploy key.
+- **The backend container uses the host network on 127.0.0.1:8080.** The
+  backend trusts nginx's `X-Real-IP` only from a loopback address, which
+  keeps rate limits per customer.

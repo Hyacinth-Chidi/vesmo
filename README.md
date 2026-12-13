@@ -12,11 +12,23 @@ with its own toolchain and dependencies; nothing is shared between them.
 | [`admin/`](admin/README.md) | Admin panel at admin.vesmo.techfamz.com | Next.js (static export) | `admin/README.md` |
 | [`landing/`](landing/README.md) | Landing site at vesmo.techfamz.com | Next.js (static export) | `landing/README.md` |
 | [`brand/`](brand/README.md) | Logo files (SVG and PNG) | — | `brand/README.md` |
-| [`docs/`](docs/) | Design, plans, decisions, deploy configs | — | — |
+| [`deploy/`](deploy/README.md) | Server setup, deploy script, nginx sites, compose file | bash, Docker, nginx | `deploy/README.md` |
+| [`docs/`](docs/) | Design, plans, decisions | — | — |
 
 **The Android app** (Flutter) is its own repo, `vesmo-app`, next to this one
 (`../vesmo-app`). It talks to the backend only through the customer API.
 
 The product design is
 [`docs/superpowers/specs/2026-12-08-vesmo-design.md`](docs/superpowers/specs/2026-12-08-vesmo-design.md).
-The nginx configs for deployment are in [`docs/deploy/`](docs/deploy/).
+
+## Deploy
+
+GitHub Actions ([`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml))
+checks every push, testing only the parts that changed. Every merge into
+`main` goes live on the VPS by itself:
+
+- the backend as the `vesmo-api` Docker container;
+- the admin panel and landing site as plain files under `/var/www/vesmo/`.
+
+One-time server setup, rollback and logs:
+[`deploy/README.md`](deploy/README.md).

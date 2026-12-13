@@ -14,7 +14,7 @@ pages the app links to. A static Next.js export in the app's dark style.
 ## Data it reads
 
 All same-origin, `GET` only — nginx proxies these to the Go binary
-(`docs/deploy/nginx-landing.conf`):
+(`deploy/nginx/vesmo-landing.conf`):
 
 - `/v1/packs` — vCredit packs and naira prices
 - `/v1/catalog/services?popular=1` — popular apps and their from-prices
