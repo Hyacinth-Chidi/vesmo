@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApi } from "@/lib/hooks";
-import { formatBP, formatDate, formatKobo, formatKoboWhole, formatUSD4 } from "@/lib/money";
+import { formatBP, formatDate, formatKobo, formatKoboWhole, formatUSD } from "@/lib/money";
 import { formatChange, profitChange } from "@/lib/series";
 import { VAmount } from "@/components/VCoin";
 import AppLogo from "@/components/AppLogo";
@@ -92,8 +92,8 @@ function DashboardView() {
             </section>
           )}
 
-          <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
-            <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-end gap-x-12 gap-y-5">
+            <div className="w-full min-w-0 sm:w-auto sm:flex-1">
               <p className="text-[13px] text-[var(--muted)]">Profit, {period.phrase}</p>
               <p className="num silver-text mt-1 text-[clamp(2.5rem,6vw,3.6rem)] leading-none tracking-tight">
                 <RollingNumber value={data.est_profit_kobo} format={formatKoboWhole} />
@@ -121,8 +121,8 @@ function DashboardView() {
               <Stat label="5SIM balance" tone="amber" hint={data.fivesim_error}>Unavailable</Stat>
             ) : (
               <Stat label="5SIM balance" tone={balanceLow ? "amber" : undefined}
-                hint={balanceLow ? `Top up soon. The alert is below ${formatUSD4(low!)}.` : "Paid to 5SIM for numbers"}>
-                {formatUSD4(balance)}
+                hint={balanceLow ? `Top up soon. The alert is below ${formatUSD(low!)}.` : "Paid to 5SIM for numbers"}>
+                {formatUSD(balance)}
               </Stat>
             )}
             <Stat label="Credits customers hold" hint={data.negative_accounts > 0 ? (
@@ -143,7 +143,7 @@ function DashboardView() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-[#5c5c5c]">
-                      <th className="pb-2 font-medium">Service</th><th className="pb-2 font-medium">Share</th>
+                      <th className="pb-2 font-medium">Service</th><th className="hidden pb-2 font-medium sm:table-cell">Share</th>
                       <th className="pb-2 text-right font-medium">Orders</th><th className="pb-2 text-right font-medium">Profit</th>
                     </tr>
                   </thead>
@@ -151,13 +151,13 @@ function DashboardView() {
                     {data.top_services.map((s) => (
                       <tr key={s.product} className="border-t border-[#161616]">
                         <td className="py-2.5"><span className="flex items-center gap-2.5"><AppLogo slug={s.product} size={24} />{s.product}</span></td>
-                        <td className="w-[38%] py-2.5 pr-4">
+                        <td className="hidden w-[38%] py-2.5 pr-4 sm:table-cell">
                           <span className="block h-1.5 overflow-hidden rounded-full bg-[#161616]">
                             <span className="block h-full rounded-full bg-[image:var(--silver)]" style={{ width: `${(s.orders / maxOrders) * 100}%` }} />
                           </span>
                         </td>
-                        <td className="num py-2.5 text-right text-[13px] font-semibold">{s.orders}</td>
-                        <td className="num py-2.5 text-right text-[13px] font-semibold">{formatKobo(s.est_profit_kobo)}</td>
+                        <td className="num py-2.5 pl-3 text-right text-[13px] font-semibold">{s.orders}</td>
+                        <td className="num py-2.5 pl-4 text-right text-[13px] font-semibold">{formatKobo(s.est_profit_kobo)}</td>
                       </tr>
                     ))}
                   </tbody>

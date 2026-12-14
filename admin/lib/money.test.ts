@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatBP, formatCredits, formatDate, formatKobo, formatUSD4,
+  formatBP, formatCredits, formatDate, formatKobo, formatUSD, formatUSD4,
   parseDecimal, parseNairaToKobo, parsePercentToBP, parseUSDToUSD4,
 } from "./money";
 
@@ -32,6 +32,12 @@ describe("formatting", () => {
     expect(formatKobo(1)).toBe("₦0.01");
   });
   it("usd", () => expect(formatUSD4(12000)).toBe("$1.2000"));
+  it("usd to the cent, for balances", () => {
+    expect(formatUSD(384000)).toBe("$38.40");
+    expect(formatUSD(500000)).toBe("$50.00");
+    expect(formatUSD(12345)).toBe("$1.23");
+    expect(formatUSD(12350)).toBe("$1.24");
+  });
   it("credits", () => {
     expect(formatCredits(1)).toBe("1 credit");
     expect(formatCredits(1234)).toBe("1,234 credits");

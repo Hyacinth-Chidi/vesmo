@@ -51,3 +51,20 @@ Plan: docs/superpowers/plans/2026-12-09-vesmo-admin-panel.md. Branch `admin-pane
 ## End-to-end check
 
 - End-to-end check (HTTP level, 2026-12-10): backend on the dev DB + `next dev` proxy; signed in with a real TOTP code; all 14 admin endpoints the pages use → 200; all 11 pages → 200; logout → /me 401; dashboard showed "fivesim: no API key configured" and the stored fivesim-key alert. NOT done: the 360 px / 1280 px visual check in a real browser (no browser tool here) — offered to the owner.
+
+## Redesign: data layer, skeletons, dashboard A, settings tabs (2026-12-14)
+
+Design: `docs/superpowers/specs/2026-12-14-admin-dashboard-settings-redesign-design.md`
+(mockups: dashboard A, settings A). Plan: `docs/superpowers/plans/2026-12-14-admin-dashboard-settings-redesign.md`.
+
+- "Today" charts hours from midnight up to the current hour, not a fixed 24 (no false drop at the end).
+- Chart colours #E8E8E8 (money in, solid) and #8A8A8A (money out, dashed). The dataviz validator
+  flags them as grey (the brand is silver); separation and contrast pass, and the dash, legend and
+  hidden table carry identity without colour.
+- The attention line says "things to check" (reconcile items are not only payments) and lists open alerts.
+- Headline money is whole naira; tables and the tooltip keep kobo. Balances show dollars to the cent.
+- Tests run with reduced motion on, so figures settle at once; the motion tests opt out.
+- Tests that refresh in the background wait one 0 ms tick: TanStack tells components on a timer.
+- On phones the profit headline takes its own row and best services drops the share bar.
+- Visual check (2026-12-14): the built panel against a local stub API, screenshotted in headless
+  Edge at 1280 px and in a 390 px frame; matched the picked mockups after the phone fixes above.

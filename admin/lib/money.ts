@@ -40,6 +40,9 @@ export const formatKobo = (k: number) => fixed(k, 2, "₦");
 /** 12190050 → "₦121,901": whole naira for headline figures. */
 export const formatKoboWhole = (k: number) => fixed(Math.round(k / 100), 0, "₦");
 
+/** 384000 → "$38.40": dollars to the cent, for balances. */
+export const formatUSD = (u: number) => fixed(Math.round(u / 100), 2, "$");
+
 /** 12000 → "$1.2000" */
 export const formatUSD4 = (u: number) => fixed(u, 4, "$");
 

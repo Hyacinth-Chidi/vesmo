@@ -55,7 +55,7 @@ describe("dashboard", () => {
     setup();
     render(<Dashboard />);
     await screen.findByText("₦121,900");
-    expect(within(stat("5SIM balance")).getByText("$38.4000")).toBeInTheDocument();
+    expect(within(stat("5SIM balance")).getByText("$38.40")).toBeInTheDocument();
     expect(within(stat("Credits customers hold")).getByText("18,450")).toBeInTheDocument();
     expect(within(stat("Credits customers hold")).getByRole("img", { name: "vCredits" })).toBeInTheDocument();
     expect(within(stat("Active orders")).getByText("7")).toBeInTheDocument();
@@ -88,7 +88,7 @@ describe("dashboard", () => {
     setup({ review_queue: 0, open_reconcile: 0, open_alerts: [] }, 300000); // $38.40 is above a $30 alert
     render(<Dashboard />);
     await screen.findByText("₦121,900");
-    await waitFor(() => expect(screen.getByText("$38.4000")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("$38.40")).toBeInTheDocument());
     expect(attention()).toBeNull();
   });
 
@@ -103,7 +103,7 @@ describe("dashboard", () => {
   it("dashboardLowBalanceWarning", async () => {
     setup({ fivesim_balance_usd4: 40000 });
     render(<Dashboard />);
-    await screen.findByText("$4.0000");
+    await screen.findByText("$4.00");
     await waitFor(() => expect(stat("5SIM balance")).toHaveAttribute("data-tone", "amber"));
     expect(within(stat("5SIM balance")).getByText(/top up/i)).toBeInTheDocument();
   });

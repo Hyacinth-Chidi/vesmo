@@ -41,5 +41,11 @@ merge to `main`; nginx serves it with
 ## Rules
 
 - Admin accounts are created, reset and disabled only with `vesmo admin …` on the server.
+  Two-step sign-in is turned on and off per admin under Settings → Security.
+- All API data goes through `useApi` / `usePaged` (`lib/hooks.ts`), which run on one
+  TanStack Query client (`lib/queryClient.ts`): 30 s fresh, refetch on focus, retries
+  only network and server errors. Signing out, or any 401, clears the cache.
+- Pages show skeletons (`components/Skeleton.tsx`) on their first load only; a
+  refresh keeps the current content on screen. Motion respects reduced motion.
 - The sign-in token lives in this browser tab only (sessionStorage); closing the tab signs out.
 - Money is integers end to end (kobo, $0.0001, basis points, credits); see `lib/money.ts`.

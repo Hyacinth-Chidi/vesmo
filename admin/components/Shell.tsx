@@ -106,7 +106,7 @@ export default function Shell({ children }: { children: ReactNode }) {
           </button>
           <span className="flex items-center gap-1.5 font-extrabold tracking-tight md:hidden"><VesmoMark size={20} />vesmo</span>
           <span className="ml-auto truncate text-sm text-[var(--muted)]">{me?.email}</span>
-          <button type="button" className="btn btn-secondary" onClick={signOut}>Sign out</button>
+          <button type="button" className="btn btn-secondary shrink-0 whitespace-nowrap" onClick={signOut}>Sign out</button>
         </header>
         {open && (
           <nav id="mobile-nav" aria-label="Main" className="md:hidden border-b border-[var(--line)] bg-[#0b0b0b] p-3">
