@@ -6,6 +6,7 @@ import Shell from "@/components/Shell";
 import { mockFetch } from "@/test/mockFetch";
 import { navState } from "@/test/nav";
 import { setSession } from "@/lib/session";
+import { queryClient } from "@/lib/queryClient";
 
 const signIn = () => setSession({ token: "t", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
 
@@ -78,6 +79,7 @@ describe("support inbox", () => {
     await u.click(await screen.findByRole("button", { name: "Close conversation" }));
     await waitFor(() => expect(m.last("POST /admin/v1/support/th-1/close")).toBeDefined());
     unmount();
+    queryClient.clear(); // a later visit, after the cached copy has expired
     const m2 = setup("closed");
     navState.search = "status=closed&id=th-1";
     render(<SupportPage />);

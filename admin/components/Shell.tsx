@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { clearSession } from "@/lib/session";
+import { queryClient } from "@/lib/queryClient";
 import type { AdminMe, SupportCounts } from "@/lib/types";
 
 export const NAV = [
@@ -60,6 +61,7 @@ export default function Shell({ children }: { children: ReactNode }) {
       // signing out locally is what matters
     }
     clearSession();
+    queryClient.clear();
     router.replace("/login");
   }
 

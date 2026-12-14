@@ -1,4 +1,5 @@
 import { clearSession, getSession } from "./session";
+import { queryClient } from "./queryClient";
 
 /** An error from the admin API (status 0 = the request never got an answer). */
 export class ApiError extends Error {
@@ -64,6 +65,7 @@ async function read(res: Response, path: string): Promise<unknown> {
   const err = new ApiError(data?.error?.message ?? `Request failed (${res.status}).`, res.status, data?.error?.code ?? "error");
   if (res.status === 401 && !path.startsWith("/login")) {
     clearSession();
+    queryClient.clear(); // nothing cached may outlive the session
     nav.assign("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
   }
   throw err;

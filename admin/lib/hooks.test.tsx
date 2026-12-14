@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useApi, usePaged } from "./hooks";
 import { mockFetch } from "@/test/mockFetch";
 import { setSession } from "./session";
+import { api, nav } from "./api";
+import { queryClient } from "./queryClient";
 
 describe("useApi", () => {
   it("useApiKeepsDataOnError", async () => {
@@ -78,5 +80,64 @@ describe("useApi path changes", () => {
     expect(result.current.loading).toBe(true);
     release();
     await waitFor(() => expect(result.current.data?.id).toBe(2));
+  });
+});
+
+describe("TanStack data layer", () => {
+  const signIn = () => setSession({ token: "t1", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
+
+  it("retries a server error, then shows the data", async () => {
+    signIn();
+    const m = mockFetch({
+      "GET /admin/v1/dashboard": ({ call }) => (call === 1 ? { status: 500, body: { error: { code: "internal", message: "x" } } } : { body: { cash_in_kobo: 7 } }),
+    });
+    const { result } = renderHook(() => useApi<{ cash_in_kobo: number }>("/dashboard"));
+    await waitFor(() => expect(result.current.data?.cash_in_kobo).toBe(7));
+    expect(m.calls).toHaveLength(2);
+    expect(result.current.error).toBeUndefined();
+  });
+
+  it("keepPrevious keeps the old data while a new path loads", async () => {
+    signIn();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    mockFetch({
+      "GET /admin/v1/dashboard": ({ query }) => (query.get("period") === "7d"
+        ? gate.then(() => ({ body: { n: 7 } })) : { body: { n: 30 } }),
+    });
+    const { result, rerender } = renderHook(({ p }) => useApi<{ n: number }>(p, { keepPrevious: true }),
+      { initialProps: { p: "/dashboard?period=30d" } });
+    await waitFor(() => expect(result.current.data?.n).toBe(30));
+    rerender({ p: "/dashboard?period=7d" });
+    expect(result.current.data?.n).toBe(30);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.firstLoad).toBe(false);
+    release();
+    await waitFor(() => expect(result.current.data?.n).toBe(7));
+  });
+
+  it("signing out clears cached data", async () => {
+    signIn();
+    vi.spyOn(nav, "assign").mockImplementation(() => {});
+    mockFetch({
+      "GET /admin/v1/me": { body: { id: 1, email: "o@x.io", two_step: false } },
+      "GET /admin/v1/orders": { status: 401, body: { error: { code: "unauthorized", message: "Sign in again." } } },
+    });
+    const { result } = renderHook(() => useApi<{ email: string }>("/me"));
+    await waitFor(() => expect(result.current.data?.email).toBe("o@x.io"));
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+    await expect(api("/orders")).rejects.toThrow("Sign in again.");
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it("firstLoad is true until the first answer, and false during a reload", async () => {
+    signIn();
+    mockFetch({ "GET /admin/v1/packs": { body: { packs: [] } } });
+    const { result } = renderHook(() => useApi<{ packs: unknown[] }>("/packs"));
+    expect(result.current.firstLoad).toBe(true);
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.firstLoad).toBe(false);
+    act(() => result.current.reload());
+    expect(result.current.firstLoad).toBe(false);
   });
 });
