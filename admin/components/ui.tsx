@@ -2,7 +2,6 @@
 
 import { cloneElement, useId, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
-import { FormSkeleton } from "./Skeleton";
 
 type Variant = "primary" | "secondary" | "danger";
 
@@ -84,10 +83,6 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-8 text-center text-sm text-[var(--muted)]">{children}</p>;
 }
 
-/** Kept for the pages not yet given their own skeleton shape. */
-export function Loading() {
-  return <FormSkeleton fields={3} />;
-}
 
 export function DetailRow({ label, children }: { label: string; children: ReactNode }) {
   return (

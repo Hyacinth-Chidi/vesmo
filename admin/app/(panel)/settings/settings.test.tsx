@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SettingsPage from "./page";
 import { mockFetch } from "@/test/mockFetch";
 import { setSession } from "@/lib/session";
+import { navState } from "@/test/nav";
+import { queryClient } from "@/lib/queryClient";
 
 const settings = {
   public_api_url: "", owner_alert_email: "", play_package_name: "", rtdn_audience: "", rtdn_service_account: "",
@@ -31,23 +33,66 @@ function setup(extra: Record<string, unknown> = {}) {
 
 const row = (label: string) => screen.getByText(label).closest("[data-secret]") as HTMLElement;
 
+const tab = (name: RegExp) => screen.findByRole("tab", { name });
+
 describe("settings", () => {
-  it("has the two-step sign-in section", async () => {
+  it("opens on 5SIM: its key and limits, nothing else", async () => {
+    setup();
+    render(<SettingsPage />);
+    expect(await screen.findByText("5SIM API key")).toBeInTheDocument();
+    expect(within(row("5SIM API key")).getByText(/••••abcd/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Low 5SIM balance alert ($)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Max active orders per customer")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Korapay fee (%)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Korapay secret key")).not.toBeInTheDocument();
+    expect(await tab(/^5SIM/)).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("each tab says whether its service is set up", async () => {
+    setup();
+    render(<SettingsPage />);
+    expect(await screen.findByRole("tab", { name: "5SIM, Connected" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Korapay, Key missing" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Email, Not set up" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Security, Two-step off" })).toBeInTheDocument();
+  });
+
+  it("switching tabs shows that service and keeps the tab in the address", async () => {
+    setup();
+    render(<SettingsPage />);
+    await userEvent.setup().click(await tab(/^Korapay/));
+    expect(navState.replace).toHaveBeenCalledWith("/settings?tab=korapay");
+    expect(within(row("Korapay secret key")).getByText("Not set")).toBeInTheDocument();
+    expect(screen.getByLabelText("Public API address")).toBeInTheDocument();
+    expect(screen.getByLabelText("Korapay fee (%)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Google fee on Korapay sales (%)")).toBeInTheDocument();
+    expect(screen.queryByText("5SIM API key")).not.toBeInTheDocument();
+  });
+
+  it("has the two-step sign-in section under Security", async () => {
+    navState.search = "tab=security";
     setup();
     render(<SettingsPage />);
     expect(await screen.findByRole("heading", { name: "Two-step sign-in" })).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "Turn on" })).toBeInTheDocument();
   });
 
-  it("lists credentials masked", async () => {
-    setup();
+  it("keeps what you typed through a background refresh", async () => {
+    navState.search = "tab=korapay";
+    // The refresh brings back changed settings, as when another session saved.
+    setup({ "GET /admin/v1/settings": ({ call }: { call: number }) => ({ body: call === 1 ? settings : { ...settings, updated_at: "2026-12-14T10:00:00Z" } }) });
     render(<SettingsPage />);
-    expect(await screen.findByText("5SIM API key")).toBeInTheDocument();
-    expect(within(row("5SIM API key")).getByText(/••••abcd/)).toBeInTheDocument();
-    expect(within(row("Korapay secret key")).getByText("Not set")).toBeInTheDocument();
+    const u = userEvent.setup();
+    const fee = await screen.findByLabelText("Korapay fee (%)");
+    await u.clear(fee);
+    await u.type(fee, "1.75");
+    // TanStack tells components on a 0 ms timer: wait for that render too.
+    await act(async () => { await queryClient.invalidateQueries(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(screen.getByLabelText("Korapay fee (%)")).toHaveValue("1.75");
   });
 
   it("secretReplaceNeverEchoes", async () => {
+    navState.search = "tab=korapay";
     const m = setup();
     render(<SettingsPage />);
     const u = userEvent.setup();
@@ -60,6 +105,7 @@ describe("settings", () => {
   });
 
   it("secretInputsArePasswordFields", async () => {
+    navState.search = "tab=korapay";
     setup();
     render(<SettingsPage />);
     const u = userEvent.setup();
@@ -67,7 +113,8 @@ describe("settings", () => {
     const input = screen.getByLabelText("New value for Korapay secret key");
     expect(input).toHaveAttribute("type", "password");
     expect(input).toHaveAttribute("autocomplete", "off");
-    await u.click(screen.getByRole("button", { name: "Set Google Play service account (JSON)" }));
+    await u.click(await tab(/^Google Play/));
+    await u.click(await screen.findByRole("button", { name: "Set Google Play service account (JSON)" }));
     expect(screen.getByLabelText("New value for Google Play service account (JSON)").tagName).toBe("TEXTAREA");
   });
 
@@ -86,6 +133,7 @@ describe("settings", () => {
   });
 
   it("feesSaveAsBP", async () => {
+    navState.search = "tab=korapay";
     const m = setup();
     render(<SettingsPage />);
     const u = userEvent.setup();
@@ -93,16 +141,17 @@ describe("settings", () => {
     expect(fee).toHaveValue("2");
     await u.clear(fee);
     await u.type(fee, "1.5");
-    await u.click(screen.getByRole("button", { name: "Save payment settings" }));
+    await u.click(screen.getByRole("button", { name: "Save Korapay settings" }));
     await waitFor(() => expect(m.last("PUT /admin/v1/settings")?.body).toEqual({ korapay_fee_bp: 150 }));
   });
 
   it("saves text settings trimmed", async () => {
+    navState.search = "tab=korapay";
     const m = setup();
     render(<SettingsPage />);
     const u = userEvent.setup();
     await u.type(await screen.findByLabelText("Public API address"), " https://api.vesmo.techfamz.com ");
-    await u.click(screen.getByRole("button", { name: "Save payment settings" }));
+    await u.click(screen.getByRole("button", { name: "Save Korapay settings" }));
     await waitFor(() => expect(m.last("PUT /admin/v1/settings")?.body).toEqual({ public_api_url: "https://api.vesmo.techfamz.com" }));
   });
 
@@ -116,16 +165,17 @@ describe("settings", () => {
     expect(low).toHaveValue("5");
     await u.clear(low);
     await u.type(low, "10");
-    await u.click(screen.getByRole("button", { name: "Save limits" }));
+    await u.click(screen.getByRole("button", { name: "Save 5SIM settings" }));
     await waitFor(() => expect(m.last("PUT /admin/v1/settings")?.body).toEqual({ low_balance_usd4: 100000 }));
   });
 
   it("shows API validation errors", async () => {
+    navState.search = "tab=korapay";
     setup({ "PUT /admin/v1/settings": { status: 400, body: { error: { code: "bad_request", message: "Invalid value for public_api_url." } } } });
     render(<SettingsPage />);
     const u = userEvent.setup();
     await u.type(await screen.findByLabelText("Public API address"), "http://evil.example");
-    await u.click(screen.getByRole("button", { name: "Save payment settings" }));
+    await u.click(screen.getByRole("button", { name: "Save Korapay settings" }));
     expect(await screen.findByText("Invalid value for public_api_url.")).toBeInTheDocument();
   });
 });

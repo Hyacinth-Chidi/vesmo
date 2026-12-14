@@ -152,7 +152,7 @@ describe("skeleton loading", () => {
     release();
     expect((await screen.findAllByText("c@x.com")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
-    await act(() => queryClient.invalidateQueries());
+    await act(async () => { await queryClient.invalidateQueries(); await new Promise((r) => setTimeout(r, 0)); });
     expect(screen.queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
     expect(screen.getAllByText("c@x.com").length).toBeGreaterThan(0);
   });
