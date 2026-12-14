@@ -15,7 +15,13 @@ export type Dashboard = {
   top_services: ServiceProfit[]; credits_held: number; negative_accounts: number;
   active_orders: number; success_rate_bp: number; review_queue: number; open_reconcile: number;
   open_alerts: AlertRow[];
+  series: Series;
+  previous: Totals | null;
 };
+
+export type Totals = { cash_in_kobo: number; cash_out_kobo: number; est_profit_kobo: number };
+export type SeriesPoint = Totals & { at: string };
+export type Series = { bucket: "hour" | "day" | "week" | "month"; points: SeriesPoint[] };
 
 export type LedgerEntry = {
   id: number; user_id: number; kind: string; amount: number; order_id: number | null;

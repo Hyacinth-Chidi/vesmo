@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { cleanup } from "@testing-library/react";
 import { navState } from "./test/nav";
 import { queryClient } from "./lib/queryClient";
@@ -14,6 +14,15 @@ vi.mock("next/navigation", () => ({
   usePathname: () => navState.pathname,
   useSearchParams: () => new URLSearchParams(navState.search),
 }));
+
+// jsdom has no matchMedia. Tests run as if the device asks for reduced motion,
+// so figures and charts show their final values at once; motion tests opt out.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", (q: string) => ({
+    matches: q.includes("prefers-reduced-motion: reduce"), media: q, onchange: null,
+    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false,
+  }));
+});
 
 afterEach(() => {
   cleanup();

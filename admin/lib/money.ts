@@ -37,6 +37,9 @@ function fixed(v: number, decimals: number, prefix: string): string {
 /** 300050 → "₦3,000.50" */
 export const formatKobo = (k: number) => fixed(k, 2, "₦");
 
+/** 12190050 → "₦121,901": whole naira for headline figures. */
+export const formatKoboWhole = (k: number) => fixed(Math.round(k / 100), 0, "₦");
+
 /** 12000 → "$1.2000" */
 export const formatUSD4 = (u: number) => fixed(u, 4, "$");
 

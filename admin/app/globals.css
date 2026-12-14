@@ -93,3 +93,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; background: #1c1c1c; }
 }
+
+/* Headline figures in the brushed-silver finish. */
+.silver-text {
+  background: var(--silver);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
