@@ -24,6 +24,7 @@ function setup(extra: Record<string, unknown> = {}) {
     "PUT /admin/v1/settings": ({ body }) => ({ body: { ...settings, ...(body as object) } }),
     "GET /admin/v1/secrets": { body: { secrets } },
     "PUT /admin/v1/secrets/korapay-secret-key": { body: { name: "korapay-secret-key", set: true } },
+    "GET /admin/v1/me": { body: { id: 1, email: "owner@x.io", two_step: false } },
     ...extra,
   });
 }
@@ -31,6 +32,13 @@ function setup(extra: Record<string, unknown> = {}) {
 const row = (label: string) => screen.getByText(label).closest("[data-secret]") as HTMLElement;
 
 describe("settings", () => {
+  it("has the two-step sign-in section", async () => {
+    setup();
+    render(<SettingsPage />);
+    expect(await screen.findByRole("heading", { name: "Two-step sign-in" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Turn on" })).toBeInTheDocument();
+  });
+
   it("lists credentials masked", async () => {
     setup();
     render(<SettingsPage />);

@@ -11,7 +11,7 @@ Start the backend (`vesmo serve`, default `127.0.0.1:8080`), create an admin
 once on the server side, then run the panel:
 
 ```sh
-vesmo admin create --email you@example.com < password.txt   # prints an authenticator link once
+vesmo admin create --email you@example.com < password.txt   # 8+ characters; two-step sign-in starts off
 cd admin
 npm install
 VESMO_API=http://127.0.0.1:8080 npm run dev                  # http://localhost:3000

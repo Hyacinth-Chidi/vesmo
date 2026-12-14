@@ -1,6 +1,6 @@
 // Shapes of the /admin/v1 API responses (backend/internal/httpapi/admin*.go).
 
-export type AdminMe = { id: number; email: string };
+export type AdminMe = { id: number; email: string; two_step: boolean };
 
 export type ServiceProfit = { product: string; orders: number; est_profit_kobo: number };
 

@@ -8,6 +8,7 @@ import type { FieldSpec } from "@/lib/settingsForm";
 import type { SecretItem, Settings } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
 import SettingsSection from "@/components/SettingsSection";
+import TwoStepSection from "@/components/TwoStepSection";
 import { Button, Card, ErrorBanner, Loading, PageHeader } from "@/components/ui";
 
 const SECRET_LABELS: Record<string, string> = {
@@ -136,6 +137,7 @@ export default function SettingsPage() {
             </ul>
           )}
         </Card>
+        <TwoStepSection />
         {!s ? <Loading /> : (
           <>
             <SettingsSection title="Payments and Google" specs={PAYMENT_FIELDS} settings={s}

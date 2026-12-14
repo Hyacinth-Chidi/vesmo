@@ -43,8 +43,8 @@ vesmo secrets set fivesim-api-key < key.txt   # value from stdin, never a flag
 vesmo secrets show                        # masked
 vesmo serve
 vesmo credits grant --email a@x.com --credits 1000 --reason "test"   # testing only
-vesmo admin create --email you@example.com < password.txt   # first admin; prints an authenticator link once
-vesmo admin reset-totp --email you@example.com              # lost phone: new link, all sessions signed out
+vesmo admin create --email you@example.com < password.txt   # first admin (8+ characters); two-step sign-in off
+vesmo admin reset-totp --email you@example.com              # lost phone: two-step off, all sessions signed out
 vesmo admin disable --email you@example.com
 ```
 
@@ -61,10 +61,14 @@ audit-logged and takes effect within 30 seconds.
 
 The admin web app lives in [`admin/`](../admin/README.md).
 
-`/admin/v1/*` — sign in with email + password + the 6-digit authenticator code
-(`POST /admin/v1/login`), then send `Authorization: Bearer <token>`. Sessions
-last 12 hours; 5 failed sign-ins lock the account for 15 minutes; a code works
-once. nginx must proxy `admin.vesmo.techfamz.com/admin/v1/` to this binary so
+`/admin/v1/*` — sign in with email and password (`POST /admin/v1/login`), then
+send `Authorization: Bearer <token>`. Sessions last 12 hours; 5 failed sign-ins
+lock the account for 15 minutes.
+
+Two-step sign-in is optional, per admin, and turned on in the panel under
+Settings (`POST /admin/v1/me/two-step/setup`, then `…/enable` with a code;
+`…/disable` with a current code). When it is on, a sign-in without a code
+answers `401 code_required`, and each code works once. nginx must proxy `admin.vesmo.techfamz.com/admin/v1/` to this binary so
 the admin panel is same-origin (no CORS), and must set `X-Real-IP` (it is only
 trusted from 127.0.0.1).
 

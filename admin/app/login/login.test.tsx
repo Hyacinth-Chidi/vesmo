@@ -7,23 +7,24 @@ import { navState } from "@/test/nav";
 import { getSession } from "@/lib/session";
 
 const ok = { body: { token: "tok", expires_at: new Date(Date.now() + 3600_000).toISOString() } };
+const codeRequired = { status: 401, body: { error: { code: "code_required", message: "Enter the 6-digit code from your authenticator app." } } };
 
-async function fill(code = "123456") {
+async function fill() {
   const u = userEvent.setup();
   await u.type(screen.getByLabelText("Email"), "owner@x.io");
   await u.type(screen.getByLabelText("Password"), "correct horse battery");
-  await u.type(screen.getByLabelText("6-digit code"), code);
   return u;
 }
 
 describe("login page", () => {
-  it("loginSuccessStoresSession", async () => {
+  it("signs in with email and password only", async () => {
     const m = mockFetch({ "POST /admin/v1/login": ok });
     render(<LoginPage />);
+    expect(screen.queryByLabelText("6-digit code")).not.toBeInTheDocument();
     const u = await fill();
     await u.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(navState.replace).toHaveBeenCalledWith("/"));
-    expect(m.calls[0].body).toEqual({ email: "owner@x.io", password: "correct horse battery", code: "123456" });
+    expect(m.calls[0].body).toEqual({ email: "owner@x.io", password: "correct horse battery" });
     expect(getSession()?.token).toBe("tok");
   });
 
@@ -68,10 +69,50 @@ describe("login page", () => {
     expect(await screen.findByText("Too many attempts. Try again in a minute.")).toBeInTheDocument();
   });
 
-  it("codeFieldAcceptsOnlySixDigits", async () => {
+  it("asks for the code when two-step sign-in is on", async () => {
+    const m = mockFetch({ "POST /admin/v1/login": ({ call }) => (call === 1 ? codeRequired : ok) });
     render(<LoginPage />);
-    const u = userEvent.setup();
-    const code = screen.getByLabelText("6-digit code");
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Sign in" }));
+    const code = await screen.findByLabelText("6-digit code");
+    expect(screen.getByText("Enter the 6-digit code from your authenticator app.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await u.type(code, "123456");
+    await u.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() => expect(navState.replace).toHaveBeenCalledWith("/"));
+    expect(m.calls[1].body).toEqual({ email: "owner@x.io", password: "correct horse battery", code: "123456" });
+  });
+
+  it("a wrong code keeps the code step and clears the box", async () => {
+    mockFetch({
+      "POST /admin/v1/login": ({ call }) => (call === 1 ? codeRequired
+        : { status: 401, body: { error: { code: "bad_login", message: "Wrong email, password or code." } } }),
+    });
+    render(<LoginPage />);
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Sign in" }));
+    await u.type(await screen.findByLabelText("6-digit code"), "000000");
+    await u.click(screen.getByRole("button", { name: "Verify" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Wrong email, password or code.");
+    expect(screen.getByLabelText("6-digit code")).toHaveValue("");
+  });
+
+  it("goes back to email and password", async () => {
+    mockFetch({ "POST /admin/v1/login": codeRequired });
+    render(<LoginPage />);
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Sign in" }));
+    await u.click(await screen.findByRole("button", { name: "Back" }));
+    expect(screen.getByLabelText("Password")).toBeInTheDocument();
+    expect(screen.queryByLabelText("6-digit code")).not.toBeInTheDocument();
+  });
+
+  it("codeFieldAcceptsOnlySixDigits", async () => {
+    mockFetch({ "POST /admin/v1/login": codeRequired });
+    render(<LoginPage />);
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Sign in" }));
+    const code = await screen.findByLabelText("6-digit code");
     await u.type(code, "12a3456789");
     expect(code).toHaveValue("123456");
     expect(code).toHaveAttribute("inputMode", "numeric");
