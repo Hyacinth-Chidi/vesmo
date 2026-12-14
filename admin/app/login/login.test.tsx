@@ -5,6 +5,7 @@ import LoginPage from "./page";
 import { mockFetch } from "@/test/mockFetch";
 import { navState } from "@/test/nav";
 import { getSession } from "@/lib/session";
+import { queryClient } from "@/lib/queryClient";
 
 const ok = { body: { token: "tok", expires_at: new Date(Date.now() + 3600_000).toISOString() } };
 const codeRequired = { status: 401, body: { error: { code: "code_required", message: "Enter the 6-digit code from your authenticator app." } } };
@@ -26,6 +27,17 @@ describe("login page", () => {
     await waitFor(() => expect(navState.replace).toHaveBeenCalledWith("/"));
     expect(m.calls[0].body).toEqual({ email: "owner@x.io", password: "correct horse battery" });
     expect(getSession()?.token).toBe("tok");
+  });
+
+  it("signing in starts from an empty cache", async () => {
+    // A session that expired in this tab left its data cached; the next sign-in must not see it.
+    queryClient.setQueryData(["api", "/dashboard?period=30d"], { est_profit_kobo: 1 });
+    mockFetch({ "POST /admin/v1/login": ok });
+    render(<LoginPage />);
+    const u = await fill();
+    await u.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(navState.replace).toHaveBeenCalledWith("/"));
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 
   it("loginReturnsToNext", async () => {

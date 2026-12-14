@@ -5,6 +5,7 @@ import VesmoMark from "@/components/VesmoMark";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError, safeNext } from "@/lib/api";
 import { setSession } from "@/lib/session";
+import { queryClient } from "@/lib/queryClient";
 
 const CODE_PROMPT = "Enter the 6-digit code from your authenticator app.";
 
@@ -27,6 +28,7 @@ function LoginForm() {
     try {
       const body = step === "code" ? { email: email.trim(), password, code } : { email: email.trim(), password };
       const r = await api<{ token: string; expires_at: string }>("/login", { method: "POST", body });
+      queryClient.clear(); // nothing from an earlier session in this tab
       setSession({ token: r.token, expiresAt: r.expires_at });
       router.replace(safeNext(params.get("next")));
     } catch (err) {
