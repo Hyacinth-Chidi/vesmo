@@ -33,6 +33,14 @@ check refusesWithoutRoot '[[ -z "$(find "$ROOT" "$NGX" "$SSHD" -mindepth 1)" ]]'
 fakes="$(mktemp -d)"
 cat > "$fakes/docker" <<'F'
 #!/usr/bin/env bash
+# `docker ps …` lists $FAKE_DOCKER_PS (a running vesmo-api container's id).
+[[ "${1:-}" == ps && -n "${FAKE_DOCKER_PS:-}" ]] && echo "$FAKE_DOCKER_PS"
+exit 0
+F
+cat > "$fakes/ss" <<'F'
+#!/usr/bin/env bash
+# Whatever listens on the asked-for port: $FAKE_SS_OUT, or nothing.
+[[ -n "${FAKE_SS_OUT:-}" ]] && echo "$FAKE_SS_OUT"
 exit 0
 F
 cat > "$fakes/nginx" <<'F'
@@ -77,6 +85,20 @@ check brokenNginxConfigDisablesOurSites '[[ -z "$(find "$NGX/sites-enabled" -nam
 check brokenNginxConfigDisablesOurSites '! grep -q "systemctl reload nginx" "$FAKE_LOG"'
 check brokenNginxConfigDisablesOurSites "grep -qi 'nginx -t failed' <<<\"\$out\""
 unset FAKE_NGINX_T_EXIT
+
+# Another program on Vesmo's port (Stalwart's admin page had 8080): stop
+# before installing anything, and say who holds the port.
+FAKE_SS_OUT='LISTEN 0 4096 127.0.0.1:8420 0.0.0.0:* users:(("docker-proxy",pid=7,fd=8))' real_run
+check portTakenByAnotherProgramStops '[[ $code -ne 0 ]]'
+check portTakenByAnotherProgramStops "grep -q 'port 8420 is already used' <<<\"\$out\""
+check portTakenByAnotherProgramStops "grep -qF 'docker-proxy' <<<\"\$out\""
+check portTakenByAnotherProgramStops '[[ ! -e "$ROOT/vesmo-deploy" && -z "$(find "$NGX/sites-enabled" -mindepth 1)" ]]'
+
+# Re-running setup while Vesmo itself is running on its port is fine.
+FAKE_SS_OUT='LISTEN 0 4096 127.0.0.1:8420 0.0.0.0:* users:(("vesmo",pid=9,fd=3))' FAKE_DOCKER_PS=0123abcd real_run
+check portHeldByVesmoIsFine '[[ $code -eq 0 ]]'
+
+check dryRunMentionsThePort "grep -q 'would: check port 8420 is free' <<<\"\$(VESMO_ROOT=\"\$(mktemp -d)\" NGINX_DIR=\"\$(mktemp -d)\" SSH_DIR=\"\$(mktemp -d)\" bash \"\$SCRIPT\" --dry-run 2>&1)\""
 
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

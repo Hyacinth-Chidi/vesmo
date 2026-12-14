@@ -46,6 +46,15 @@ Runbook: `deploy/README.md`.
   and wait forever for a second. My PC's bigger default pool hid it. The
   lookup now goes through the transaction. A run with a 1-connection pool
   found no other place doing this.
+- **Port 8420, not 8080.** Stalwart's admin page took 127.0.0.1:8080 after
+  the first look at the server. nginx then sent `api.vesmo` to Stalwart, and
+  the old health check would have accepted Stalwart's redirect as a healthy
+  Vesmo. Now:
+  - setup stops if the port is taken by anything but Vesmo;
+  - the health check requires Vesmo's own `{"ok":true}`;
+  - a config test keeps compose, nginx, `vesmo-deploy` and CI on one port.
+
+  The backend's own default stays 8080 for local development.
 - **Rollback runs no migrations.** Migrations must stay backward-compatible
   with the previous release, so the old backend runs fine on the migrated
   database.

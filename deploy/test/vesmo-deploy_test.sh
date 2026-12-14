@@ -26,7 +26,7 @@ setup() {
   printf 'DATABASE_URL=postgres://u:p@neon/db\nJWT_SECRET=x\nSETTINGS_ENCRYPTION_KEY=y\n' > "$ROOT/backend/.env"
   : > "$FAKE_LOG"
   export FAKE_DIR FAKE_LOG
-  unset FAKE_MIGRATE_EXIT FAKE_UNHEALTHY_TAG FAKE_COMPOSE_FAIL_TAG SSH_ORIGINAL_COMMAND
+  unset FAKE_MIGRATE_EXIT FAKE_UNHEALTHY_TAG FAKE_FOREIGN_TAG FAKE_COMPOSE_FAIL_TAG SSH_ORIGINAL_COMMAND
 }
 
 # Runs vesmo-deploy; sets $code, $out (stdout) and $err (stderr).
@@ -112,6 +112,19 @@ setup firstDeployUnhealthySaysNoPrevious
 FAKE_UNHEALTHY_TAG="$A" run backend "$A" < <(image "$A")
 check '[[ $code -eq 5 ]]'
 check '[[ "$err" == *"no previous version"* ]]'
+
+# Another program on the port (Stalwart's admin redirect, say) answers without
+# an error, but it is not Vesmo: the deploy must not call that healthy.
+setup anotherServiceOnThePortIsNotHealthy
+FAKE_FOREIGN_TAG="$A" run backend "$A" < <(image "$A")
+check '[[ $code -eq 5 ]]'
+check '[[ "$err" == *"no previous version"* ]]'
+
+setup anotherServiceOnThePortRollsBack
+run backend "$A" < <(image "$A")
+FAKE_FOREIGN_TAG="$B" run backend "$B" < <(image "$B")
+check '[[ $code -eq 5 ]]'
+check '[[ "$(tag)" == "$A" ]]'
 
 setup truncatedImageChangesNothing
 run backend "$A" < <(image "$A"); : > "$FAKE_DIR/compose_tags"

@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Fake curl: the health check fails while the running tag is $FAKE_UNHEALTHY_TAG.
+# Fake curl for the health check, answering for whichever tag is running:
+#   $FAKE_UNHEALTHY_TAG  nothing answers (curl fails)
+#   $FAKE_FOREIGN_TAG    another service answers on the port (a redirect, no Vesmo body)
+#   otherwise            Vesmo answers {"ok":true}
 tag="$(sed -n 's/^VESMO_TAG=//p' "$VESMO_ROOT/backend/.tag" 2>/dev/null || true)"
 [[ -n "${FAKE_UNHEALTHY_TAG:-}" && "$tag" == "$FAKE_UNHEALTHY_TAG" ]] && exit 7
-exit 0
+[[ -n "${FAKE_FOREIGN_TAG:-}" && "$tag" == "$FAKE_FOREIGN_TAG" ]] && exit 0
+printf '{"ok":true}\n'

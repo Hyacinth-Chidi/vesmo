@@ -10,8 +10,12 @@ services:
     container_name: vesmo-api
     restart: unless-stopped
     env_file: .env # DATABASE_URL, JWT_SECRET, SETTINGS_ENCRYPTION_KEY
-    # Host network: the backend listens on its default 127.0.0.1:8080, so nginx's
-    # requests arrive from 127.0.0.1 and X-Real-IP stays trusted (rate limits).
+    # Host network: the backend listens on 127.0.0.1 only, so nginx's requests
+    # arrive from 127.0.0.1 and X-Real-IP stays trusted (rate limits).
+    # Port 8420, not the backend's default 8080: Stalwart's admin page has 8080
+    # on this server. The nginx sites and vesmo-deploy use the same port.
+    environment:
+      HTTP_ADDR: 127.0.0.1:8420
     network_mode: host
     mem_limit: 256m
     read_only: true

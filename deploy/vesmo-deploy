@@ -15,7 +15,7 @@
 set -euo pipefail
 
 ROOT="${VESMO_ROOT:-/var/www/vesmo}"
-HEALTH_URL="${VESMO_HEALTH_URL:-http://127.0.0.1:8080/healthz}"
+HEALTH_URL="${VESMO_HEALTH_URL:-http://127.0.0.1:8420/healthz}" # HTTP_ADDR in compose.yml
 HEALTH_TRIES="${VESMO_HEALTH_TRIES:-30}"
 HEALTH_DELAY="${VESMO_HEALTH_DELAY:-1}"
 KEEP="${VESMO_KEEP:-5}"
@@ -58,10 +58,12 @@ env_ready() {
 
 current_tag() { sed -n 's/^VESMO_TAG=//p' "$TAG_FILE" 2>/dev/null || true; }
 
+# Healthy means Vesmo itself answers {"ok":true}. Any other program on the port
+# (a redirect, a login page) answers without an error too, so the body counts.
 healthy() {
-  local i
+  local i body
   for ((i = 0; i < HEALTH_TRIES; i++)); do
-    curl -fsS --max-time 2 "$HEALTH_URL" >/dev/null 2>&1 && return 0
+    body="$(curl -fsS --max-time 2 "$HEALTH_URL" 2>/dev/null)" && [[ "$body" == *'"ok":true'* ]] && return 0
     sleep "$HEALTH_DELAY"
   done
   return 1

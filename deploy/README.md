@@ -10,7 +10,7 @@ Design: [`docs/superpowers/specs/2026-12-11-ci-cd-design.md`](../docs/superpower
 ## What runs where
 
 ```
-api.vesmo.techfamz.com    → nginx → container vesmo-api (127.0.0.1:8080) → Neon
+api.vesmo.techfamz.com    → nginx → container vesmo-api (127.0.0.1:8420) → Neon
 admin.vesmo.techfamz.com  → nginx → /var/www/vesmo/admin/current   (+ /admin/v1 → vesmo-api)
 vesmo.techfamz.com        → nginx → /var/www/vesmo/landing/current (+ a few public /v1 reads)
 
@@ -115,6 +115,13 @@ the admin panel, and they're stored encrypted in the database.
   the old backend against the already-migrated database.
 - **Secrets never go into the repo or GitHub.** The only exception is the
   restricted deploy key.
-- **The backend container uses the host network on 127.0.0.1:8080.** The
+- **The backend container uses the host network on 127.0.0.1:8420.** The
   backend trusts nginx's `X-Real-IP` only from a loopback address, which
-  keeps rate limits per customer.
+  keeps rate limits per customer. Port 8080, the backend's default, belongs
+  to Stalwart's admin page on this server.
+  - To change the port, change `HTTP_ADDR` in `compose.yml`, `proxy_pass` in
+    the three nginx sites and `HEALTH_URL` in `vesmo-deploy`.
+    `deploy/test/config_test.sh` checks that they agree.
+  - Setup stops if another program already holds the port.
+  - A deploy counts as healthy only when `/healthz` answers Vesmo's
+    `{"ok":true}`; another program answering on the port doesn't count.

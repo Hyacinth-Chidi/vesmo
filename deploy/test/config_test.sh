@@ -22,10 +22,19 @@ check sitesPointAtCurrent "! grep -rq '/srv/vesmo' '$D/nginx' '$REPO/admin/READM
 
 A="$D/nginx/vesmo-api.conf"
 check apiSiteProxiesAndHidesAdmin "has '$A' 'server_name api.vesmo.techfamz.com;'"
-check apiSiteProxiesAndHidesAdmin "has '$A' 'proxy_pass http://127.0.0.1:8080;'"
 check apiSiteProxiesAndHidesAdmin "has '$A' 'proxy_set_header X-Real-IP \$remote_addr;'"
 check apiSiteProxiesAndHidesAdmin "has '$A' 'proxy_set_header Host \$host;'"
 check apiSiteProxiesAndHidesAdmin "grep -A2 'location /admin/v1/' '$A' | grep -q 'return 404'"
+
+# One port for Vesmo on the server, the same everywhere. 8080 is Stalwart's.
+PORT=8420
+check onePortEverywhere "has '$C' 'HTTP_ADDR: 127.0.0.1:$PORT'"
+check onePortEverywhere "[[ \$(grep -rh 'proxy_pass' '$D/nginx' | wc -l) -eq 4 ]]"
+check onePortEverywhere "[[ -z \"\$(grep -rh 'proxy_pass' '$D/nginx' | grep -vF 'proxy_pass http://127.0.0.1:$PORT;')\" ]]"
+check onePortEverywhere "has '$D/vesmo-deploy' 'http://127.0.0.1:$PORT/healthz'"
+check onePortEverywhere "has '$REPO/.github/workflows/ci-cd.yml' 'HTTP_ADDR=127.0.0.1:$PORT'"
+check onePortEverywhere "has '$REPO/.github/workflows/ci-cd.yml' 'http://127.0.0.1:$PORT/healthz'"
+check onePortEverywhere "! grep -rq '127.0.0.1:8080' '$D/nginx' '$C' '$D/vesmo-deploy' '$D/server-setup.sh'"
 
 check noDocsDeployLeft "[[ ! -e '$REPO/docs/deploy' ]]"
 check noDocsDeployLeft "has '$REPO/admin/README.md' 'deploy/nginx/vesmo-admin.conf'"

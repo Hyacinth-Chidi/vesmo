@@ -30,6 +30,23 @@ else
   say "would: check root, docker compose, nginx, openssl, flock, ssh-keygen"
 fi
 
+# Vesmo's port (HTTP_ADDR in compose.yml) must be free, or held by Vesmo itself.
+# Otherwise nginx would send Vesmo's traffic to that other program.
+PORT="$(sed -n 's/^ *HTTP_ADDR: 127\.0\.0\.1:\([0-9][0-9]*\) *$/\1/p' "$HERE/compose.yml")"
+[[ -n "$PORT" ]] || die "compose.yml sets no HTTP_ADDR: 127.0.0.1:<port>"
+if ! $DRY; then
+  command -v ss >/dev/null || die "missing ss"
+  holder="$(ss -Htlnp "sport = :$PORT" 2>/dev/null || true)"
+  if [[ -n "$holder" && -z "$(docker ps -q --filter 'name=^vesmo-api$' 2>/dev/null)" ]]; then
+    die "port $PORT is already used by another program:
+$holder
+Pick a free port: change HTTP_ADDR in deploy/compose.yml, the proxy_pass port in
+deploy/nginx/*.conf and the HEALTH_URL port in deploy/vesmo-deploy, then re-run."
+  fi
+else
+  say "would: check port $PORT is free"
+fi
+
 # ---------------------------------------------------------------- 2–3. folders and files
 do_ "mkdir -p $ROOT/{admin,landing}/releases $ROOT/backend" \
   mkdir -p "$ROOT/admin/releases" "$ROOT/landing/releases" "$ROOT/backend"
