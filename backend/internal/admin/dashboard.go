@@ -44,6 +44,9 @@ type Dashboard struct {
 	ReviewQueue        int64           `json:"review_queue"`
 	OpenReconcile      int64           `json:"open_reconcile"`
 	OpenAlerts         []AlertRow      `json:"open_alerts"`
+	// Series and Previous are filled by the caller (MoneySeries, MoneyTotals).
+	Series   Series  `json:"series"`
+	Previous *Totals `json:"previous"`
 }
 
 // GetDashboard computes everything except the live 5SIM balance.
@@ -90,6 +93,114 @@ func GetDashboard(ctx context.Context, q db.Querier, from time.Time) (Dashboard,
 		return d, err
 	}
 	return d, nil
+}
+
+// WAT is West Africa Time (Lagos: UTC+1, no daylight saving). Dashboard
+// buckets and "today" follow it.
+var WAT = time.FixedZone("WAT", 3600)
+
+// Totals are the dashboard's three money figures for a window, with the same
+// definitions as GetDashboard: money in is succeeded payments by settled_at
+// after fees; money out and profit are completed orders by created_at.
+type Totals struct {
+	CashInKobo    int64 `json:"cash_in_kobo"`
+	CashOutKobo   int64 `json:"cash_out_kobo"`
+	EstProfitKobo int64 `json:"est_profit_kobo"`
+}
+
+// SeriesPoint is one bucket of the dashboard chart, starting at At (Lagos).
+type SeriesPoint struct {
+	At time.Time `json:"at"`
+	Totals
+}
+
+// Series is the dashboard chart: one point per bucket, empty buckets as zeros.
+type Series struct {
+	Bucket string        `json:"bucket"`
+	Points []SeriesPoint `json:"points"`
+}
+
+var bucketStep = map[string]string{"hour": "1 hour", "day": "1 day", "week": "1 week", "month": "1 month"}
+
+const moneySums = `
+	pay AS (SELECT %[1]s AS at, sum(paid_kobo - provider_fee_kobo - google_fee_kobo) AS cin FROM payments
+	        WHERE status = 'succeeded' AND settled_at >= $1 AND settled_at < $2 GROUP BY 1),
+	ord AS (SELECT %[2]s AS at, sum(COALESCE(cost_usd4, 0) * fx_kobo_per_usd / 10000) AS cout,
+	               sum(credits * credit_value_kobo - COALESCE(cost_usd4, 0) * fx_kobo_per_usd / 10000) AS profit
+	        FROM orders WHERE status = 'COMPLETED' AND created_at >= $1 AND created_at < $2 GROUP BY 1)`
+
+// MoneyTotals sums the money figures for [from, to).
+func MoneyTotals(ctx context.Context, q db.Querier, from, to time.Time) (Totals, error) {
+	var t Totals
+	err := q.QueryRow(ctx, `WITH`+fmt.Sprintf(moneySums, "0", "0")+`
+		SELECT COALESCE((SELECT sum(cin) FROM pay), 0)::bigint,
+		       COALESCE((SELECT sum(cout) FROM ord), 0)::bigint,
+		       COALESCE((SELECT sum(profit) FROM ord), 0)::bigint`, from, to).
+		Scan(&t.CashInKobo, &t.CashOutKobo, &t.EstProfitKobo)
+	if err != nil {
+		return t, fmt.Errorf("admin: money totals: %w", err)
+	}
+	return t, nil
+}
+
+// MoneySeries buckets the money figures from the bucket starting at start to
+// the one starting at end, inclusive. Both must be bucket starts in Lagos time.
+func MoneySeries(ctx context.Context, q db.Querier, start, end time.Time, bucket string) (Series, error) {
+	step, ok := bucketStep[bucket]
+	if !ok {
+		return Series{}, fmt.Errorf("admin: unknown bucket %q", bucket)
+	}
+	trunc := func(col string) string { return fmt.Sprintf("date_trunc('%s', %s, 'Africa/Lagos')", bucket, col) }
+	rows, err := q.Query(ctx, `WITH b AS (
+		  SELECT g AS at FROM generate_series($1::timestamptz, $3::timestamptz, $4::interval, 'Africa/Lagos') g),`+
+		fmt.Sprintf(moneySums, trunc("settled_at"), trunc("created_at"))+`
+		SELECT b.at, COALESCE(pay.cin, 0)::bigint, COALESCE(ord.cout, 0)::bigint, COALESCE(ord.profit, 0)::bigint
+		FROM b LEFT JOIN pay ON pay.at = b.at LEFT JOIN ord ON ord.at = b.at ORDER BY b.at`,
+		start, endOfBucket(end, bucket), end, step)
+	if err != nil {
+		return Series{}, fmt.Errorf("admin: money series: %w", err)
+	}
+	defer rows.Close()
+	s := Series{Bucket: bucket, Points: []SeriesPoint{}}
+	for rows.Next() {
+		var p SeriesPoint
+		if err := rows.Scan(&p.At, &p.CashInKobo, &p.CashOutKobo, &p.EstProfitKobo); err != nil {
+			return Series{}, err
+		}
+		p.At = p.At.In(WAT)
+		s.Points = append(s.Points, p)
+	}
+	return s, rows.Err()
+}
+
+// endOfBucket is the start of the bucket after the one starting at t.
+func endOfBucket(t time.Time, bucket string) time.Time {
+	t = t.In(WAT)
+	switch bucket {
+	case "hour":
+		return t.Add(time.Hour)
+	case "week":
+		return t.AddDate(0, 0, 7)
+	case "month":
+		return t.AddDate(0, 1, 0)
+	}
+	return t.AddDate(0, 0, 1)
+}
+
+// FirstMoneyActivity is when money first moved: the earliest succeeded
+// payment or completed order. ok is false when there is none yet.
+func FirstMoneyActivity(ctx context.Context, q db.Querier) (time.Time, bool, error) {
+	var t *time.Time
+	err := q.QueryRow(ctx, `SELECT least(
+		(SELECT min(settled_at) FROM payments WHERE status = 'succeeded'),
+		(SELECT min(created_at) FROM orders WHERE status = 'COMPLETED'))`).Scan(&t)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("admin: first activity: %w", err)
+	}
+	if t == nil {
+		return time.Time{}, false, nil
+	}
+	return *t, true, nil
 }
 
 // ListAlerts returns alerts, newest activity first.

@@ -26,34 +26,89 @@ func (a *api) adminMoneyRoutes(mux *http.ServeMux) {
 }
 
 // wat is West Africa Time (UTC+1, no DST); "today" starts at its midnight.
-var wat = time.FixedZone("WAT", 3600)
+var wat = admin.WAT
 
-// dashboardFrom turns ?period= into a start time.
-func dashboardFrom(period string, now time.Time) (time.Time, bool) {
+// dashWindow is what ?period= means for the dashboard: the totals start
+// (from), the chart's buckets (start..end, Lagos-aligned, inclusive) and the
+// previous window's start (nil for "all", which has nothing before it).
+type dashWindow struct {
+	from       time.Time
+	bucket     string
+	start, end time.Time
+	prevFrom   *time.Time
+}
+
+func midnight(t time.Time) time.Time {
+	t = t.In(wat)
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, wat)
+}
+
+// dashboardWindow turns ?period= into a dashWindow. first reports when money
+// first moved, which sizes "all": weeks under a year of history, else months.
+func dashboardWindow(period string, now time.Time, first func() (time.Time, bool, error)) (dashWindow, bool, error) {
+	today := midnight(now)
+	days := func(n int) dashWindow {
+		from := now.AddDate(0, 0, -n)
+		prev := now.AddDate(0, 0, -2*n)
+		return dashWindow{from: from, bucket: "day", start: today.AddDate(0, 0, -(n - 1)), end: today, prevFrom: &prev}
+	}
 	switch period {
 	case "", "30d":
-		return now.AddDate(0, 0, -30), true
+		return days(30), true, nil
 	case "7d":
-		return now.AddDate(0, 0, -7), true
+		return days(7), true, nil
 	case "today":
-		t := now.In(wat)
-		return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, wat), true
+		prev := today.Add(-now.Sub(today))
+		return dashWindow{from: today, bucket: "hour", start: today, end: now.In(wat).Truncate(time.Hour), prevFrom: &prev}, true, nil
 	case "all":
-		return time.Unix(0, 0), true
+		w := dashWindow{from: time.Unix(0, 0), bucket: "day", start: today, end: today}
+		f, ok, err := first()
+		if err != nil || !ok {
+			return w, err == nil, err
+		}
+		if now.Sub(f) < 365*24*time.Hour {
+			monday := func(t time.Time) time.Time {
+				d := midnight(t)
+				return d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7))
+			}
+			w.bucket, w.start, w.end = "week", monday(f), monday(now)
+		} else {
+			month := func(t time.Time) time.Time { t = t.In(wat); return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, wat) }
+			w.bucket, w.start, w.end = "month", month(f), month(now)
+		}
+		return w, true, nil
 	}
-	return time.Time{}, false
+	return dashWindow{}, false, nil
 }
 
 func (a *api) adminDashboard(w http.ResponseWriter, r *http.Request) {
-	from, ok := dashboardFrom(r.URL.Query().Get("period"), time.Now())
+	now := time.Now()
+	win, ok, err := dashboardWindow(r.URL.Query().Get("period"), now,
+		func() (time.Time, bool, error) { return admin.FirstMoneyActivity(r.Context(), a.DB) })
+	if err != nil {
+		a.adminFail(w, r, err)
+		return
+	}
 	if !ok {
 		badRequest(w, "period must be today, 7d, 30d or all.")
 		return
 	}
-	d, err := admin.GetDashboard(r.Context(), a.DB, from)
+	d, err := admin.GetDashboard(r.Context(), a.DB, win.from)
 	if err != nil {
 		a.adminFail(w, r, err)
 		return
+	}
+	if d.Series, err = admin.MoneySeries(r.Context(), a.DB, win.start, win.end, win.bucket); err != nil {
+		a.adminFail(w, r, err)
+		return
+	}
+	if win.prevFrom != nil {
+		prev, err := admin.MoneyTotals(r.Context(), a.DB, *win.prevFrom, win.from)
+		if err != nil {
+			a.adminFail(w, r, err)
+			return
+		}
+		d.Previous = &prev
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()

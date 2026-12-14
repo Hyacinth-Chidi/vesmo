@@ -135,6 +135,30 @@ func TestDashboardFigures(t *testing.T) {
 	}
 }
 
+func TestAdminDashboardSeries(t *testing.T) {
+	e := setupAdmin(t, withPayments)
+	tok := e.login(t)
+	e.register(t, "c@x.com", 0)
+	e.seedPayment(t, "c@x.com", "", false) // settled now: ₦2,625.00 net
+	r := e.do(t, "GET", "/admin/v1/dashboard?period=7d", tok, nil)
+	series, _ := r.body["series"].(map[string]any)
+	points, _ := series["points"].([]any)
+	if r.status != 200 || series["bucket"] != "day" || len(points) != 7 {
+		t.Fatalf("7d series: %d %v", r.status, r.body["series"])
+	}
+	if last := points[6].(map[string]any); last["cash_in_kobo"] != float64(262500) || last["at"] == "" {
+		t.Errorf("today's point = %v, want the payment's ₦2,625.00", last)
+	}
+	prev, ok := r.body["previous"].(map[string]any)
+	if !ok || prev["cash_in_kobo"] != float64(0) || prev["cash_out_kobo"] != float64(0) || prev["est_profit_kobo"] != float64(0) {
+		t.Errorf("previous = %v, want three zero totals", r.body["previous"])
+	}
+	all := e.do(t, "GET", "/admin/v1/dashboard?period=all", tok, nil)
+	if v, present := all.body["previous"]; all.status != 200 || !present || v != nil {
+		t.Errorf("all: previous = %v (present %v), want null", v, present)
+	}
+}
+
 func TestDashboardFiveSimDown(t *testing.T) {
 	e := setupAdmin(t, func(d *httpapi.Deps) {
 		d.Orders = &orders.Service{DB: d.DB, Catalog: d.Catalog, Now: time.Now,
