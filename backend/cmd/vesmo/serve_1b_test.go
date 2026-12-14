@@ -3,16 +3,11 @@ package main
 import (
 	"bufio"
 	"context"
-	"encoding/base32"
 	"io"
 	"net/http"
-	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
-
-	"vesmo/internal/admin"
 )
 
 // startServe runs `vesmo serve` and returns its base URL; the server stops at cleanup.
@@ -47,23 +42,14 @@ func startServe(t *testing.T, env map[string]string) string {
 
 func TestServeSmokePaymentsAndAdmin(t *testing.T) {
 	env, _ := testEnv(t)
-	out := cli(t, env, "a long enough password\n", "admin", "create", "--email", "o@x.io")
-	uri := regexp.MustCompile(`otpauth://\S+`).FindString(out)
-	u, err := url.Parse(uri)
-	if err != nil {
-		t.Fatalf("uri %q: %v", uri, err)
-	}
-	raw, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(u.Query().Get("secret"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	cli(t, env, "a long enough password\n", "admin", "create", "--email", "o@x.io")
 	base := startServe(t, env)
 
 	if st, body := call(t, "GET", base+"/v1/packs", "", nil); st != 200 || body["packs"] == nil {
 		t.Fatalf("packs %d %v", st, body)
 	}
 	st, body := call(t, "POST", base+"/admin/v1/login", "", map[string]string{
-		"email": "o@x.io", "password": "a long enough password", "code": admin.TOTPCode(raw, time.Now().Unix()/30)})
+		"email": "o@x.io", "password": "a long enough password"})
 	if st != 200 {
 		t.Fatalf("admin login %d %v", st, body)
 	}

@@ -20,6 +20,9 @@ func (a *api) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/v1/logout", a.adminAuthed(a.adminLogout))
 	mux.HandleFunc("GET /admin/v1/dashboard", a.adminAuthed(a.adminDashboard))
 	mux.HandleFunc("GET /admin/v1/me", a.adminAuthed(a.adminMe))
+	mux.HandleFunc("POST /admin/v1/me/two-step/setup", a.adminAuthed(a.adminTwoStepSetup))
+	mux.HandleFunc("POST /admin/v1/me/two-step/enable", a.adminAuthed(a.adminTwoStepEnable))
+	mux.HandleFunc("POST /admin/v1/me/two-step/disable", a.adminAuthed(a.adminTwoStepDisable))
 	mux.HandleFunc("GET /admin/v1/services", a.adminAuthed(a.adminServices))
 	mux.HandleFunc("GET /admin/v1/support", a.adminAuthed(a.adminSupportList))
 	mux.HandleFunc("GET /admin/v1/support/counts", a.adminAuthed(a.adminSupportCounts))
@@ -105,6 +108,9 @@ func (a *api) adminLogin(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, admin.ErrBadLogin):
 		writeError(w, http.StatusUnauthorized, "bad_login", "Wrong email, password or code.", nil)
 		return
+	case errors.Is(err, admin.ErrCodeRequired):
+		writeError(w, http.StatusUnauthorized, "code_required", "Enter the 6-digit code from your authenticator app.", nil)
+		return
 	case errors.Is(err, admin.ErrLocked):
 		writeError(w, http.StatusLocked, "locked", "Too many failed sign-ins. Try again in 15 minutes.", nil)
 		return
@@ -129,11 +135,65 @@ func (a *api) adminLogout(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) adminMe(w http.ResponseWriter, r *http.Request) {
 	var email string
-	if err := a.DB.QueryRow(r.Context(), `SELECT email FROM admins WHERE id = $1`, adminID(r)).Scan(&email); err != nil {
+	var twoStep bool
+	if err := a.DB.QueryRow(r.Context(), `SELECT email, totp_ct IS NOT NULL FROM admins WHERE id = $1`, adminID(r)).
+		Scan(&email, &twoStep); err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"id": adminID(r), "email": email})
+	writeJSON(w, http.StatusOK, map[string]any{"id": adminID(r), "email": email, "two_step": twoStep})
+}
+
+// adminTwoStepSetup starts turning two-step sign-in on: the key and link for
+// the authenticator app. Nothing changes until a code confirms it.
+func (a *api) adminTwoStepSetup(w http.ResponseWriter, r *http.Request) {
+	key, uri, err := a.Admin.SetUpTwoStep(r.Context(), adminID(r))
+	if a.twoStepFailed(w, r, err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"key": key, "uri": uri})
+}
+
+func (a *api) adminTwoStepEnable(w http.ResponseWriter, r *http.Request) {
+	a.twoStepChange(w, r, a.Admin.EnableTwoStep, "admin.two_step.on")
+}
+
+func (a *api) adminTwoStepDisable(w http.ResponseWriter, r *http.Request) {
+	a.twoStepChange(w, r, a.Admin.DisableTwoStep, "admin.two_step.off")
+}
+
+func (a *api) twoStepChange(w http.ResponseWriter, r *http.Request, change func(context.Context, int64, string) error, action string) {
+	var req struct{ Code string }
+	if !decode(w, r, &req) {
+		return
+	}
+	if a.twoStepFailed(w, r, change(r.Context(), adminID(r), req.Code)) {
+		return
+	}
+	a.audit(r, action, "", nil)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// twoStepFailed answers a two-step error. A wrong code is 400, never 401: the
+// panel treats a 401 as "signed out".
+func (a *api) twoStepFailed(w http.ResponseWriter, r *http.Request, err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, admin.ErrBadCode):
+		writeError(w, http.StatusBadRequest, "bad_code", "That code didn't match. Use the newest code in your authenticator app.", nil)
+	case errors.Is(err, admin.ErrLocked):
+		writeError(w, http.StatusLocked, "locked", "Too many wrong codes. Try again in 15 minutes.", nil)
+	case errors.Is(err, admin.ErrNoSetup):
+		writeError(w, http.StatusConflict, "no_setup", "Press \"Turn on\" again to get a new QR code.", nil)
+	case errors.Is(err, admin.ErrTwoStepOn):
+		writeError(w, http.StatusConflict, "two_step_on", "Two-step sign-in is already on.", nil)
+	case errors.Is(err, admin.ErrTwoStepOff):
+		writeError(w, http.StatusConflict, "two_step_off", "Two-step sign-in is already off.", nil)
+	default:
+		a.fail(w, r, err)
+	}
+	return true
 }
 
 // adminServices searches the catalogue's services for the pricing screens.

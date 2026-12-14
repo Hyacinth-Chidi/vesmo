@@ -3,7 +3,6 @@ package httpapi_test
 import (
 	"context"
 	"encoding/base32"
-	"net/url"
 	"testing"
 	"time"
 
@@ -42,16 +41,38 @@ func setupAdmin(t *testing.T, mutate ...func(*httpapi.Deps)) *adminEnv {
 		d.AdminLimiter = ratelimit.New(time.Millisecond, 1000)
 	}}, mutate...)
 	e := setup(t, all...)
-	uri, err := svc.Create(context.Background(), "owner@x.io", adminPW)
+	if err := svc.Create(context.Background(), "owner@x.io", adminPW); err != nil {
+		t.Fatal(err)
+	}
+	return &adminEnv{env: e, svc: svc, sec: sec}
+}
+
+// turnOn switches two-step sign-in on for owner@x.io (the confirming code
+// uses this step, so the next sign-in needs the next one).
+func (e *adminEnv) turnOn(t *testing.T) {
+	t.Helper()
+	ctx := context.Background()
+	var id int64
+	if err := e.pool.QueryRow(ctx, `SELECT id FROM admins WHERE email='owner@x.io'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	key, _, err := e.svc.SetUpTwoStep(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	u, _ := url.Parse(uri)
-	raw, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(u.Query().Get("secret"))
+	e.useKey(t, key)
+	if err := e.svc.EnableTwoStep(ctx, id, e.code(0)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (e *adminEnv) useKey(t *testing.T, key string) {
+	t.Helper()
+	raw, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &adminEnv{env: e, svc: svc, sec: sec, raw: raw}
+	e.raw = raw
 }
 
 func (e *adminEnv) code(offset int64) string {
@@ -84,6 +105,7 @@ func (e *adminEnv) auditCount(t *testing.T, action string) int {
 
 func TestAdminLoginRoute(t *testing.T) {
 	e := setupAdmin(t)
+	e.turnOn(t)
 	r := e.do(t, "POST", "/admin/v1/login", "", map[string]string{"email": "owner@x.io", "password": adminPW, "code": "000000"})
 	if r.status != 401 || errCode(r) != "bad_login" {
 		t.Fatalf("bad code: %d %v", r.status, r.body)
@@ -116,6 +138,7 @@ func TestAdminLoginRoute(t *testing.T) {
 
 func TestAdminLoginLockedAndRateLimited(t *testing.T) {
 	e := setupAdmin(t)
+	e.turnOn(t)
 	for i := 0; i < 5; i++ {
 		e.do(t, "POST", "/admin/v1/login", "", map[string]string{"email": "owner@x.io", "password": adminPW, "code": "000000"})
 	}
@@ -127,5 +150,76 @@ func TestAdminLoginLockedAndRateLimited(t *testing.T) {
 	e2.do(t, "POST", "/admin/v1/login", "", map[string]string{"email": "x@x.io", "password": "x", "code": "1"})
 	if r := e2.do(t, "POST", "/admin/v1/login", "", map[string]string{"email": "x@x.io", "password": "x", "code": "1"}); r.status != 429 {
 		t.Fatalf("rate limit: %d", r.status)
+	}
+}
+
+func TestAdminLoginWithoutCode(t *testing.T) {
+	e := setupAdmin(t)
+	r := e.do(t, "POST", "/admin/v1/login", "", map[string]string{"email": "owner@x.io", "password": adminPW})
+	if r.status != 200 || r.body["token"] == "" {
+		t.Fatalf("password-only sign-in: %d %v", r.status, r.body)
+	}
+	r = e.do(t, "POST", "/admin/v1/login", "", map[string]string{"email": "owner@x.io", "password": "wrong password!"})
+	if r.status != 401 || errCode(r) != "bad_login" {
+		t.Fatalf("wrong password: %d %v", r.status, r.body)
+	}
+}
+
+func TestAdminLoginCodeRequired(t *testing.T) {
+	e := setupAdmin(t)
+	e.turnOn(t)
+	r := e.do(t, "POST", "/admin/v1/login", "", map[string]string{"email": "owner@x.io", "password": adminPW})
+	if r.status != 401 || errCode(r) != "code_required" {
+		t.Fatalf("no code: %d %v", r.status, r.body)
+	}
+	if e.login(t) == "" {
+		t.Fatal("sign-in with code failed")
+	}
+}
+
+func TestAdminTwoStepFlow(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	me := e.do(t, "GET", "/admin/v1/me", tok, nil)
+	if me.status != 200 || me.body["two_step"] != false || me.body["email"] != "owner@x.io" {
+		t.Fatalf("me: %d %v", me.status, me.body)
+	}
+	if r := e.do(t, "POST", "/admin/v1/me/two-step/enable", tok, map[string]string{"code": "123456"}); r.status != 409 || errCode(r) != "no_setup" {
+		t.Fatalf("enable before setup: %d %v", r.status, r.body)
+	}
+	set := e.do(t, "POST", "/admin/v1/me/two-step/setup", tok, nil)
+	key, _ := set.body["key"].(string)
+	uri, _ := set.body["uri"].(string)
+	if set.status != 200 || key == "" || uri != "otpauth://totp/Vesmo:owner@x.io?secret="+key+"&issuer=Vesmo&digits=6&period=30" {
+		t.Fatalf("setup: %d %v", set.status, set.body)
+	}
+	e.useKey(t, key)
+	// A wrong code is a 400: a 401 would sign the panel out.
+	if r := e.do(t, "POST", "/admin/v1/me/two-step/enable", tok, map[string]string{"code": "000000"}); r.status != 400 || errCode(r) != "bad_code" {
+		t.Fatalf("wrong code: %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "POST", "/admin/v1/me/two-step/enable", tok, map[string]string{"code": e.code(0)}); r.status != 200 {
+		t.Fatalf("enable: %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "GET", "/admin/v1/me", tok, nil); r.body["two_step"] != true {
+		t.Fatalf("me after enable: %v", r.body)
+	}
+	if r := e.do(t, "POST", "/admin/v1/me/two-step/setup", tok, nil); r.status != 409 || errCode(r) != "two_step_on" {
+		t.Fatalf("setup while on: %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "POST", "/admin/v1/me/two-step/disable", tok, map[string]string{"code": "000000"}); r.status != 400 || errCode(r) != "bad_code" {
+		t.Fatalf("disable, wrong code: %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "POST", "/admin/v1/me/two-step/disable", tok, map[string]string{"code": e.code(1)}); r.status != 200 {
+		t.Fatalf("disable: %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "POST", "/admin/v1/me/two-step/disable", tok, map[string]string{"code": e.code(1)}); r.status != 409 || errCode(r) != "two_step_off" {
+		t.Fatalf("disable twice: %d %v", r.status, r.body)
+	}
+	if e.auditCount(t, "admin.two_step.on") != 1 || e.auditCount(t, "admin.two_step.off") != 1 {
+		t.Fatal("two-step changes not audited")
+	}
+	if r := e.do(t, "POST", "/admin/v1/me/two-step/setup", "", nil); r.status != 401 {
+		t.Fatalf("setup without a session: %d", r.status)
 	}
 }
