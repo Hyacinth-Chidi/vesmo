@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import VesmoMark from "./VesmoMark";
+import {
+  Bell, CreditCard, FileText, History, LayoutDashboard, MessageCircle, Package, Settings, Smartphone, Tag, Users,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
@@ -9,18 +13,18 @@ import { clearSession } from "@/lib/session";
 import { queryClient } from "@/lib/queryClient";
 import type { AdminMe, SupportCounts } from "@/lib/types";
 
-export const NAV = [
-  { href: "/", label: "Dashboard" },
-  { href: "/orders", label: "Orders" },
-  { href: "/customers", label: "Customers" },
-  { href: "/payments", label: "Payments" },
-  { href: "/support", label: "Support" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/packs", label: "Packs" },
-  { href: "/review", label: "Review & alerts" },
-  { href: "/settings", label: "Settings" },
-  { href: "/legal", label: "Legal pages" },
-  { href: "/audit", label: "Audit log" },
+export const NAV: { href: string; label: string; icon: LucideIcon }[] = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/orders", label: "Orders", icon: Smartphone },
+  { href: "/customers", label: "Customers", icon: Users },
+  { href: "/payments", label: "Payments", icon: CreditCard },
+  { href: "/support", label: "Support", icon: MessageCircle },
+  { href: "/pricing", label: "Pricing", icon: Tag },
+  { href: "/packs", label: "Packs", icon: Package },
+  { href: "/review", label: "Review & alerts", icon: Bell },
+  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/legal", label: "Legal pages", icon: FileText },
+  { href: "/audit", label: "Audit log", icon: History },
 ];
 
 function isCurrent(path: string, href: string) {
@@ -73,8 +77,10 @@ export default function Shell({ children }: { children: ReactNode }) {
           <li key={n.href}>
             <Link href={n.href} aria-current={cur ? "page" : undefined}
               className={`block rounded-xl px-3 py-2 text-sm ${cur ? "bg-[var(--raised)] font-semibold text-[var(--text)] ring-1 ring-[var(--line)]" : "text-[#bdbdbd] hover:bg-[var(--hover)] hover:text-[var(--text)]"}`}>
-              <span className="flex items-center justify-between gap-2">
-                {n.label}
+              <span className="flex items-center gap-3">
+                <n.icon aria-hidden="true" size={18} strokeWidth={2}
+                  className={cur ? "shrink-0 text-[#e8e8e8]" : "shrink-0 text-[#6f6f6f]"} />
+                <span className="flex-1">{n.label}</span>
                 {n.href === "/support" && waiting > 0 && (
                   <span className="num rounded-full bg-[var(--green)] px-2 text-xs text-black">{waiting}</span>
                 )}

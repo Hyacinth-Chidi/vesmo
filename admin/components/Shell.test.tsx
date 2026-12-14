@@ -30,6 +30,20 @@ describe("Shell", () => {
     expect(getSession()).toBeNull();
   });
 
+  it("every menu link has an icon, on desktop and in the phone menu", async () => {
+    setSession({ token: "t1", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
+    mockFetch({ "GET /admin/v1/me": { body: { id: 1, email: "owner@x.io" } } });
+    render(<Shell><p>content</p></Shell>);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Menu" }));
+    const navs = screen.getAllByRole("navigation", { name: "Main" });
+    expect(navs).toHaveLength(2);
+    for (const nav of navs) {
+      const links = nav.querySelectorAll("a");
+      expect(links).toHaveLength(11);
+      for (const a of links) expect(a.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    }
+  });
+
   it("menu button toggles the navigation on phones", async () => {
     setSession({ token: "t1", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
     mockFetch({ "GET /admin/v1/me": { body: { id: 1, email: "owner@x.io" } } });
