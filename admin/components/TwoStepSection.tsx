@@ -5,7 +5,8 @@ import QRCode from "qrcode";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import type { AdminMe } from "@/lib/types";
-import { Badge, Button, Card, Field, Loading } from "@/components/ui";
+import { Badge, Button, Card, Field } from "@/components/ui";
+import { FormSkeleton } from "@/components/Skeleton";
 
 type Setup = { key: string; uri: string };
 
@@ -95,7 +96,7 @@ export default function TwoStepSection() {
       </p>
 
       {!me.data ? (
-        me.error ? <p role="alert" className="mt-2 text-sm text-[var(--red)]">{me.error.message}</p> : <Loading />
+        me.error ? <p role="alert" className="mt-2 text-sm text-[var(--red)]">{me.error.message}</p> : <FormSkeleton fields={1} />
       ) : mode === "idle" ? (
         <div className="mt-3">
           {on

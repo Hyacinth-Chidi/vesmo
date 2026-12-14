@@ -3,7 +3,8 @@
 import { usePaged } from "@/lib/hooks";
 import { formatDate } from "@/lib/money";
 import type { AuditEntry } from "@/lib/types";
-import { Button, ErrorBanner, Loading, PageHeader } from "@/components/ui";
+import { Button, ErrorBanner, PageHeader } from "@/components/ui";
+import { ListSkeleton } from "@/components/Skeleton";
 
 const ACTIONS: Record<string, string> = {
   "admin.login": "Signed in",
@@ -35,7 +36,7 @@ export default function AuditPage() {
     <>
       <PageHeader title="Audit log" />
       <ErrorBanner error={list.error} onRetry={list.reload} />
-      {list.loading && list.items.length === 0 ? <Loading /> : (
+      {list.firstLoad ? <ListSkeleton /> : (
         <ul className="space-y-2">
           {list.items.map((e) => {
             const detail = e.detail && JSON.stringify(e.detail) !== "{}" ? JSON.stringify(e.detail, null, 2) : "";

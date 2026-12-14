@@ -78,3 +78,18 @@ body {
 .md-preview a { text-decoration: underline; }
 .md-preview strong { font-weight: 600; }
 
+
+/* Skeleton loading: a slow silver sweep across charcoal blocks. */
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(100deg, #161616 30%, #232323 45%, #2c2c2c 50%, #232323 55%, #161616 70%);
+  background-size: 300% 100%;
+  animation: skeleton-sweep 1.6s linear infinite;
+}
+@keyframes skeleton-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: 0% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background: #1c1c1c; }
+}

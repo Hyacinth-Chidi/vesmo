@@ -9,7 +9,8 @@ import { VAmount } from "@/components/VCoin";
 import { withQuery } from "@/lib/url";
 import type { OrderRow } from "@/lib/types";
 import ListView from "@/components/ListView";
-import { Badge, Button, ErrorBanner, Loading, PageHeader, statusTone } from "@/components/ui";
+import { Badge, Button, ErrorBanner, PageHeader, statusTone } from "@/components/ui";
+import { ListSkeleton } from "@/components/Skeleton";
 
 const STATUSES = [
   { id: "", label: "All" }, { id: "ACTIVE", label: "Active" }, { id: "COMPLETED", label: "Completed" },
@@ -52,7 +53,7 @@ function OrdersView() {
         </label>
       </div>
       <ErrorBanner error={list.error} onRetry={list.reload} />
-      {list.loading && list.items.length === 0 ? <Loading /> : (
+      {list.firstLoad ? <ListSkeleton columns={5} /> : (
         <ListView<OrderRow>
           rows={list.items}
           empty="No orders match."

@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import OrdersPage from "./page";
 import OrderView from "./view/page";
 import { mockFetch } from "@/test/mockFetch";
 import { navState } from "@/test/nav";
 import { setSession } from "@/lib/session";
+import { queryClient } from "@/lib/queryClient";
 import type { OrderDetail, OrderRow } from "@/lib/types";
 
 const signIn = () => setSession({ token: "t", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
@@ -136,5 +137,31 @@ describe("order detail", () => {
     mockFetch({});
     render(<OrderView />);
     expect(await screen.findByText("This order doesn't exist.")).toBeInTheDocument();
+  });
+});
+
+describe("skeleton loading", () => {
+  it("shows a skeleton only until the first answer", async () => {
+    signIn();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    mockFetch({ "GET /admin/v1/orders": ({ call }) => (call === 1 ? gate.then(() => ({ body: { orders: [row] } })) : { body: { orders: [row] } }) });
+    render(<OrdersPage />);
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    release();
+    expect((await screen.findAllByText("c@x.com")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
+    await act(() => queryClient.invalidateQueries());
+    expect(screen.queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("c@x.com").length).toBeGreaterThan(0);
+  });
+
+  it("the order page shows a skeleton while it loads", async () => {
+    signIn();
+    navState.search = "id=5";
+    mockFetch({ "GET /admin/v1/orders/5": () => new Promise(() => {}) });
+    render(<OrderView />);
+    expect(await screen.findByRole("status", { name: "Loading" })).toBeInTheDocument();
   });
 });

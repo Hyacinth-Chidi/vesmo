@@ -8,7 +8,8 @@ import { useApi } from "@/lib/hooks";
 import { formatCredits, formatDate, formatKobo, formatUSD4, orderProfitKobo } from "@/lib/money";
 import type { OrderDetail } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
-import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, Loading, PageHeader, statusTone } from "@/components/ui";
+import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, PageHeader, statusTone } from "@/components/ui";
+import { DetailSkeleton } from "@/components/Skeleton";
 
 function OrderViewInner() {
   const id = useSearchParams().get("id");
@@ -18,7 +19,7 @@ function OrderViewInner() {
   const [busy, setBusy] = useState("");
 
   if (!id || error?.status === 404) return <><PageHeader title="Order" /><Empty>This order doesn&apos;t exist.</Empty></>;
-  if (!o) return <><PageHeader title="Order" /><ErrorBanner error={error} onRetry={reload} />{loading && <Loading />}</>;
+  if (!o) return <><PageHeader title="Order" /><ErrorBanner error={error} onRetry={reload} />{loading && <DetailSkeleton />}</>;
 
   async function doRecheck() {
     setBusy("recheck");

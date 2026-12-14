@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import MarkdownEditor from "@/components/MarkdownEditor";
-import { Button, Card, ErrorBanner, Field, Loading, PageHeader } from "@/components/ui";
+import { Button, Card, ErrorBanner, Field, PageHeader } from "@/components/ui";
+import { FormSkeleton } from "@/components/Skeleton";
 
 type LegalDoc = { doc: string; title: string; body: string; updated_at: string; edited: boolean };
 
@@ -77,7 +78,7 @@ export default function LegalPagesPage() {
         [registered business name] and [business address] placeholders, and have a lawyer read them before launch.
       </p>
       <ErrorBanner error={error} onRetry={reload} />
-      {!data ? loading && <Loading /> : (
+      {!data ? loading && <FormSkeleton fields={3} /> : (
         <>
           <div role="tablist" aria-label="Pages" className="mb-4 flex flex-wrap gap-2">
             {docs.map((d, i) => (

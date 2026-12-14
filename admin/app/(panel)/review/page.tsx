@@ -7,7 +7,8 @@ import { useApi } from "@/lib/hooks";
 import { formatDate } from "@/lib/money";
 import type { AlertRow, OrderRow, ReconcileItem } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
-import { Button, Card, ErrorBanner, Loading, PageHeader } from "@/components/ui";
+import { Button, Card, ErrorBanner, PageHeader } from "@/components/ui";
+import { ListSkeleton } from "@/components/Skeleton";
 
 const KIND_LABELS: Record<string, string> = {
   "payment-review": "Payment needs a look",
@@ -49,7 +50,7 @@ function Alerts() {
         </label>
       </div>
       <ErrorBanner error={err ?? error} onRetry={reload} />
-      {!data ? <Loading /> : data.alerts.length === 0 ? <p className="text-sm text-[var(--muted)]">No alerts.</p> : (
+      {!data ? <ListSkeleton rows={3} columns={3} /> : data.alerts.length === 0 ? <p className="text-sm text-[var(--muted)]">No alerts.</p> : (
         <ul className="divide-y divide-[var(--line)]">
           {data.alerts.map((a) => (
             <li key={a.id} className="flex flex-wrap items-start gap-3 py-3 text-sm">
@@ -84,7 +85,7 @@ export default function ReviewPage() {
             <Link href="/orders?review=1" className="text-[var(--accent)] hover:underline">
               {waiting === 100 ? "100+" : waiting} {waiting === 1 ? "order" : "orders"} waiting for review
             </Link>
-          ) : <Loading />}
+          ) : <ListSkeleton rows={3} columns={3} />}
           <p className="mt-1 text-sm text-[var(--muted)]">Customers reported a problem with the SMS. Refund from the order if it wasn&apos;t their code.</p>
         </Card>
         <Alerts />
@@ -92,7 +93,7 @@ export default function ReviewPage() {
           <h2 className="mb-1 font-semibold">Things to check</h2>
           <p className="mb-2 text-sm text-[var(--muted)]">Cases the automatic checks could not settle on their own.</p>
           <ErrorBanner error={items.error} onRetry={items.reload} />
-          {!items.data ? <Loading /> : items.data.items.length === 0 ? <p className="text-sm text-[var(--muted)]">Nothing to check.</p> : (
+          {!items.data ? <ListSkeleton rows={3} columns={3} /> : items.data.items.length === 0 ? <p className="text-sm text-[var(--muted)]">Nothing to check.</p> : (
             <ul className="divide-y divide-[var(--line)]">
               {items.data.items.map((it) => (
                 <li key={it.id} className="flex flex-wrap items-start gap-3 py-3 text-sm">

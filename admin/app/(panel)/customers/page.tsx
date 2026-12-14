@@ -8,7 +8,8 @@ import { VAmount } from "@/components/VCoin";
 import { withQuery } from "@/lib/url";
 import type { UserRow } from "@/lib/types";
 import ListView from "@/components/ListView";
-import { Badge, Button, ErrorBanner, Loading, PageHeader } from "@/components/ui";
+import { Badge, Button, ErrorBanner, PageHeader } from "@/components/ui";
+import { ListSkeleton } from "@/components/Skeleton";
 
 function CustomersView() {
   const router = useRouter();
@@ -30,7 +31,7 @@ function CustomersView() {
         <Button type="submit">Search</Button>
       </form>
       <ErrorBanner error={list.error} onRetry={list.reload} />
-      {list.loading && list.items.length === 0 ? <Loading /> : (
+      {list.firstLoad ? <ListSkeleton /> : (
         <ListView<UserRow>
           rows={list.items}
           empty="No customers match."

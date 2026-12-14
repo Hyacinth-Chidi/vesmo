@@ -8,7 +8,8 @@ import { useApi } from "@/lib/hooks";
 import { formatCredits, formatDate, formatKobo } from "@/lib/money";
 import type { PaymentRow } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
-import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, Loading, PageHeader, statusTone } from "@/components/ui";
+import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, PageHeader, statusTone } from "@/components/ui";
+import { DetailSkeleton } from "@/components/Skeleton";
 
 const providerName = (p: string) => (p === "play" ? "Google Play" : "Korapay");
 
@@ -19,7 +20,7 @@ function PaymentViewInner() {
   const [busy, setBusy] = useState(false);
 
   if (!id || error?.status === 404) return <><PageHeader title="Payment" /><Empty>This payment doesn&apos;t exist.</Empty></>;
-  if (!p) return <><PageHeader title="Payment" /><ErrorBanner error={error} onRetry={reload} />{loading && <Loading />}</>;
+  if (!p) return <><PageHeader title="Payment" /><ErrorBanner error={error} onRetry={reload} />{loading && <DetailSkeleton />}</>;
 
   async function recheck() {
     setBusy(true);

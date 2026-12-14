@@ -9,7 +9,8 @@ import { formatCredits, formatDate, formatKobo } from "@/lib/money";
 import { VAmount } from "@/components/VCoin";
 import type { UserDetail } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
-import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, Field, Loading, PageHeader, statusTone } from "@/components/ui";
+import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, Field, PageHeader, statusTone } from "@/components/ui";
+import { DetailSkeleton } from "@/components/Skeleton";
 
 /** "-50" → -50; anything that is not a whole number → null. */
 function parseWholeCredits(s: string): number | null {
@@ -53,7 +54,7 @@ function CustomerViewInner() {
   const { data: u, error, loading, reload } = useApi<UserDetail>(id ? `/users/${encodeURIComponent(id)}` : null);
 
   if (!id || error?.status === 404) return <><PageHeader title="Customer" /><Empty>This customer doesn&apos;t exist.</Empty></>;
-  if (!u) return <><PageHeader title="Customer" /><ErrorBanner error={error} onRetry={reload} />{loading && <Loading />}</>;
+  if (!u) return <><PageHeader title="Customer" /><ErrorBanner error={error} onRetry={reload} />{loading && <DetailSkeleton />}</>;
 
   return (
     <>

@@ -5,7 +5,8 @@ import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatCredits, formatKobo, parseDecimal, toInput } from "@/lib/money";
 import type { Pack, PackWarning, Settings } from "@/lib/types";
-import { Badge, Button, Card, ErrorBanner, Field, Loading, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, ErrorBanner, Field, PageHeader } from "@/components/ui";
+import { ListSkeleton } from "@/components/Skeleton";
 
 type Form = { id: number; name: string; credits: string; korapay: string; badge: string; active: boolean; play: boolean; playId: string; playPrice: string; sort: number };
 
@@ -151,7 +152,7 @@ export default function PacksPage() {
         <PackForm key={editing.id || "new"} initial={editing} onCancel={() => setEditing(null)}
           onDone={() => { setEditing(null); setOrder(null); reload(); }} />
       )}
-      {!data && loading ? <Loading /> : (
+      {!data && loading ? <ListSkeleton rows={4} /> : (
         <ul className="space-y-2">
           {packs.map((p, i) => {
             const ws = (data?.warnings ?? []).filter((w) => w.pack_id === p.id);

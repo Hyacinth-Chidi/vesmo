@@ -7,7 +7,8 @@ import { formatBP, formatCredits, formatDate, formatKobo, parseDecimal } from "@
 import { changedFields, initialValues, type FieldSpec } from "@/lib/settingsForm";
 import type { FXEntry, Markup, ServiceItem, Settings } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
-import { Button, Card, ErrorBanner, Field, Loading, PageHeader } from "@/components/ui";
+import { Button, Card, ErrorBanner, Field, PageHeader } from "@/components/ui";
+import { FormSkeleton, ListSkeleton } from "@/components/Skeleton";
 
 const PRICE_FIELDS: FieldSpec[] = [
   { key: "fx_kobo_per_usd", label: "Exchange rate (₦ per $1)", decimals: 2, hint: "What one US dollar costs you in naira." },
@@ -70,7 +71,7 @@ function FXHistory({ version }: { version: number }) {
   return (
     <Card>
       <h2 className="mb-2 font-semibold">Exchange-rate history</h2>
-      {!data ? <Loading /> : data.history.length === 0 ? <p className="text-sm text-[var(--muted)]">No changes yet.</p> : (
+      {!data ? <ListSkeleton rows={3} columns={3} /> : data.history.length === 0 ? <p className="text-sm text-[var(--muted)]">No changes yet.</p> : (
         <ul className="space-y-1 text-sm">
           {data.history.map((h, i) => (
             <li key={i} className="flex justify-between gap-3"><span>{formatKobo(h.fx_kobo_per_usd)} per $1</span><span className="text-[var(--muted)]">{formatDate(h.at)}</span></li>
@@ -327,7 +328,7 @@ export default function PricingPage() {
     <>
       <PageHeader title="Pricing" />
       <ErrorBanner error={error} onRetry={reload} />
-      {!data ? loading && <Loading /> : (
+      {!data ? loading && <FormSkeleton fields={3} /> : (
         <div className="grid gap-4 lg:grid-cols-2">
           <PricesForm s={data} onSaved={() => { reload(); setVersion((v) => v + 1); }} />
           <FXHistory version={version} />

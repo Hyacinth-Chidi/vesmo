@@ -9,7 +9,8 @@ import { formatDate } from "@/lib/money";
 import type { SupportCounts, SupportDetail, SupportRow, SupportStatus } from "@/lib/types";
 import AppLogo from "@/components/AppLogo";
 import { VAmount } from "@/components/VCoin";
-import { Badge, Button, Empty, ErrorBanner, Loading, PageHeader, statusTone } from "@/components/ui";
+import { Badge, Button, Empty, ErrorBanner, PageHeader, statusTone } from "@/components/ui";
+import { DetailSkeleton, ListSkeleton } from "@/components/Skeleton";
 
 export const TOPICS: Record<string, string> = {
   number: "A number or code",
@@ -40,7 +41,7 @@ function Inbox({ status, current, counts }: { status: SupportStatus; current: st
         ))}
       </div>
       <ErrorBanner error={error} onRetry={reload} />
-      {!data ? loading && <Loading /> : data.threads.length === 0 ? <Empty>Nothing here.</Empty> : (
+      {!data ? loading && <ListSkeleton rows={6} columns={3} /> : data.threads.length === 0 ? <Empty>Nothing here.</Empty> : (
         <ul aria-label="Conversations" className="overflow-hidden rounded-2xl ring-1 ring-[var(--line)]">
           {data.threads.map((t) => (
             <li key={t.id} className="border-t border-[#1c1c1c] first:border-t-0">
@@ -68,7 +69,7 @@ function Conversation({ id, onChanged }: { id: string; onChanged: () => void }) 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   if (error?.status === 404) return <Empty>This conversation doesn&apos;t exist.</Empty>;
-  if (!d) return <><ErrorBanner error={error} onRetry={reload} />{loading && <Loading />}</>;
+  if (!d) return <><ErrorBanner error={error} onRetry={reload} />{loading && <DetailSkeleton />}</>;
 
   async function run(what: string, path: string, body?: unknown, ok?: string) {
     setBusy(what);
@@ -171,5 +172,5 @@ function SupportInner() {
 }
 
 export default function SupportPage() {
-  return <Suspense fallback={<Loading />}><SupportInner /></Suspense>;
+  return <Suspense fallback={<ListSkeleton rows={6} columns={3} />}><SupportInner /></Suspense>;
 }

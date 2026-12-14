@@ -8,7 +8,8 @@ import { VAmount } from "@/components/VCoin";
 import { withQuery } from "@/lib/url";
 import type { PaymentRow } from "@/lib/types";
 import ListView from "@/components/ListView";
-import { Badge, Button, ErrorBanner, Loading, PageHeader, statusTone } from "@/components/ui";
+import { Badge, Button, ErrorBanner, PageHeader, statusTone } from "@/components/ui";
+import { ListSkeleton } from "@/components/Skeleton";
 
 const PROVIDERS = [{ id: "", label: "All providers" }, { id: "korapay", label: "Korapay" }, { id: "play", label: "Google Play" }];
 const STATUSES = [
@@ -65,7 +66,7 @@ function PaymentsView() {
         </p>
       )}
       <ErrorBanner error={list.error} onRetry={list.reload} />
-      {list.loading && n === 0 ? <Loading /> : (
+      {list.firstLoad ? <ListSkeleton columns={5} /> : (
         <ListView<PaymentRow>
           rows={list.items}
           empty="No payments match."
