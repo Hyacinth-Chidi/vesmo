@@ -3,7 +3,7 @@
 import Link from "next/link";
 import VesmoMark from "./VesmoMark";
 import {
-  Bell, CreditCard, FileText, History, LayoutDashboard, MessageCircle, Package, Settings, Smartphone, Tag, Users,
+  Bell, CreditCard, FileText, History, LayoutDashboard, LogOut, MessageCircle, Package, Settings, Smartphone, Tag, Users,
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -92,25 +92,42 @@ export default function Shell({ children }: { children: ReactNode }) {
     </ul>
   );
 
+  // Who is signed in, with Sign out: the foot of the sidebar (and of the phone menu).
+  const profile = me && (
+    <div role="group" aria-label={`Signed in as ${me.email}`}
+      className="flex items-center gap-3 rounded-2xl bg-[#111] p-2 pl-2.5 ring-1 ring-[var(--line)]">
+      <span aria-hidden="true"
+        className="grid size-9 shrink-0 place-items-center rounded-full bg-[image:var(--silver)] text-sm font-bold text-[#141414]">
+        {me.email.slice(0, 1).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm text-[#cfcfcf]" title={me.email}>{me.email}</span>
+      <button type="button" aria-label="Sign out" title="Sign out" onClick={signOut}
+        className="grid size-9 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]">
+        <LogOut aria-hidden="true" size={17} />
+      </button>
+    </div>
+  );
+
   return (
     <div className="min-h-dvh bg-[var(--bg)] md:flex">
-      <aside className="hidden md:block w-56 shrink-0 border-r border-[var(--line)] bg-[#0b0b0b] p-4">
+      {/* Stays put while the page scrolls: brand, menu, then the profile at the foot. */}
+      <aside className="hidden md:flex md:flex-col sticky top-0 h-dvh w-60 shrink-0 border-r border-[var(--line)] bg-[#0b0b0b] p-4">
         <p className="mb-5 flex items-center gap-2 px-3 text-xl font-extrabold tracking-tight"><VesmoMark size={24} label="Vesmo" />vesmo<span className="text-xs font-medium text-[var(--muted)]">admin</span></p>
-        <nav aria-label="Main">{links}</nav>
+        <nav aria-label="Main" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">{links}</nav>
+        <div className="mt-4">{profile}</div>
       </aside>
       <div className="flex-1 min-w-0">
-        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] bg-[#000000e6] px-4 py-3 backdrop-blur">
-          <button type="button" className="btn btn-secondary md:hidden" aria-expanded={open} aria-controls="mobile-nav"
+        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] bg-[#000000e6] px-4 py-3 backdrop-blur md:hidden">
+          <button type="button" className="btn btn-secondary" aria-expanded={open} aria-controls="mobile-nav"
             onClick={() => setOpenOn(open ? null : pathname)}>
             Menu
           </button>
-          <span className="flex items-center gap-1.5 font-extrabold tracking-tight md:hidden"><VesmoMark size={20} />vesmo</span>
-          <span className="ml-auto truncate text-sm text-[var(--muted)]">{me?.email}</span>
-          <button type="button" className="btn btn-secondary shrink-0 whitespace-nowrap" onClick={signOut}>Sign out</button>
+          <span className="flex items-center gap-1.5 font-extrabold tracking-tight"><VesmoMark size={20} />vesmo</span>
         </header>
         {open && (
           <nav id="mobile-nav" aria-label="Main" className="md:hidden border-b border-[var(--line)] bg-[#0b0b0b] p-3">
             {links}
+            <div className="mt-3">{profile}</div>
           </nav>
         )}
         <main className="mx-auto w-full max-w-6xl p-4 md:p-6">{children}</main>

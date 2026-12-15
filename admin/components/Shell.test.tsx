@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Shell from "./Shell";
 import { mockFetch } from "@/test/mockFetch";
@@ -42,6 +42,31 @@ describe("Shell", () => {
       expect(links).toHaveLength(11);
       for (const a of links) expect(a.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
     }
+  });
+
+  it("the profile sits at the bottom of a sidebar that stays put", async () => {
+    setSession({ token: "t1", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
+    mockFetch({ "GET /admin/v1/me": { body: { id: 1, email: "owner@x.io", two_step: false } } });
+    render(<Shell><p>content</p></Shell>);
+    const side = screen.getByRole("complementary");
+    expect(side.className).toMatch(/sticky/);
+    expect(side.className).toMatch(/h-dvh/);
+    const profile = await within(side).findByRole("group", { name: "Signed in as owner@x.io" });
+    expect(within(profile).getByText("owner@x.io")).toBeInTheDocument();
+    expect(within(profile).getByText("O")).toBeInTheDocument();
+    expect(within(profile).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    const nav = within(side).getByRole("navigation", { name: "Main" });
+    expect(nav.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByRole("banner")).queryByText("owner@x.io")).not.toBeInTheDocument();
+  });
+
+  it("on phones the profile closes the menu", async () => {
+    setSession({ token: "t1", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
+    mockFetch({ "GET /admin/v1/me": { body: { id: 1, email: "owner@x.io", two_step: false } } });
+    render(<Shell><p>content</p></Shell>);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Menu" }));
+    const drawer = document.getElementById("mobile-nav")!;
+    expect(await within(drawer).findByRole("group", { name: "Signed in as owner@x.io" })).toBeInTheDocument();
   });
 
   it("menu button toggles the navigation on phones", async () => {
