@@ -25,7 +25,9 @@ var randRead = rand.Read
 
 const cacheTTL = 30 * time.Second
 
-const minValueLen = 8
+// minLen is the shortest value accepted for API keys: shorter is a paste
+// mistake. Other values (SMTP user or host, say) only must not be empty.
+var minLen = map[string]int{FiveSimAPIKey: 8, KorapaySecretKey: 8}
 
 var (
 	ErrNotSet           = errors.New("secrets: not set")
@@ -71,7 +73,7 @@ func (s *Store) Set(ctx context.Context, name, value, updatedBy string) error {
 	if value == "" {
 		return errors.New("secrets: empty value")
 	}
-	if utf8.RuneCountInString(value) < minValueLen {
+	if minLen[name] > 0 && utf8.RuneCountInString(value) < minLen[name] {
 		return ErrValueTooShort
 	}
 	nonce := make([]byte, s.aead.NonceSize())

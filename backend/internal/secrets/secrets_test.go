@@ -191,20 +191,40 @@ func TestCacheServesThenExpires(t *testing.T) {
 	}
 }
 
-func TestSetRejectsShortValue(t *testing.T) {
+func TestSetRejectsShortAPIKeys(t *testing.T) {
 	s, pool, _ := newStore(t)
 	ctx := context.Background()
-	if err := s.Set(ctx, "k", "1234567", "admin"); !errors.Is(err, ErrValueTooShort) {
-		t.Fatalf("want ErrValueTooShort, got %v", err)
+	for _, name := range []string{FiveSimAPIKey, KorapaySecretKey} {
+		if err := s.Set(ctx, name, "1234567", "admin"); !errors.Is(err, ErrValueTooShort) {
+			t.Fatalf("%s: want ErrValueTooShort, got %v", name, err)
+		}
 	}
 	var n int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM secrets`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("nothing should be stored, n=%d err=%v", n, err)
 	}
-	if err := s.Set(ctx, "k", "12345678", "admin"); err != nil {
+	if err := s.Set(ctx, FiveSimAPIKey, "12345678", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if m, _, err := s.Masked(ctx, "k"); err != nil || m != "••••5678" {
+	if m, _, err := s.Masked(ctx, FiveSimAPIKey); err != nil || m != "••••5678" {
 		t.Fatalf("got %q, %v", m, err)
+	}
+}
+
+// SMTP settings and the like are often short ("ada", "smtp.x.io"): only
+// API keys have a minimum length.
+func TestSetAcceptsShortOtherValues(t *testing.T) {
+	s, _, _ := newStore(t)
+	ctx := context.Background()
+	for name, v := range map[string]string{"smtp_user": "ada", "smtp_host": "mx.io", "smtp_pass": "pw1", "k": "x"} {
+		if err := s.Set(ctx, name, v, "admin"); err != nil {
+			t.Fatalf("%s=%q refused: %v", name, v, err)
+		}
+		if got, err := s.Get(ctx, name); err != nil || got != v {
+			t.Fatalf("%s read back %q, %v", name, got, err)
+		}
+	}
+	if err := s.Set(ctx, "smtp_user", "", "admin"); err == nil {
+		t.Fatal("empty value accepted")
 	}
 }
