@@ -73,14 +73,67 @@ func TestAlertRecordsAndEmailsOnce(t *testing.T) {
 	}
 }
 
-func TestAlertEmailsAgainAfterWindow(t *testing.T) {
+// A persistent fault (a low 5SIM balance, say) emails once, then at most
+// once a day while it lasts; the dashboard shows it live in between.
+func TestAlertEmailsAtMostOncePerDay(t *testing.T) {
 	e := newAlertEnv(t)
 	ctx := context.Background()
+	start := e.now
 	_ = e.a.Alert(ctx, "k", "m")
-	e.now = e.now.Add(31 * time.Minute)
+	for _, after := range []time.Duration{31 * time.Minute, 6 * time.Hour, 23*time.Hour + 59*time.Minute} {
+		e.now = start.Add(after)
+		_ = e.a.Alert(ctx, "k", "m")
+	}
+	if len(e.mail.sent) != 1 {
+		t.Fatalf("within a day: sent = %v, want 1", e.mail.sent)
+	}
+	e.now = start.Add(24*time.Hour + time.Minute)
 	_ = e.a.Alert(ctx, "k", "m")
 	if len(e.mail.sent) != 2 {
-		t.Fatalf("sent = %v", e.mail.sent)
+		t.Fatalf("after a day: sent = %v, want 2", e.mail.sent)
+	}
+}
+
+// Resolving an alert that comes straight back must not restart the emails.
+func TestResolvingDoesNotRestartTheEmails(t *testing.T) {
+	e := newAlertEnv(t)
+	ctx := context.Background()
+	start := e.now
+	_ = e.a.Alert(ctx, "fivesim-low-balance", "low")
+	if err := ResolveKey(ctx, e.pool, "fivesim-low-balance"); err != nil {
+		t.Fatal(err)
+	}
+	e.now = start.Add(10 * time.Minute)
+	_ = e.a.Alert(ctx, "fivesim-low-balance", "low again")
+	if len(e.mail.sent) != 1 {
+		t.Fatalf("sent = %v: a reopened alert within a day must not email", e.mail.sent)
+	}
+	if _, open := e.row(t, "fivesim-low-balance"); open != 1 {
+		t.Fatalf("the reopened alert is still shown: open=%d", open)
+	}
+	e.now = start.Add(24*time.Hour + time.Minute)
+	_ = e.a.Alert(ctx, "fivesim-low-balance", "still low")
+	if len(e.mail.sent) != 2 {
+		t.Fatalf("after a day: sent = %v, want 2", e.mail.sent)
+	}
+}
+
+func TestResolveKeyClosesOnlyThatKey(t *testing.T) {
+	e := newAlertEnv(t)
+	ctx := context.Background()
+	_ = e.a.Alert(ctx, "a", "m")
+	_ = e.a.Alert(ctx, "b", "m")
+	if err := ResolveKey(ctx, e.pool, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if _, open := e.row(t, "a"); open != 0 {
+		t.Fatalf("a still open")
+	}
+	if _, open := e.row(t, "b"); open != 1 {
+		t.Fatalf("b was closed too")
+	}
+	if err := ResolveKey(ctx, e.pool, "none"); err != nil {
+		t.Fatalf("closing a key with nothing open: %v", err)
 	}
 }
 

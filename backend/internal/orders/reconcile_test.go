@@ -184,6 +184,31 @@ func TestCheckBalanceAlerts(t *testing.T) {
 	}
 }
 
+// A top-up (or a working key) closes the alert by itself: no reminder emails
+// for a problem that is gone, and the next drop opens a fresh one.
+func TestCheckBalanceClosesAlertsOnceFixed(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	for _, k := range []string{"fivesim-low-balance", "fivesim-key", "other"} {
+		if _, err := e.pool.Exec(ctx, `INSERT INTO alerts (key, message) VALUES ($1, 'm')`, k); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.fake.SetProfile(fivesim.Profile{Balance: 900000, Rating: 96})
+	if err := e.reconciler().CheckBalance(ctx); err != nil {
+		t.Fatal(err)
+	}
+	open := func(k string) int {
+		return e.count(t, `SELECT count(*) FROM alerts WHERE resolved_at IS NULL AND key = '`+k+`'`)
+	}
+	if open("fivesim-low-balance") != 0 || open("fivesim-key") != 0 {
+		t.Fatal("a healthy balance and a working key must close their alerts")
+	}
+	if open("other") != 1 {
+		t.Fatal("unrelated alerts stay open")
+	}
+}
+
 func TestVerifyLedgerRecordsMismatch(t *testing.T) {
 	e := setup(t)
 	if _, err := e.pool.Exec(context.Background(), `UPDATE users SET balance = 5 WHERE id = $1`, e.user); err != nil {

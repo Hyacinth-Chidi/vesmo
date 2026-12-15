@@ -13,7 +13,7 @@ import (
 )
 
 // DBAlerter stores owner alerts (shown in the admin dashboard) and emails the
-// owner, at most once per key per AlertWindow while the alert stays open.
+// owner at most once per key per EmailEvery, open or recently resolved.
 type DBAlerter struct {
 	DB         *pgxpool.Pool
 	Mail       mail.Mailer
@@ -47,13 +47,16 @@ func (a *DBAlerter) Alert(ctx context.Context, key, message string) error {
 		log.ErrorContext(ctx, "notify: store alert", "key", key, "err", err)
 		return nil
 	}
-	// Claim the email slot so concurrent alerts send one message.
+	// Claim the email slot so concurrent alerts send one message, and skip it
+	// when this key (this alert, or one resolved since) emailed within a day.
 	var prev *time.Time
 	err = a.DB.QueryRow(ctx, `
-		WITH old AS (SELECT emailed_at FROM alerts WHERE id = $1 FOR UPDATE)
-		UPDATE alerts SET emailed_at = $2 FROM old
+		WITH old AS (SELECT emailed_at FROM alerts WHERE id = $1 FOR UPDATE),
+		     prior AS (SELECT max(emailed_at) AS at FROM alerts WHERE key = $4 AND id <> $1)
+		UPDATE alerts SET emailed_at = $2 FROM old, prior
 		 WHERE alerts.id = $1 AND (old.emailed_at IS NULL OR old.emailed_at <= $3)
-		RETURNING old.emailed_at`, id, now, now.Add(-AlertWindow)).Scan(&prev)
+		   AND (prior.at IS NULL OR prior.at <= $3)
+		RETURNING old.emailed_at`, id, now, now.Add(-EmailEvery), key).Scan(&prev)
 	if err != nil { // no row: emailed recently
 		return nil
 	}
@@ -82,6 +85,15 @@ func (a *DBAlerter) unclaim(ctx context.Context, id int64, prev *time.Time) {
 	if _, err := a.DB.Exec(ctx, `UPDATE alerts SET emailed_at = $2 WHERE id = $1`, id, prev); err != nil {
 		logger(a.Log).ErrorContext(ctx, "notify: unclaim alert email", "err", err)
 	}
+}
+
+// ResolveKey closes the open alert with key, if any: the fault is gone (the
+// 5SIM balance was topped up, say).
+func ResolveKey(ctx context.Context, q db.Querier, key string) error {
+	if _, err := q.Exec(ctx, `UPDATE alerts SET resolved_at = now() WHERE key = $1 AND resolved_at IS NULL`, key); err != nil {
+		return fmt.Errorf("notify: resolve %s: %w", key, err)
+	}
+	return nil
 }
 
 // ResolveAlert closes an open alert; the same key later opens a new one.

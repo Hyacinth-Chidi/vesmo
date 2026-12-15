@@ -12,6 +12,7 @@ import (
 	"vesmo/internal/fivesim"
 	"vesmo/internal/ledger"
 	"vesmo/internal/money"
+	"vesmo/internal/notify"
 )
 
 const (
@@ -233,11 +234,24 @@ func (r *Reconciler) CheckBalance(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// The key works: a "key missing" alert is over.
+	r.resolve(ctx, "fivesim-key")
 	if settings.LowBalance > 0 && p.Balance < settings.LowBalance {
 		s.alert(ctx, "fivesim-low-balance", fmt.Sprintf("5SIM balance is low: %s (alert below %s). Top it up.",
 			money.FormatUSD4(p.Balance), money.FormatUSD4(settings.LowBalance)))
+	} else {
+		// Topped up: close the alert, so the next drop opens (and emails) afresh.
+		r.resolve(ctx, "fivesim-low-balance")
 	}
 	return nil
+}
+
+// resolve closes an alert whose fault is gone. A failure is logged only: the
+// next check tries again.
+func (r *Reconciler) resolve(ctx context.Context, key string) {
+	if err := notify.ResolveKey(ctx, r.Svc.DB, key); err != nil {
+		r.Svc.log().ErrorContext(ctx, "orders: close alert", "key", key, "err", err)
+	}
 }
 
 // VerifyLedger records every customer whose cached balance differs from the

@@ -24,8 +24,13 @@ type Alerter interface {
 	Alert(ctx context.Context, key, message string) error
 }
 
-// AlertWindow is how long a repeated alert with the same key is suppressed.
+// AlertWindow is how long LogAlerter suppresses a repeated alert in the logs.
 const AlertWindow = 30 * time.Minute
+
+// EmailEvery is how often the owner is emailed about one kind of alert (one
+// key) at most: the first time, then a daily reminder while it lasts.
+// Resolving an alert that comes straight back does not restart the count.
+const EmailEvery = 24 * time.Hour
 
 // LogNotifier logs that a code arrived. It deliberately does not log the code
 // or the SMS text: they are the customer's secrets.
