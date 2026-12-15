@@ -155,12 +155,13 @@ jobs:
       - run: npm run build
       - name: Pack the site for deploy
         if: needs.changes.outputs.deploying == 'true'
-        run: tar -C out -czf site.tar.gz .
+        # Named after the part: the deploy job merges every artifact into one folder.
+        run: tar -C out -czf ${{ matrix.part }}-site.tar.gz .
       - if: needs.changes.outputs.deploying == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.part }}-site
-          path: ${{ matrix.part }}/site.tar.gz
+          path: ${{ matrix.part }}/${{ matrix.part }}-site.tar.gz
           retention-days: 1
 
   deploy_tools:
@@ -201,9 +202,12 @@ jobs:
       SHA: ${{ needs.changes.outputs.sha }}
       HOST: ${{ secrets.VPS_HOST }}
     steps:
+      # Every artifact lands in artifacts/ itself, whether one part changed or
+      # three. Without merging, a lone artifact skips its per-name folder.
       - uses: actions/download-artifact@v8
         with:
           path: artifacts
+          merge-multiple: true
       - name: SSH key and pinned host key
         env:
           KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -214,11 +218,11 @@ jobs:
           printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
       - name: Deploy backend
         if: needs.backend.result == 'success'
-        run: ssh -o BatchMode=yes "root@$HOST" "backend $SHA" < artifacts/backend-image/vesmo-api.tar.gz
+        run: ssh -o BatchMode=yes "root@$HOST" "backend $SHA" < artifacts/vesmo-api.tar.gz
       - name: Deploy admin and landing
         run: |
           for part in admin landing; do
-            f="artifacts/$part-site/site.tar.gz"
+            f="artifacts/$part-site.tar.gz"
             [[ -f "$f" ]] || continue
             ssh -o BatchMode=yes "root@$HOST" "web $part $SHA" < "$f"
           done

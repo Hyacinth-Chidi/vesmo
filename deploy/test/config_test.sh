@@ -36,6 +36,18 @@ check onePortEverywhere "has '$REPO/.github/workflows/ci-cd.yml' 'HTTP_ADDR=127.
 check onePortEverywhere "has '$REPO/.github/workflows/ci-cd.yml' 'http://127.0.0.1:$PORT/healthz'"
 check onePortEverywhere "! grep -rq '127.0.0.1:8080' '$D/nginx' '$C' '$D/vesmo-deploy' '$D/server-setup.sh'"
 
+# The deploy downloads every artifact into one folder under unique names, so
+# the layout is the same whether one part changed or all three. (Downloading
+# all without merging puts a lone artifact straight into the folder, but
+# several into per-artifact folders: a backend-only deploy found no image.)
+W="$REPO/.github/workflows/ci-cd.yml"
+check oneArtifactLayout "has '$W' 'merge-multiple: true'"
+check oneArtifactLayout "has '$W' 'tar -C out -czf \${{ matrix.part }}-site.tar.gz .'"
+check oneArtifactLayout "has '$W' 'path: \${{ matrix.part }}/\${{ matrix.part }}-site.tar.gz'"
+check oneArtifactLayout "has '$W' '< artifacts/vesmo-api.tar.gz'"
+check oneArtifactLayout "has '$W' 'f=\"artifacts/\$part-site.tar.gz\"'"
+check oneArtifactLayout "! grep -qE 'artifacts/backend-image/|-site/site\\.tar\\.gz' '$W'"
+
 check noDocsDeployLeft "[[ ! -e '$REPO/docs/deploy' ]]"
 check noDocsDeployLeft "has '$REPO/admin/README.md' 'deploy/nginx/vesmo-admin.conf'"
 

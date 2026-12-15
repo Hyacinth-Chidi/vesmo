@@ -55,6 +55,12 @@ Runbook: `deploy/README.md`.
   - a config test keeps compose, nginx, `vesmo-deploy` and CI on one port.
 
   The backend's own default stays 8080 for local development.
+- **One artifact folder (2026-12-15).** The deploy job downloads every
+  artifact into `artifacts/` with `merge-multiple`, under unique names
+  (`vesmo-api.tar.gz`, `admin-site.tar.gz`, `landing-site.tar.gz`).
+  Downloading all without merging puts a lone artifact straight into the
+  folder but several into per-name folders, so the first backend-only deploy
+  found no image. `deploy/test/config_test.sh` checks the layout.
 - **Rollback runs no migrations.** Migrations must stay backward-compatible
   with the previous release, so the old backend runs fine on the migrated
   database.
