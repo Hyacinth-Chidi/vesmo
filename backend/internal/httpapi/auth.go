@@ -17,6 +17,20 @@ func writeTokens(w http.ResponseWriter, status int, t auth.Tokens) {
 	writeJSON(w, status, tokensJSON{t.AccessToken, t.AccessExpiresAt.UTC(), t.RefreshToken})
 }
 
+// writeSignedIn answers a sign-in or sign-up: the tokens plus the profile,
+// so the app shows the signed-in home without a second trip.
+func (a *api) writeSignedIn(w http.ResponseWriter, r *http.Request, status int, t auth.Tokens) {
+	me, err := a.loadMe(r.Context(), t.UserID)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, status, struct {
+		tokensJSON
+		Me meJSON `json:"me"`
+	}{tokensJSON{t.AccessToken, t.AccessExpiresAt.UTC(), t.RefreshToken}, me})
+}
+
 func (a *api) register(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Email, Password, Name string }
 	if !decode(w, r, &in) {
@@ -27,7 +41,7 @@ func (a *api) register(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	writeTokens(w, http.StatusCreated, t)
+	a.writeSignedIn(w, r, http.StatusCreated, t)
 }
 
 func (a *api) login(w http.ResponseWriter, r *http.Request) {
@@ -40,7 +54,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	writeTokens(w, http.StatusOK, t)
+	a.writeSignedIn(w, r, http.StatusOK, t)
 }
 
 func (a *api) google(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +73,7 @@ func (a *api) google(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	writeTokens(w, http.StatusOK, t)
+	a.writeSignedIn(w, r, http.StatusOK, t)
 }
 
 type refreshIn struct {

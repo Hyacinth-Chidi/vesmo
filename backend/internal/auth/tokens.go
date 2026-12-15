@@ -26,6 +26,7 @@ type Tokens struct {
 	AccessToken     string
 	AccessExpiresAt time.Time
 	RefreshToken    string
+	UserID          int64 // whose tokens these are (not sent to the app)
 }
 
 // Claims are the verified contents of an access token.
@@ -89,7 +90,7 @@ func (s *Service) issueTokens(ctx context.Context, q db.Querier, userID int64) (
 	if err != nil {
 		return Tokens{}, 0, fmt.Errorf("auth: store refresh token: %w", err)
 	}
-	return Tokens{AccessToken: access, AccessExpiresAt: exp, RefreshToken: refresh}, id, nil
+	return Tokens{AccessToken: access, AccessExpiresAt: exp, RefreshToken: refresh, UserID: userID}, id, nil
 }
 
 func (s *Service) revokeAll(ctx context.Context, q db.Querier, userID int64) error {

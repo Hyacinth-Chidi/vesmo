@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,22 +16,34 @@ import (
 	"vesmo/internal/money"
 )
 
-func (a *api) me(w http.ResponseWriter, r *http.Request) {
-	var out struct {
-		ID            uuid.UUID     `json:"id"`
-		Email         string        `json:"email"`
-		Name          string        `json:"name"`
-		EmailVerified bool          `json:"email_verified"`
-		Balance       money.Credits `json:"balance"`
-		SupportUnread int           `json:"support_unread"`
-	}
-	err := a.DB.QueryRow(r.Context(), `SELECT public_id, email, name, email_verified_at IS NOT NULL, balance
-		FROM users WHERE id = $1`, userID(r)).Scan(&out.ID, &out.Email, &out.Name, &out.EmailVerified, &out.Balance)
+// meJSON is the signed-in customer's profile: GET /v1/me, and the "me" in
+// sign-in and sign-up answers.
+type meJSON struct {
+	ID            uuid.UUID     `json:"id"`
+	Email         string        `json:"email"`
+	Name          string        `json:"name"`
+	EmailVerified bool          `json:"email_verified"`
+	Balance       money.Credits `json:"balance"`
+	SupportUnread int           `json:"support_unread"`
+}
+
+func (a *api) loadMe(ctx context.Context, userID int64) (meJSON, error) {
+	var out meJSON
+	err := a.DB.QueryRow(ctx, `SELECT public_id, email, name, email_verified_at IS NOT NULL, balance
+		FROM users WHERE id = $1`, userID).Scan(&out.ID, &out.Email, &out.Name, &out.EmailVerified, &out.Balance)
 	if err == nil {
-		out.SupportUnread, err = a.supportStore().Unread(r.Context(), userID(r))
+		out.SupportUnread, err = a.supportStore().Unread(ctx, userID)
 	}
 	if err != nil {
-		a.fail(w, r, fmt.Errorf("httpapi: me: %w", err))
+		return meJSON{}, fmt.Errorf("httpapi: me: %w", err)
+	}
+	return out, nil
+}
+
+func (a *api) me(w http.ResponseWriter, r *http.Request) {
+	out, err := a.loadMe(r.Context(), userID(r))
+	if err != nil {
+		a.fail(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
