@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"vesmo/internal/fivesim"
 )
 
 type popularService struct{ slug, name string }
@@ -66,4 +68,20 @@ func countryName(slug, fiveSim string) string {
 		words[i] = string(unicode.ToUpper(r)) + w[size:]
 	}
 	return strings.Join(words, " ")
+}
+
+// unlistedCountries fills in countries 5SIM sells but leaves off its country
+// list (seen in December 2026), so they still get a flag and dialling code.
+var unlistedCountries = map[string]fivesim.Country{
+	"belarus": {Slug: "belarus", Name: "Belarus", ISO: "by", Prefix: "+375"},
+	"ukraine": {Slug: "ukraine", Name: "Ukraine", ISO: "ua", Prefix: "+380"},
+}
+
+// unlistedCountry is the row for a country missing from 5SIM's list: a known
+// one in full, else just a tidy name from the slug.
+func unlistedCountry(slug string) fivesim.Country {
+	if c, ok := unlistedCountries[slug]; ok {
+		return c
+	}
+	return fivesim.Country{Slug: slug, Name: countryName(slug, "")}
 }

@@ -23,16 +23,17 @@ type PriceSource interface {
 // goroutine sends over a channel with a ctx-aware send, so cancelling ctx (done
 // by Refresh once CopyFrom returns, success or failure) always releases it.
 type offerSource struct {
-	ch       chan fivesim.Offer
-	done     chan struct{} // closed when the producer has returned
-	prodErr  error         // valid after done is closed
-	cur      fivesim.Offer
-	err      error
-	products map[string]struct{}
+	ch        chan fivesim.Offer
+	done      chan struct{} // closed when the producer has returned
+	prodErr   error         // valid after done is closed
+	cur       fivesim.Offer
+	err       error
+	products  map[string]struct{}
+	countries map[string]struct{}
 }
 
 func startOfferSource(ctx context.Context, src PriceSource) *offerSource {
-	o := &offerSource{ch: make(chan fivesim.Offer, 256), done: make(chan struct{}), products: map[string]struct{}{}}
+	o := &offerSource{ch: make(chan fivesim.Offer, 256), done: make(chan struct{}), products: map[string]struct{}{}, countries: map[string]struct{}{}}
 	go func() {
 		defer close(o.done)
 		defer close(o.ch)
@@ -57,6 +58,7 @@ func (o *offerSource) Next() bool {
 	}
 	o.cur = of
 	o.products[of.Product] = struct{}{}
+	o.countries[of.Country] = struct{}{}
 	return true
 }
 
@@ -105,10 +107,22 @@ func (s *Store) Refresh(ctx context.Context, src PriceSource) (int, error) {
 		}
 
 		b := &pgx.Batch{}
-		for _, c := range countries {
+		putCountry := func(c fivesim.Country) {
 			b.Queue(`INSERT INTO countries(slug,name,iso,prefix) VALUES($1,$2,$3,$4)
 				ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, iso=EXCLUDED.iso, prefix=EXCLUDED.prefix`,
-				c.Slug, countryName(c.Slug, c.Name), c.ISO, c.Prefix)
+				c.Slug, c.Name, c.ISO, c.Prefix)
+		}
+		listed := make(map[string]bool, len(countries))
+		for _, c := range countries {
+			listed[c.Slug] = true
+			c.Name = countryName(c.Slug, c.Name)
+			putCountry(c)
+		}
+		// Countries 5SIM sells but leaves off its country list.
+		for slug := range os.countries {
+			if !listed[slug] {
+				putCountry(unlistedCountry(slug))
+			}
 		}
 		for p := range os.products {
 			name, rank := serviceInfo(p)

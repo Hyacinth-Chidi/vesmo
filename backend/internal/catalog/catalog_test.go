@@ -1,8 +1,8 @@
 package catalog_test
 
 import (
-	"errors"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -248,13 +248,43 @@ func TestRefreshFailureKeepsOldCatalogue(t *testing.T) {
 	}
 }
 
-func TestMissingCountryRowFallsBackToSlug(t *testing.T) {
+func TestMissingCountryRowGetsATidyName(t *testing.T) {
 	e := setup(t)
 	e.fake.SetCountries([]fivesim.Country{{Slug: "usa", Name: "USA", ISO: "us", Prefix: "+1"}})
 	e.refresh(t)
 	cs, err := e.store.Countries(context.Background(), "whatsapp", "success", "")
-	if err != nil || len(cs) != 2 || cs[1].Slug != "nigeria" || cs[1].Name != "nigeria" {
+	if err != nil || len(cs) != 2 || cs[1].Slug != "nigeria" || cs[1].Name != "Nigeria" {
 		t.Fatalf("%+v %v", cs, err)
+	}
+}
+
+// 5SIM sells Belarus and Ukraine numbers but leaves both off its country
+// list, so they came through with no name, flag or dialling code.
+func TestCountriesMissingFrom5SIMGetFlagAndCode(t *testing.T) {
+	e := setup(t)
+	prices := filepath.Join(t.TempDir(), "prices.json")
+	err := os.WriteFile(prices, []byte(`{
+		"nigeria":{"whatsapp":{"virtual34":{"cost":0.3,"count":10,"rate":50}}},
+		"belarus":{"whatsapp":{"virtual4":{"cost":0.5,"count":10,"rate":40}}},
+		"ukraine":{"whatsapp":{"virtual4":{"cost":0.6,"count":10,"rate":30}}}}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.fake.ServePricesFile(prices)
+	e.refresh(t)
+	cs, err := e.store.Countries(context.Background(), "whatsapp", "success", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, c := range cs {
+		got[c.Slug] = c.Name + " " + c.ISO + " " + c.Prefix
+	}
+	want := map[string]string{"nigeria": "Nigeria ng +234", "belarus": "Belarus by +375", "ukraine": "Ukraine ua +380"}
+	for slug, w := range want {
+		if got[slug] != w {
+			t.Errorf("%s: got %q, want %q", slug, got[slug], w)
+		}
 	}
 }
 
