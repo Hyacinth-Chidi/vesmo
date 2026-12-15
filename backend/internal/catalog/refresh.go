@@ -108,7 +108,7 @@ func (s *Store) Refresh(ctx context.Context, src PriceSource) (int, error) {
 		for _, c := range countries {
 			b.Queue(`INSERT INTO countries(slug,name,iso,prefix) VALUES($1,$2,$3,$4)
 				ON CONFLICT (slug) DO UPDATE SET name=EXCLUDED.name, iso=EXCLUDED.iso, prefix=EXCLUDED.prefix`,
-				c.Slug, c.Name, c.ISO, c.Prefix)
+				c.Slug, countryName(c.Slug, c.Name), c.ISO, c.Prefix)
 		}
 		for p := range os.products {
 			name, rank := serviceInfo(p)

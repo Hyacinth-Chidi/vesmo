@@ -296,3 +296,49 @@ func TestRefreshKeepsAdminPopularRank(t *testing.T) {
 		t.Fatalf("duplicate slug: %v", err)
 	}
 }
+
+func TestCountryNamesAreTidied(t *testing.T) {
+	e := setup(t)
+	e.fake.SetCountries([]fivesim.Country{
+		{Slug: "nigeria", Name: "Nigeria", ISO: "ng", Prefix: "+234"},
+		{Slug: "usa", Name: "USA", ISO: "us", Prefix: "+1"},
+		{Slug: "england", Name: "England", ISO: "gb", Prefix: "+44"},
+		{Slug: "belarus", Name: "belarus", ISO: "by", Prefix: "+375"},
+		{Slug: "puertorico", Name: "Puertorico", ISO: "pr", Prefix: "+1"},
+		{Slug: "salvador", Name: "Salvador", ISO: "sv", Prefix: "+503"},
+		{Slug: "swaziland", Name: "Swaziland", ISO: "sz", Prefix: "+268"},
+		{Slug: "seychelles", Name: "Republic of Seychelles", ISO: "sc", Prefix: "+248"},
+		{Slug: "reunion", Name: "Reunion", ISO: "re", Prefix: "+262"},
+		{Slug: "newcaledonia", Name: "new caledonia", ISO: "nc", Prefix: "+687"},
+		{Slug: "nowhere", Name: "", ISO: "", Prefix: ""},
+		{Slug: "aland", Name: "åland islands", ISO: "ax", Prefix: "+358"},
+	})
+	e.refresh(t)
+	want := map[string]string{
+		"nigeria": "Nigeria", "usa": "USA", "england": "United Kingdom", "belarus": "Belarus",
+		"puertorico": "Puerto Rico", "salvador": "El Salvador", "swaziland": "Eswatini",
+		"seychelles": "Seychelles", "reunion": "Réunion", "newcaledonia": "New Caledonia", "nowhere": "Nowhere", "aland": "Åland Islands",
+	}
+	rows, err := e.pool.Query(context.Background(), `SELECT slug, name FROM countries`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for rows.Next() {
+		var slug, name string
+		if err := rows.Scan(&slug, &name); err != nil {
+			t.Fatal(err)
+		}
+		got[slug] = name
+	}
+	for slug, name := range want {
+		if got[slug] != name {
+			t.Errorf("%s: got %q, want %q", slug, got[slug], name)
+		}
+	}
+	// Customers who type the old name still find the country.
+	cs, err := e.store.Countries(context.Background(), "telegram", "success", "england")
+	if err != nil || len(cs) != 1 || cs[0].Name != "United Kingdom" {
+		t.Fatalf("search england: %v %v", cs, err)
+	}
+}
