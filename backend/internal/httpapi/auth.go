@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 	"time"
 
@@ -10,11 +11,21 @@ import (
 type tokensJSON struct {
 	AccessToken     string    `json:"access_token"`
 	AccessExpiresAt time.Time `json:"access_expires_at"`
-	RefreshToken    string    `json:"refresh_token"`
+	RefreshToken    string    `json:"refresh_token,omitempty"`
 }
 
 func writeTokens(w http.ResponseWriter, status int, t auth.Tokens) {
 	writeJSON(w, status, tokensJSON{t.AccessToken, t.AccessExpiresAt.UTC(), t.RefreshToken})
+}
+
+// webTokens moves a website session's refresh token into its cookie, so it
+// never reaches page scripts.
+func webTokens(w http.ResponseWriter, t auth.Tokens) auth.Tokens {
+	if t.Client == auth.ClientWeb {
+		setRefreshCookie(w, t)
+		t.RefreshToken = ""
+	}
+	return t
 }
 
 // writeSignedIn answers a sign-in or sign-up: the tokens plus the profile,
@@ -25,6 +36,7 @@ func (a *api) writeSignedIn(w http.ResponseWriter, r *http.Request, status int, 
 		a.fail(w, r, err)
 		return
 	}
+	t = webTokens(w, t)
 	writeJSON(w, status, struct {
 		tokensJSON
 		Me meJSON `json:"me"`
@@ -36,7 +48,7 @@ func (a *api) register(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := a.Auth.Register(r.Context(), in.Email, in.Password, in.Name, auth.ClientApp)
+	t, err := a.Auth.Register(r.Context(), in.Email, in.Password, in.Name, clientOf(r))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -49,7 +61,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := a.Auth.Login(r.Context(), in.Email, in.Password, auth.ClientApp)
+	t, err := a.Auth.Login(r.Context(), in.Email, in.Password, clientOf(r))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -68,7 +80,7 @@ func (a *api) google(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "Google sign-in is not available right now.", nil)
 		return
 	}
-	t, err := a.Auth.GoogleSignIn(r.Context(), in.IDToken, auth.ClientApp)
+	t, err := a.Auth.GoogleSignIn(r.Context(), in.IDToken, clientOf(r))
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -85,10 +97,24 @@ func (a *api) refresh(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := a.Auth.Refresh(r.Context(), in.RefreshToken)
+	token, fromCookie := in.RefreshToken, false
+	if token == "" && webClient(r) {
+		var ok bool
+		if token, ok = a.cookieToken(w, r); !ok {
+			return
+		}
+		fromCookie = true
+	}
+	t, err := a.Auth.Refresh(r.Context(), token)
 	if err != nil {
+		if fromCookie && errors.Is(err, auth.ErrInvalidToken) {
+			clearRefreshCookie(w)
+		}
 		a.fail(w, r, err)
 		return
+	}
+	if fromCookie {
+		t = webTokens(w, t)
 	}
 	writeTokens(w, http.StatusOK, t)
 }
@@ -98,9 +124,20 @@ func (a *api) logout(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	if err := a.Auth.Logout(r.Context(), in.RefreshToken); err != nil {
+	token, fromCookie := in.RefreshToken, false
+	if token == "" && webClient(r) {
+		var ok bool
+		if token, ok = a.cookieToken(w, r); !ok {
+			return
+		}
+		fromCookie = true
+	}
+	if err := a.Auth.Logout(r.Context(), token); err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	if fromCookie {
+		clearRefreshCookie(w)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
