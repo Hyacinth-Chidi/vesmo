@@ -27,7 +27,7 @@ var titles = map[string]string{
 }
 
 // DefaultDate is the "last updated" date of the shipped drafts.
-var DefaultDate = time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+var DefaultDate = time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
 
 // MaxBody is the largest page body accepted (100 KB).
 const MaxBody = 100 * 1024

@@ -39,7 +39,7 @@ We keep your account data while your account is open. When you delete your accou
 
 ## Your rights
 
-You can ask us to show you the data we hold about you, correct it, delete it, or give you a copy. You can also object to how we use it. Email support@techfamz.com and we'll reply within 30 days. If you're unhappy with our answer, you can complain to the Nigeria Data Protection Commission.
+You can ask us to show you the data we hold about you, correct it, delete it, or give you a copy. You can also object to how we use it. Email support@techfamz.com and we'll reply within 30 days. If you're unhappy with our answer, you can complain to the Nigeria Data Protection Commission. If you live outside Nigeria, you may also have rights under your own country's data protection law, and you can complain to its regulator.
 
 ## Security
 

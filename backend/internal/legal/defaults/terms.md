@@ -1,4 +1,4 @@
-**The short version:** you buy vCredits, spend them on numbers, and get them back when a code doesn't arrive. vCredits can't be swapped back to naira.
+**The short version:** you buy vCredits, spend them on numbers, and get them back when a code doesn't arrive. vCredits can't be swapped back to money.
 
 ## Who we are
 
@@ -10,7 +10,7 @@ You must be 18 or older to use Vesmo. Keep your password to yourself: you're res
 
 ## vCredits
 
-vCredits are what you spend in Vesmo. You buy them in packs priced in naira, through Korapay or Google Play. vCredits:
+vCredits are what you spend in Vesmo. You buy them in packs priced in your local currency, or in US dollars where Korapay doesn't support your currency, through Korapay or Google Play. vCredits:
 
 - don't expire while your account is open,
 - can't be exchanged for money, sent to another account or sold,
@@ -37,7 +37,7 @@ Don't use Vesmo to break the law, to defraud or impersonate anyone, to send spam
 
 ## Our responsibility
 
-We work hard to keep Vesmo running and your codes arriving, but the service is provided as it is. As far as the law allows, we are not responsible for losses that come from an app refusing a number, a code arriving late, or a supplier being unavailable. Our total responsibility to you is limited to the value of the vCredits you bought in the last three months. Nothing in these terms removes rights you have under Nigerian consumer law.
+We work hard to keep Vesmo running and your codes arriving, but the service is provided as it is. As far as the law allows, we are not responsible for losses that come from an app refusing a number, a code arriving late, or a supplier being unavailable. Our total responsibility to you is limited to the value of the vCredits you bought in the last three months. Nothing in these terms removes rights you have under Nigerian consumer law. If you live outside Nigeria, you also keep the rights your own country's consumer laws give you.
 
 ## Ending your account
 

@@ -96,6 +96,19 @@ Settings (admin → settings): `public_api_url` (e.g.
   confirm the VAT treatment before launch.
 - **Push:** set `firebase-service-account` (Firebase → project settings →
   service accounts).
+- **Currencies:** admin → Settings → Currencies. Each pack has one US-dollar
+  price; the backend converts it with a daily rate from open.er-api.com
+  (ExchangeRate-API), adds the currency's margin (5% to start), rounds up to
+  its step and raises it to its minimum charge. A pack can also have a fixed
+  price in any currency. Countries map to NG→NGN, KE→KES, GH→GHS, ZA→ZAR,
+  CI→XOF, CM→XAF, EG→EGP, TZ→TZS; everyone else pays in USD. Only NGN and USD
+  start switched on: switch another on after a small live Korapay payment in
+  it. A rate that moves more than 20% in a day is ignored, and an enabled,
+  unpinned rate older than 72 hours raises an alert. The naira rate starts
+  pinned to the old exchange-rate setting, so Nigerian prices don't move at
+  switch-over; clear the pin to let it follow the daily rate.
+- **Reports** are in US dollars (USD4) with a naira equivalent. Earnings are the
+  markup on delivered numbers; top-ups are customers' money, never earnings.
 
 The Android app must (Plan 3): set `obfuscatedAccountId` to the customer's
 `public_id` on every Play purchase, send the billing-choice
@@ -103,8 +116,9 @@ The Android app must (Plan 3): set `obfuscatedAccountId` to the customer's
 FCM token with `POST /v1/me/push-tokens` (Android notification channel
 `codes`).
 
-Nothing is sold until the exchange rate and credit value are set: with
-unconfigured settings the catalogue has no listings.
+Nothing is sold until the vCredit value is set (admin → Pricing, in dollars):
+without it the catalogue has no listings. Packs show only in a currency that
+is switched on and has a rate.
 
 ## Tests
 

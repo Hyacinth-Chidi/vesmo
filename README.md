@@ -1,7 +1,8 @@
 # Vesmo
 
-Vesmo resells one-time SMS verification numbers to customers in Nigeria. They
-pay in naira and spend vCredits (V).
+Vesmo resells one-time SMS verification numbers worldwide. Customers pay in
+their own currency where Korapay collects it, US dollars everywhere else, and
+spend vCredits (V).
 
 This repo holds everything except the Android app. Each part runs on its own,
 with its own toolchain and dependencies; nothing is shared between them.
