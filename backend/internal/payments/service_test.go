@@ -134,7 +134,7 @@ func (e *tenv) charge(p Payment, status, currency string, paid string) {
 func TestStartKorapayCreatesPendingAndCheckout(t *testing.T) {
 	e := newEnv(t)
 	uid := e.user(t, "a@x.com", true, false)
-	p, err := e.svc.StartKorapay(context.Background(), uid, e.pack, "", nil, "ext-tok-1")
+	p, _, err := e.svc.StartKorapay(context.Background(), uid, e.pack, "", nil, "ext-tok-1", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,26 +155,26 @@ func TestStartKorapayCreatesPendingAndCheckout(t *testing.T) {
 func TestStartKorapayRefusals(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
-	if _, err := e.svc.StartKorapay(ctx, e.user(t, "u@x.com", false, false), e.pack, "", nil, ""); !errors.Is(err, ErrEmailUnverified) {
+	if _, _, err := e.svc.StartKorapay(ctx, e.user(t, "u@x.com", false, false), e.pack, "", nil, "", false); !errors.Is(err, ErrEmailUnverified) {
 		t.Fatalf("unverified: %v", err)
 	}
-	if _, err := e.svc.StartKorapay(ctx, e.user(t, "b@x.com", true, true), e.pack, "", nil, ""); !errors.Is(err, ErrBlocked) {
+	if _, _, err := e.svc.StartKorapay(ctx, e.user(t, "b@x.com", true, true), e.pack, "", nil, "", false); !errors.Is(err, ErrBlocked) {
 		t.Fatalf("blocked: %v", err)
 	}
 	ok := e.user(t, "ok@x.com", true, false)
 	off := insertPack(t, e.pool, "Off", 100, 100000, false)
-	if _, err := e.svc.StartKorapay(ctx, ok, off, "", nil, ""); !errors.Is(err, ErrPackNotFound) {
+	if _, _, err := e.svc.StartKorapay(ctx, ok, off, "", nil, "", false); !errors.Is(err, ErrPackNotFound) {
 		t.Fatalf("inactive pack: %v", err)
 	}
 	delete(e.sec, secrets.KorapaySecretKey)
-	if _, err := e.svc.StartKorapay(ctx, ok, e.pack, "", nil, ""); !errors.Is(err, ErrUnavailable) {
+	if _, _, err := e.svc.StartKorapay(ctx, ok, e.pack, "", nil, "", false); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("no key: %v", err)
 	}
 	e.sec[secrets.KorapaySecretKey] = "sk_test_secret"
 	if _, err := e.pool.Exec(ctx, `UPDATE settings SET public_api_url=''`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.StartKorapay(ctx, ok, e.pack, "", nil, ""); !errors.Is(err, ErrUnavailable) {
+	if _, _, err := e.svc.StartKorapay(ctx, ok, e.pack, "", nil, "", false); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("no public url: %v", err)
 	}
 	if n := e.count(t, `SELECT count(*) FROM payments`); n != 0 {
@@ -185,7 +185,7 @@ func TestStartKorapayRefusals(t *testing.T) {
 func TestStartKorapayInitFailureMarksFailed(t *testing.T) {
 	e := newEnv(t)
 	e.kora.FailInit(400)
-	_, err := e.svc.StartKorapay(context.Background(), e.user(t, "a@x.com", true, false), e.pack, "", nil, "")
+	_, _, err := e.svc.StartKorapay(context.Background(), e.user(t, "a@x.com", true, false), e.pack, "", nil, "", false)
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("err = %v", err)
 	}
@@ -196,7 +196,7 @@ func TestStartKorapayInitFailureMarksFailed(t *testing.T) {
 
 func (e *tenv) started(t *testing.T, uid int64) Payment {
 	t.Helper()
-	p, err := e.svc.StartKorapay(context.Background(), uid, e.pack, "", nil, "")
+	p, _, err := e.svc.StartKorapay(context.Background(), uid, e.pack, "", nil, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -340,11 +340,11 @@ func TestStartKorapayLimitedPerHour(t *testing.T) {
 	ctx := context.Background()
 	uid := e.user(t, "a@x.com", true, false)
 	for i := 0; i < maxStartsPerHour; i++ {
-		if _, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, ""); err != nil {
+		if _, _, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, "", false); err != nil {
 			t.Fatalf("start %d: %v", i, err)
 		}
 	}
-	if _, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, ""); !errors.Is(err, ErrTooManyStarts) {
+	if _, _, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, "", false); !errors.Is(err, ErrTooManyStarts) {
 		t.Fatalf("over the limit: %v", err)
 	}
 	if n := len(e.kora.Inits()); n != maxStartsPerHour {
@@ -353,7 +353,7 @@ func TestStartKorapayLimitedPerHour(t *testing.T) {
 	if _, err := e.pool.Exec(ctx, `UPDATE payments SET created_at = now() - interval '61 minutes'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, ""); err != nil {
+	if _, _, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, "", false); err != nil {
 		t.Fatalf("after an hour: %v", err)
 	}
 }
@@ -378,7 +378,7 @@ func (e *tenv) kesPack(t *testing.T) int64 {
 func (e *tenv) startedKES(t *testing.T, uid int64) Payment {
 	t.Helper()
 	small := e.kesPack(t)
-	p, err := e.svc.StartKorapay(context.Background(), uid, small, "KES", nil, "")
+	p, _, err := e.svc.StartKorapay(context.Background(), uid, small, "KES", nil, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestStartKorapayChargesLocalCurrency(t *testing.T) {
 	small := e.kesPack(t)
 	uid := e.user(t, "a@x.com", true, false)
 	shown := int64(68000)
-	p, err := e.svc.StartKorapay(context.Background(), uid, small, "KES", &shown, "")
+	p, _, err := e.svc.StartKorapay(context.Background(), uid, small, "KES", &shown, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,7 +412,7 @@ func TestStartKorapayPriceChanged(t *testing.T) {
 	small := e.kesPack(t)
 	uid := e.user(t, "a@x.com", true, false)
 	shown := int64(67999)
-	if _, err := e.svc.StartKorapay(context.Background(), uid, small, "KES", &shown, ""); !errors.Is(err, ErrPriceChanged) {
+	if _, _, err := e.svc.StartKorapay(context.Background(), uid, small, "KES", &shown, "", false); !errors.Is(err, ErrPriceChanged) {
 		t.Fatalf("err = %v", err)
 	}
 	if n := e.count(t, `SELECT count(*) FROM payments`); n != 0 {
@@ -432,7 +432,7 @@ func TestStartKorapayCurrencyOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, cur := range []string{"KES", "QQQ", "GHS"} { // off, unknown, no rate
-		if _, err := e.svc.StartKorapay(ctx, uid, e.pack, cur, nil, ""); !errors.Is(err, ErrCurrencyUnavailable) {
+		if _, _, err := e.svc.StartKorapay(ctx, uid, e.pack, cur, nil, "", false); !errors.Is(err, ErrCurrencyUnavailable) {
 			t.Fatalf("%s: %v", cur, err)
 		}
 	}
@@ -445,14 +445,14 @@ func TestStartKorapayPackNotSoldInCurrency(t *testing.T) {
 	e := newEnv(t)
 	e.kesPack(t)
 	// Starter has a naira price only, so it isn't for sale in KES.
-	if _, err := e.svc.StartKorapay(context.Background(), e.user(t, "a@x.com", true, false), e.pack, "KES", nil, ""); !errors.Is(err, ErrPackNotFound) {
+	if _, _, err := e.svc.StartKorapay(context.Background(), e.user(t, "a@x.com", true, false), e.pack, "KES", nil, "", false); !errors.Is(err, ErrPackNotFound) {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestStartKorapayWithoutCurrencyIsNaira(t *testing.T) {
 	e := newEnv(t)
-	p, err := e.svc.StartKorapay(context.Background(), e.user(t, "a@x.com", true, false), e.pack, "", nil, "")
+	p, _, err := e.svc.StartKorapay(context.Background(), e.user(t, "a@x.com", true, false), e.pack, "", nil, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -511,7 +511,7 @@ func TestUnderpaymentUsesSameCurrencyRate(t *testing.T) {
 	if got, err := e.svc.settle(ctx, under.ID, Outcome{Status: "succeeded", Currency: "KES", PaidMinor: 34000}); err != nil || *got.CreditsGranted != 50 {
 		t.Fatalf("underpay = %+v, %v", got, err)
 	}
-	over, err := e.svc.StartKorapay(ctx, uid, under.PackID, "KES", nil, "")
+	over, _, err := e.svc.StartKorapay(ctx, uid, under.PackID, "KES", nil, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

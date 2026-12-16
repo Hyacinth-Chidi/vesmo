@@ -133,16 +133,48 @@ func (a *api) startKorapay(w http.ResponseWriter, r *http.Request) {
 		Currency                 string `json:"currency"`
 		AmountMinor              *int64 `json:"amount_minor"`
 		ExternalTransactionToken string `json:"external_transaction_token"`
+		// Checkout is "popup" on the website (Korapay's own pop-up) and
+		// empty or "redirect" in the app (a checkout page).
+		Checkout string `json:"checkout"`
 	}
 	if !decode(w, r, &req) {
 		return
 	}
-	p, err := a.Payments.StartKorapay(r.Context(), userID(r), req.PackID, req.Currency, req.AmountMinor, req.ExternalTransactionToken)
+	var popup bool
+	switch req.Checkout {
+	case "", "redirect":
+	case "popup":
+		popup = true
+	default:
+		badRequest(w, "Unknown checkout.")
+		return
+	}
+	p, pop, err := a.Payments.StartKorapay(r.Context(), userID(r), req.PackID, req.Currency, req.AmountMinor, req.ExternalTransactionToken, popup)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, toPaymentJSON(p))
+	if pop == nil {
+		writeJSON(w, http.StatusCreated, toPaymentJSON(p))
+		return
+	}
+	type customer struct {
+		Name  string `json:"name"`
+		Email string `json:"email"`
+	}
+	type popupJSON struct {
+		Key             string   `json:"key"`
+		Reference       string   `json:"reference"`
+		AmountMinor     int64    `json:"amount_minor"`
+		Currency        string   `json:"currency"`
+		Customer        customer `json:"customer"`
+		NotificationURL string   `json:"notification_url"`
+	}
+	writeJSON(w, http.StatusCreated, struct {
+		paymentJSON
+		Popup popupJSON `json:"popup"`
+	}{toPaymentJSON(p), popupJSON{pop.Key, pop.Reference, pop.AmountMinor, pop.Currency,
+		customer{pop.CustomerName, pop.CustomerEmail}, pop.NotificationURL}})
 }
 
 func (a *api) paymentAction(w http.ResponseWriter, r *http.Request,

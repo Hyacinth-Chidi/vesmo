@@ -237,3 +237,50 @@ func TestPlayWebhookRoute(t *testing.T) {
 		t.Fatalf("unconfigured = %d", s)
 	}
 }
+
+func TestKorapayStartCheckoutField(t *testing.T) {
+	e := setupPayments(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `UPDATE settings SET korapay_public_key='pk_test_abc'`); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.register(t, "a@x.com", 0)
+	e.verify(t, "a@x.com")
+
+	r := e.do(t, "POST", "/v1/payments/korapay", tok, map[string]any{"pack_id": e.pack, "checkout": "https://evil.example"})
+	if r.status != 400 || errCode(r) != "bad_request" {
+		t.Fatalf("unknown checkout: %d %v", r.status, r.body)
+	}
+	var rows int
+	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM payments`).Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 0 || len(e.kora.Inits()) != 0 {
+		t.Fatalf("unknown checkout made %d payments and %d inits", rows, len(e.kora.Inits()))
+	}
+
+	r = e.do(t, "POST", "/v1/payments/korapay", tok, map[string]any{"pack_id": e.pack, "checkout": "popup"})
+	if r.status != 201 {
+		t.Fatalf("popup: %d %v", r.status, r.body)
+	}
+	pop, _ := r.body["popup"].(map[string]any)
+	if pop == nil || pop["key"] != "pk_test_abc" || pop["reference"] != r.body["reference"] ||
+		pop["amount_minor"] != float64(300000) || pop["currency"] != "NGN" ||
+		pop["notification_url"] != "https://api.example/v1/webhooks/korapay" {
+		t.Fatalf("popup body = %v", r.body)
+	}
+	if cust, _ := pop["customer"].(map[string]any); cust == nil || cust["email"] != "a@x.com" {
+		t.Fatalf("popup customer = %v", pop["customer"])
+	}
+	if _, ok := r.body["checkout_url"]; ok {
+		t.Fatalf("popup must not send checkout_url: %v", r.body)
+	}
+	if len(e.kora.Inits()) != 0 {
+		t.Fatal("popup created a checkout link")
+	}
+
+	r = e.do(t, "POST", "/v1/payments/korapay", tok, map[string]any{"pack_id": e.pack, "checkout": ""})
+	if r.status != 201 || r.body["checkout_url"] == nil || r.body["popup"] != nil {
+		t.Fatalf("redirect: %d %v", r.status, r.body)
+	}
+}

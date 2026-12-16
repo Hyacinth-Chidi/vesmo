@@ -10,7 +10,7 @@ import (
 func (e *tenv) paidKorapay(t *testing.T, uid int64, extToken string) Payment {
 	t.Helper()
 	ctx := context.Background()
-	p, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, extToken)
+	p, _, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, extToken, false)
 	if err != nil {
 		t.Fatal(err)
 	}

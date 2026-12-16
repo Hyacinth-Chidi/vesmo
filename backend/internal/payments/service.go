@@ -146,31 +146,39 @@ func newReference(prefix string) (string, error) {
 	return prefix + strings.ToUpper(hex.EncodeToString(b)), nil
 }
 
+// Popup holds what the website needs to open Korapay's checkout pop-up.
+type Popup struct {
+	Key, Reference, Currency, NotificationURL, CustomerName, CustomerEmail string
+	AmountMinor                                                            int64
+}
+
 // StartKorapay creates a pending Korapay payment for a pack in currency cur
 // ("" means NGN, for apps that predate currencies) and returns it with its
 // checkout URL. shownMinor, when set, is the price the customer saw; any other
 // price is refused with ErrPriceChanged. extTxnToken is Google's
 // billing-choice token for this purchase, reported once the payment succeeds.
-func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, cur string, shownMinor *int64, extTxnToken string) (Payment, error) {
+// With popup, no checkout URL is made: the returned Popup carries what the
+// website needs to open Korapay's own pop-up instead.
+func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, cur string, shownMinor *int64, extTxnToken string, popup bool) (Payment, *Popup, error) {
 	var email, name string
 	var verified, blocked *time.Time
 	err := s.DB.QueryRow(ctx, `SELECT email, name, email_verified_at, blocked_at FROM users WHERE id = $1`, userID).
 		Scan(&email, &name, &verified, &blocked)
 	if err != nil {
-		return Payment{}, fmt.Errorf("payments: load user: %w", err)
+		return Payment{}, nil, fmt.Errorf("payments: load user: %w", err)
 	}
 	switch {
 	case blocked != nil:
-		return Payment{}, ErrBlocked
+		return Payment{}, nil, ErrBlocked
 	case verified == nil:
-		return Payment{}, ErrEmailUnverified
+		return Payment{}, nil, ErrEmailUnverified
 	}
 	pack, err := PackByID(ctx, s.DB, packID)
 	if err != nil {
-		return Payment{}, err
+		return Payment{}, nil, err
 	}
 	if !pack.Active {
-		return Payment{}, ErrPackNotFound
+		return Payment{}, nil, ErrPackNotFound
 	}
 	cur = strings.ToUpper(strings.TrimSpace(cur))
 	if cur == "" {
@@ -178,49 +186,53 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, cur st
 	}
 	cs, err := currency.Load(ctx, s.DB)
 	if err != nil {
-		return Payment{}, err
+		return Payment{}, nil, err
 	}
 	c, ok := cs[cur]
 	if !ok || !c.Enabled || c.Rate() <= 0 {
-		return Payment{}, ErrCurrencyUnavailable
+		return Payment{}, nil, ErrCurrencyUnavailable
 	}
 	price, err := PackPrice(pack, c)
 	if errors.Is(err, ErrNoPrice) {
-		return Payment{}, ErrPackNotFound // not for sale in this currency
+		return Payment{}, nil, ErrPackNotFound // not for sale in this currency
 	}
 	if err != nil {
-		return Payment{}, err
+		return Payment{}, nil, err
 	}
 	if shownMinor != nil && *shownMinor != price {
-		return Payment{}, ErrPriceChanged
+		return Payment{}, nil, ErrPriceChanged
 	}
 	cfg, err := LoadConfig(ctx, s.DB)
 	if err != nil {
-		return Payment{}, err
+		return Payment{}, nil, err
 	}
 	if cfg.PublicAPIURL == "" {
 		s.alert(ctx, "payments-unconfigured", "Korapay payments need the public API URL in admin settings.")
-		return Payment{}, fmt.Errorf("%w: public API URL not set", ErrUnavailable)
+		return Payment{}, nil, fmt.Errorf("%w: public API URL not set", ErrUnavailable)
+	}
+	if popup && cfg.KorapayPublicKey == "" {
+		s.alert(ctx, "payments-unconfigured", "Website payments need the Korapay public key in admin settings.")
+		return Payment{}, nil, fmt.Errorf("%w: korapay public key not set", ErrUnavailable)
 	}
 	if _, err := s.Secrets.Get(ctx, secrets.KorapaySecretKey); err != nil {
 		s.alert(ctx, "payments-unconfigured", "Korapay payments need the Korapay secret key in admin settings.")
-		return Payment{}, fmt.Errorf("%w: korapay key: %v", ErrUnavailable, err)
+		return Payment{}, nil, fmt.Errorf("%w: korapay key: %v", ErrUnavailable, err)
 	}
 	var recent int
 	if err := s.DB.QueryRow(ctx, `SELECT count(*) FROM payments WHERE user_id = $1 AND provider = 'korapay'
 		AND created_at > now() - interval '1 hour'`, userID).Scan(&recent); err != nil {
-		return Payment{}, fmt.Errorf("payments: count starts: %w", err)
+		return Payment{}, nil, fmt.Errorf("payments: count starts: %w", err)
 	}
 	if recent >= maxStartsPerHour {
-		return Payment{}, ErrTooManyStarts
+		return Payment{}, nil, ErrTooManyStarts
 	}
 	stdC, stdM, err := StandardRate(ctx, s.DB, c)
 	if err != nil {
-		return Payment{}, err
+		return Payment{}, nil, err
 	}
 	ref, err := newReference("VSM")
 	if err != nil {
-		return Payment{}, err
+		return Payment{}, nil, err
 	}
 	p, err := scanPayment(s.DB.QueryRow(ctx, `
 		INSERT INTO payments (reference, user_id, provider, pack_id, pack_credits, expected_kobo, std_credits, std_kobo,
@@ -228,12 +240,19 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, cur st
 		VALUES ($1, $2, 'korapay', $3, $4, $5, $6, $7, 'pending', NULLIF($8, ''), $9, $10)
 		RETURNING `+paymentCols, ref, userID, pack.ID, pack.Credits, price, stdC, stdM, extTxnToken, c.Code, c.Rate()))
 	if err != nil {
-		return Payment{}, fmt.Errorf("payments: insert: %w", err)
+		return Payment{}, nil, fmt.Errorf("payments: insert: %w", err)
 	}
 	if name == "" {
 		name = "Vesmo customer"
 	}
 	base := strings.TrimRight(cfg.PublicAPIURL, "/")
+	if popup {
+		// The website opens Korapay's own pop-up with these details, so no
+		// checkout link is made. Credits still come only from what Korapay
+		// reports when we query the charge.
+		return p, &Popup{Key: cfg.KorapayPublicKey, Reference: ref, AmountMinor: price, Currency: c.Code,
+			CustomerName: name, CustomerEmail: email, NotificationURL: base + "/v1/webhooks/korapay"}, nil
+	}
 	url, err := s.Korapay.Initialize(ctx, korapay.InitRequest{
 		Reference: ref, AmountMinor: price, Currency: c.Code, CustomerName: name, CustomerEmail: email,
 		NotificationURL: base + "/v1/webhooks/korapay", RedirectURL: base + "/v1/payments/korapay/return",
@@ -245,13 +264,13 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, cur st
 			s.log().ErrorContext(ctx, "payments: mark init failure", "payment", p.ID, "err", uerr)
 		}
 		s.alert(ctx, "korapay-init", "Korapay checkout could not be created: "+truncate(err.Error(), 200))
-		return Payment{}, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return Payment{}, nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
 	if _, err := s.DB.Exec(ctx, `UPDATE payments SET checkout_url=$2, updated_at=now() WHERE id=$1`, p.ID, url); err != nil {
-		return Payment{}, fmt.Errorf("payments: store checkout url: %w", err)
+		return Payment{}, nil, fmt.Errorf("payments: store checkout url: %w", err)
 	}
 	p.CheckoutURL = url
-	return p, nil
+	return p, nil, nil
 }
 
 // settle applies a provider outcome to a pending payment. It is the only
