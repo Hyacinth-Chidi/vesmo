@@ -36,7 +36,7 @@ func (a *api) register(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := a.Auth.Register(r.Context(), in.Email, in.Password, in.Name)
+	t, err := a.Auth.Register(r.Context(), in.Email, in.Password, in.Name, auth.ClientApp)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -49,7 +49,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	t, err := a.Auth.Login(r.Context(), in.Email, in.Password)
+	t, err := a.Auth.Login(r.Context(), in.Email, in.Password, auth.ClientApp)
 	if err != nil {
 		a.fail(w, r, err)
 		return
@@ -68,7 +68,7 @@ func (a *api) google(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "unavailable", "Google sign-in is not available right now.", nil)
 		return
 	}
-	t, err := a.Auth.GoogleSignIn(r.Context(), in.IDToken)
+	t, err := a.Auth.GoogleSignIn(r.Context(), in.IDToken, auth.ClientApp)
 	if err != nil {
 		a.fail(w, r, err)
 		return

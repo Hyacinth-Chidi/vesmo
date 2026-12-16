@@ -86,7 +86,7 @@ func checkPassword(pw string) error {
 }
 
 // Register creates an account, signs it in and emails a verification code.
-func (s *Service) Register(ctx context.Context, email, password, name string) (Tokens, error) {
+func (s *Service) Register(ctx context.Context, email, password, name string, c Client) (Tokens, error) {
 	email = normEmail(email)
 	if !validEmail(email) {
 		return Tokens{}, ErrInvalidEmail
@@ -109,7 +109,7 @@ func (s *Service) Register(ctx context.Context, email, password, name string) (T
 			}
 			return fmt.Errorf("auth: create user: %w", err)
 		}
-		tok, _, err = s.issueTokens(ctx, tx, id)
+		tok, _, err = s.issueTokens(ctx, tx, id, c)
 		return err
 	})
 	if err != nil {
@@ -123,7 +123,7 @@ func (s *Service) Register(ctx context.Context, email, password, name string) (T
 }
 
 // Login signs in with email and password.
-func (s *Service) Login(ctx context.Context, email, password string) (Tokens, error) {
+func (s *Service) Login(ctx context.Context, email, password string, c Client) (Tokens, error) {
 	email = normEmail(email)
 	var (
 		id      int64
@@ -144,21 +144,21 @@ func (s *Service) Login(ctx context.Context, email, password string) (Tokens, er
 	if blocked != nil {
 		return Tokens{}, ErrBlocked
 	}
-	return s.newSession(ctx, id)
+	return s.newSession(ctx, id, c)
 }
 
-func (s *Service) newSession(ctx context.Context, userID int64) (Tokens, error) {
+func (s *Service) newSession(ctx context.Context, userID int64, c Client) (Tokens, error) {
 	var tok Tokens
 	err := db.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		var err error
-		tok, _, err = s.issueTokens(ctx, tx, userID)
+		tok, _, err = s.issueTokens(ctx, tx, userID, c)
 		return err
 	})
 	return tok, err
 }
 
 // GoogleSignIn signs in (creating or linking an account as needed) with a Google ID token.
-func (s *Service) GoogleSignIn(ctx context.Context, idToken string) (Tokens, error) {
+func (s *Service) GoogleSignIn(ctx context.Context, idToken string, c Client) (Tokens, error) {
 	gid, err := s.Google.Verify(ctx, idToken)
 	if errors.Is(err, ErrGoogleUnavailable) {
 		return Tokens{}, ErrGoogleUnavailable
@@ -233,7 +233,7 @@ func (s *Service) GoogleSignIn(ctx context.Context, idToken string) (Tokens, err
 			verdict = ErrBlocked
 			return nil
 		}
-		tok, _, err = s.issueTokens(ctx, tx, id)
+		tok, _, err = s.issueTokens(ctx, tx, id, c)
 		return err
 	})
 	if err != nil {

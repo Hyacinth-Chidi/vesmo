@@ -86,7 +86,7 @@ func userID(t *testing.T, e *env, email string) int64 {
 func TestRegisterLoginRefresh(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	tok, err := e.svc.Register(ctx, "a@x.com", "password1", "A")
+	tok, err := e.svc.Register(ctx, "a@x.com", "password1", "A", ClientApp)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,13 +101,13 @@ func TestRegisterLoginRefresh(t *testing.T) {
 		!strings.Contains(e.mail.msgs[0].body, "verification code is") {
 		t.Fatalf("mail = %+v", e.mail.msgs)
 	}
-	if _, err := e.svc.Login(ctx, "a@x.com", "wrong-pass"); !errors.Is(err, ErrBadCredentials) {
+	if _, err := e.svc.Login(ctx, "a@x.com", "wrong-pass", ClientApp); !errors.Is(err, ErrBadCredentials) {
 		t.Fatalf("bad pw err = %v", err)
 	}
-	if _, err := e.svc.Login(ctx, "nobody@x.com", "password1"); !errors.Is(err, ErrBadCredentials) {
+	if _, err := e.svc.Login(ctx, "nobody@x.com", "password1", ClientApp); !errors.Is(err, ErrBadCredentials) {
 		t.Fatalf("unknown err = %v", err)
 	}
-	if _, err := e.svc.Login(ctx, " A@X.com ", "password1"); err != nil {
+	if _, err := e.svc.Login(ctx, " A@X.com ", "password1", ClientApp); err != nil {
 		t.Fatalf("login: %v", err)
 	}
 
@@ -129,10 +129,10 @@ func TestRegisterLoginRefresh(t *testing.T) {
 func TestRegisterDuplicateEmailCaseInsensitive(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	if _, err := e.svc.Register(ctx, "A@x.com", "password1", ""); err != nil {
+	if _, err := e.svc.Register(ctx, "A@x.com", "password1", "", ClientApp); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Register(ctx, "a@x.com", "password1", ""); !errors.Is(err, ErrEmailTaken) {
+	if _, err := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp); !errors.Is(err, ErrEmailTaken) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -140,23 +140,23 @@ func TestRegisterDuplicateEmailCaseInsensitive(t *testing.T) {
 func TestRegisterValidation(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	if _, err := e.svc.Register(ctx, "a@x.com", "short", ""); !errors.Is(err, ErrWeakPassword) {
+	if _, err := e.svc.Register(ctx, "a@x.com", "short", "", ClientApp); !errors.Is(err, ErrWeakPassword) {
 		t.Fatalf("short err = %v", err)
 	}
-	if _, err := e.svc.Register(ctx, "nope", "password1", ""); !errors.Is(err, ErrInvalidEmail) {
+	if _, err := e.svc.Register(ctx, "nope", "password1", "", ClientApp); !errors.Is(err, ErrInvalidEmail) {
 		t.Fatalf("email err = %v", err)
 	}
-	if _, err := e.svc.Register(ctx, "@x.com", "password1", ""); !errors.Is(err, ErrInvalidEmail) {
+	if _, err := e.svc.Register(ctx, "@x.com", "password1", "", ClientApp); !errors.Is(err, ErrInvalidEmail) {
 		t.Fatalf("email err = %v", err)
 	}
 }
 
 func TestRegisterRejectsLongPassword(t *testing.T) {
 	e := setup(t)
-	if _, err := e.svc.Register(context.Background(), "a@x.com", strings.Repeat("a", 73), ""); !errors.Is(err, ErrWeakPassword) {
+	if _, err := e.svc.Register(context.Background(), "a@x.com", strings.Repeat("a", 73), "", ClientApp); !errors.Is(err, ErrWeakPassword) {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := e.svc.Register(context.Background(), "b@x.com", strings.Repeat("a", 72), ""); err != nil {
+	if _, err := e.svc.Register(context.Background(), "b@x.com", strings.Repeat("a", 72), "", ClientApp); err != nil {
 		t.Fatalf("72 bytes should be ok: %v", err)
 	}
 }
@@ -173,7 +173,7 @@ func verifiedAt(t *testing.T, e *env, id int64) *time.Time {
 func TestVerifyEmailCode(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	if _, err := e.svc.Register(ctx, "a@x.com", "password1", ""); err != nil {
+	if _, err := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp); err != nil {
 		t.Fatal(err)
 	}
 	id := userID(t, e, "a@x.com")
@@ -206,7 +206,7 @@ func TestVerifyEmailCode(t *testing.T) {
 func TestVerifyEmailTooManyAttempts(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	e.svc.Register(ctx, "a@x.com", "password1", "")
+	e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	id := userID(t, e, "a@x.com")
 	code := e.mail.lastCode(t)
 	wrong := "000000"
@@ -232,7 +232,7 @@ func TestVerifyEmailTooManyAttempts(t *testing.T) {
 func TestVerifyEmailExpiredCode(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	e.svc.Register(ctx, "a@x.com", "password1", "")
+	e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	id := userID(t, e, "a@x.com")
 	code := e.mail.lastCode(t)
 	*e.now = e.now.Add(16 * time.Minute)
@@ -244,7 +244,7 @@ func TestVerifyEmailExpiredCode(t *testing.T) {
 func TestNewCodeInvalidatesOld(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	e.svc.Register(ctx, "a@x.com", "password1", "")
+	e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	id := userID(t, e, "a@x.com")
 	old := e.mail.lastCode(t)
 	var fresh string
@@ -269,7 +269,7 @@ func TestNewCodeInvalidatesOld(t *testing.T) {
 func TestCodeRateLimit(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	e.svc.Register(ctx, "a@x.com", "password1", "") // code #1
+	e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp) // code #1
 	id := userID(t, e, "a@x.com")
 	for i := 0; i < 4; i++ {
 		if err := e.svc.SendVerifyCode(ctx, id); err != nil {
@@ -288,7 +288,7 @@ func TestCodeRateLimit(t *testing.T) {
 func TestResetPasswordRevokesSessions(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "")
+	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	id := userID(t, e, "a@x.com")
 	if err := e.svc.ForgotPassword(ctx, "A@x.com"); err != nil {
 		t.Fatal(err)
@@ -309,10 +309,10 @@ func TestResetPasswordRevokesSessions(t *testing.T) {
 	if _, err := e.svc.Refresh(ctx, tok.RefreshToken); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("refresh after reset err = %v", err)
 	}
-	if _, err := e.svc.Login(ctx, "a@x.com", "password1"); !errors.Is(err, ErrBadCredentials) {
+	if _, err := e.svc.Login(ctx, "a@x.com", "password1", ClientApp); !errors.Is(err, ErrBadCredentials) {
 		t.Fatalf("old pw err = %v", err)
 	}
-	if _, err := e.svc.Login(ctx, "a@x.com", "newpassword"); err != nil {
+	if _, err := e.svc.Login(ctx, "a@x.com", "newpassword", ClientApp); err != nil {
 		t.Fatal(err)
 	}
 	if verifiedAt(t, e, id) == nil {
@@ -336,10 +336,10 @@ func TestForgotPasswordUnknownEmailNoError(t *testing.T) {
 func TestGoogleLinksVerifiedEmail(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	e.svc.Register(ctx, "a@x.com", "password1", "A")
+	e.svc.Register(ctx, "a@x.com", "password1", "A", ClientApp)
 	id := userID(t, e, "a@x.com")
 	e.g.id = GoogleIdentity{Sub: "g-1", Email: "A@x.com", Name: "A G", EmailVerified: true}
-	tok, err := e.svc.GoogleSignIn(ctx, "idtok")
+	tok, err := e.svc.GoogleSignIn(ctx, "idtok", ClientApp)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestGoogleLinksVerifiedEmail(t *testing.T) {
 		t.Fatalf("sub=%q verified=%v", sub, verifiedAt(t, e, id))
 	}
 	// second time logs in via google_sub
-	if _, err := e.svc.GoogleSignIn(ctx, "idtok"); err != nil {
+	if _, err := e.svc.GoogleSignIn(ctx, "idtok", ClientApp); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -361,9 +361,9 @@ func TestGoogleLinksVerifiedEmail(t *testing.T) {
 func TestGoogleUnverifiedEmailDoesNotLink(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	e.svc.Register(ctx, "a@x.com", "password1", "A")
+	e.svc.Register(ctx, "a@x.com", "password1", "A", ClientApp)
 	e.g.id = GoogleIdentity{Sub: "g-1", Email: "a@x.com", EmailVerified: false}
-	if _, err := e.svc.GoogleSignIn(ctx, "idtok"); !errors.Is(err, ErrBadCredentials) {
+	if _, err := e.svc.GoogleSignIn(ctx, "idtok", ClientApp); !errors.Is(err, ErrBadCredentials) {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -372,21 +372,21 @@ func TestGoogleCreatesVerifiedUserAndCannotPasswordLogin(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
 	e.g.id = GoogleIdentity{Sub: "g-2", Email: "New@x.com", Name: "New", EmailVerified: true}
-	if _, err := e.svc.GoogleSignIn(ctx, "idtok"); err != nil {
+	if _, err := e.svc.GoogleSignIn(ctx, "idtok", ClientApp); err != nil {
 		t.Fatal(err)
 	}
 	id := userID(t, e, "new@x.com")
 	if verifiedAt(t, e, id) == nil {
 		t.Fatal("not verified")
 	}
-	if _, err := e.svc.Login(ctx, "new@x.com", "anything1"); !errors.Is(err, ErrBadCredentials) {
+	if _, err := e.svc.Login(ctx, "new@x.com", "anything1", ClientApp); !errors.Is(err, ErrBadCredentials) {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := e.svc.Register(ctx, "new@x.com", "password1", ""); !errors.Is(err, ErrEmailTaken) {
+	if _, err := e.svc.Register(ctx, "new@x.com", "password1", "", ClientApp); !errors.Is(err, ErrEmailTaken) {
 		t.Fatalf("register err = %v", err)
 	}
 	e.g.err = errors.New("bad token")
-	if _, err := e.svc.GoogleSignIn(ctx, "x"); !errors.Is(err, ErrInvalidToken) {
+	if _, err := e.svc.GoogleSignIn(ctx, "x", ClientApp); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("verifier err = %v", err)
 	}
 }
@@ -394,15 +394,15 @@ func TestGoogleCreatesVerifiedUserAndCannotPasswordLogin(t *testing.T) {
 func TestBlockedUserCannotLogin(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "")
+	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	e.g.id = GoogleIdentity{Sub: "g-1", Email: "a@x.com", EmailVerified: true}
 	if _, err := e.pool.Exec(ctx, `UPDATE users SET blocked_at=now(), google_sub='g-1' WHERE email='a@x.com'`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.svc.Login(ctx, "a@x.com", "password1"); !errors.Is(err, ErrBlocked) {
+	if _, err := e.svc.Login(ctx, "a@x.com", "password1", ClientApp); !errors.Is(err, ErrBlocked) {
 		t.Fatalf("login err = %v", err)
 	}
-	if _, err := e.svc.GoogleSignIn(ctx, "x"); !errors.Is(err, ErrBlocked) {
+	if _, err := e.svc.GoogleSignIn(ctx, "x", ClientApp); !errors.Is(err, ErrBlocked) {
 		t.Fatalf("google err = %v", err)
 	}
 	if _, err := e.svc.Refresh(ctx, tok.RefreshToken); !errors.Is(err, ErrBlocked) {
@@ -413,7 +413,7 @@ func TestBlockedUserCannotLogin(t *testing.T) {
 func TestLogout(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "")
+	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	if err := e.svc.Logout(ctx, tok.RefreshToken); err != nil {
 		t.Fatal(err)
 	}
@@ -428,17 +428,87 @@ func TestLogout(t *testing.T) {
 func TestRefreshExpired(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "")
-	*e.now = e.now.Add(31 * 24 * time.Hour)
+	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
+	*e.now = e.now.Add(61 * 24 * time.Hour) // app sessions last 60 days since last use
 	if _, err := e.svc.Refresh(ctx, tok.RefreshToken); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAppSessionLasts60DaysSinceLastUse(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	tok, err := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := 24 * time.Hour
+	*e.now = e.now.Add(59 * day)
+	if tok, err = e.svc.Refresh(ctx, tok.RefreshToken); err != nil {
+		t.Fatalf("day 59: %v", err)
+	}
+	*e.now = e.now.Add(59 * day) // 118 days after sign-up, 59 since last use
+	if tok, err = e.svc.Refresh(ctx, tok.RefreshToken); err != nil {
+		t.Fatalf("59 days after the last refresh: %v", err)
+	}
+	*e.now = e.now.Add(61 * day)
+	if _, err := e.svc.Refresh(ctx, tok.RefreshToken); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("61 days idle: err = %v", err)
+	}
+}
+
+func TestWebSessionLasts30DaysSinceLastUse(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	if _, err := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp); err != nil {
+		t.Fatal(err)
+	}
+	tok, err := e.svc.Login(ctx, "a@x.com", "password1", ClientWeb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	day := 24 * time.Hour
+	*e.now = e.now.Add(29 * day)
+	if tok, err = e.svc.Refresh(ctx, tok.RefreshToken); err != nil {
+		t.Fatalf("day 29: %v", err)
+	}
+	*e.now = e.now.Add(31 * day)
+	if _, err := e.svc.Refresh(ctx, tok.RefreshToken); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("31 days idle: err = %v", err)
+	}
+}
+
+func TestRotationKeepsClient(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	if _, err := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp); err != nil {
+		t.Fatal(err)
+	}
+	tok, err := e.svc.Login(ctx, "a@x.com", "password1", ClientWeb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := e.svc.Refresh(ctx, tok.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.Client != ClientWeb || !next.RefreshExpiresAt.Equal(e.now.Add(30*24*time.Hour)) {
+		t.Fatalf("client = %q, expires %v", next.Client, next.RefreshExpiresAt)
+	}
+	var client string
+	if err := e.pool.QueryRow(ctx, `SELECT client FROM refresh_tokens WHERE token_hash = $1`,
+		hashToken(next.RefreshToken)).Scan(&client); err != nil {
+		t.Fatal(err)
+	}
+	if client != "web" {
+		t.Fatalf("stored client = %q", client)
 	}
 }
 
 func TestConcurrentRefreshOnlyOneWins(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "")
+	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
 	start := make(chan struct{})
@@ -468,7 +538,7 @@ func TestConcurrentRefreshOnlyOneWins(t *testing.T) {
 func TestAuthenticateRejects(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "")
+	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	if _, err := e.svc.Authenticate(tok.AccessToken); err != nil {
 		t.Fatal(err)
 	}
@@ -514,7 +584,7 @@ func TestAuthenticateRejectsAlgNone(t *testing.T) {
 func TestDailyCodeCap(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	e.svc.Register(ctx, "a@x.com", "password1", "") // code #1
+	e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp) // code #1
 	id := userID(t, e, "a@x.com")
 	for i := 2; i <= 10; i++ {
 		*e.now = e.now.Add(61 * time.Minute)

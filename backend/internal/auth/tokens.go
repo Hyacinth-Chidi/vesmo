@@ -17,9 +17,32 @@ import (
 )
 
 const (
-	accessTTL  = 15 * time.Minute
-	refreshTTL = 30 * 24 * time.Hour
+	accessTTL = 15 * time.Minute
 )
+
+// Client is who holds a refresh token: the app or the website.
+type Client string
+
+const (
+	ClientApp Client = "app"
+	ClientWeb Client = "web"
+)
+
+// RefreshTTL is how long a session lasts since it was last used: 60 days in
+// the app, 30 on the website (browsers are more often shared).
+func (c Client) RefreshTTL() time.Duration {
+	if c == ClientWeb {
+		return 30 * 24 * time.Hour
+	}
+	return 60 * 24 * time.Hour
+}
+
+func (c Client) valid() Client {
+	if c == ClientWeb {
+		return ClientWeb
+	}
+	return ClientApp
+}
 
 // Tokens is an access/refresh pair returned to the client.
 type Tokens struct {
@@ -27,6 +50,9 @@ type Tokens struct {
 	AccessExpiresAt time.Time
 	RefreshToken    string
 	UserID          int64 // whose tokens these are (not sent to the app)
+
+	Client           Client    // who holds the refresh token
+	RefreshExpiresAt time.Time // when the refresh token expires unless used
 }
 
 // Claims are the verified contents of an access token.
@@ -73,7 +99,8 @@ func (s *Service) Authenticate(accessToken string) (Claims, error) {
 }
 
 // issueTokens creates a new access token and a stored refresh token; it returns the new refresh row id.
-func (s *Service) issueTokens(ctx context.Context, q db.Querier, userID int64) (Tokens, int64, error) {
+func (s *Service) issueTokens(ctx context.Context, q db.Querier, userID int64, c Client) (Tokens, int64, error) {
+	c = c.valid()
 	access, exp, err := s.newAccessToken(userID)
 	if err != nil {
 		return Tokens{}, 0, err
@@ -84,13 +111,15 @@ func (s *Service) issueTokens(ctx context.Context, q db.Querier, userID int64) (
 	}
 	refresh := base64.RawURLEncoding.EncodeToString(raw)
 	var id int64
+	refreshExp := s.Now().Add(c.RefreshTTL())
 	err = q.QueryRow(ctx,
-		`INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1,$2,$3) RETURNING id`,
-		userID, hashToken(refresh), s.Now().Add(refreshTTL)).Scan(&id)
+		`INSERT INTO refresh_tokens (user_id, token_hash, expires_at, client) VALUES ($1,$2,$3,$4) RETURNING id`,
+		userID, hashToken(refresh), refreshExp, string(c)).Scan(&id)
 	if err != nil {
 		return Tokens{}, 0, fmt.Errorf("auth: store refresh token: %w", err)
 	}
-	return Tokens{AccessToken: access, AccessExpiresAt: exp, RefreshToken: refresh, UserID: userID}, id, nil
+	return Tokens{AccessToken: access, AccessExpiresAt: exp, RefreshToken: refresh, UserID: userID,
+		Client: c, RefreshExpiresAt: refreshExp}, id, nil
 }
 
 func (s *Service) revokeAll(ctx context.Context, q db.Querier, userID int64) error {
@@ -112,10 +141,11 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Tokens, err
 			expires    time.Time
 			revoked    *time.Time
 			replacedBy *int64
+			client     string
 		)
 		err := tx.QueryRow(ctx,
-			`SELECT id, user_id, expires_at, revoked_at, replaced_by FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE`,
-			hashToken(refreshToken)).Scan(&id, &userID, &expires, &revoked, &replacedBy)
+			`SELECT id, user_id, expires_at, revoked_at, replaced_by, client FROM refresh_tokens WHERE token_hash = $1 FOR UPDATE`,
+			hashToken(refreshToken)).Scan(&id, &userID, &expires, &revoked, &replacedBy, &client)
 		if errors.Is(err, pgx.ErrNoRows) {
 			verdict = ErrInvalidToken
 			return nil
@@ -147,7 +177,7 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Tokens, err
 			verdict = ErrBlocked
 			return nil
 		}
-		t, newID, err := s.issueTokens(ctx, tx, userID)
+		t, newID, err := s.issueTokens(ctx, tx, userID, Client(client))
 		if err != nil {
 			return err
 		}

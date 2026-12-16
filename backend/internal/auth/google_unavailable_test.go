@@ -18,7 +18,7 @@ func TestGoogleVerifierWithoutClientIDsIsUnavailable(t *testing.T) {
 func TestGoogleSignInPassesUnavailableThrough(t *testing.T) {
 	e := setup(t)
 	e.g.err = ErrGoogleUnavailable
-	if _, err := e.svc.GoogleSignIn(context.Background(), "token"); !errors.Is(err, ErrGoogleUnavailable) {
+	if _, err := e.svc.GoogleSignIn(context.Background(), "token", ClientApp); !errors.Is(err, ErrGoogleUnavailable) {
 		t.Fatalf("err = %v", err)
 	}
 }

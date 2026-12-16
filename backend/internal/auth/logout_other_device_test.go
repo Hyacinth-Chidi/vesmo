@@ -12,11 +12,11 @@ import (
 func TestLoggedOutTokenDoesNotRevokeOtherDevices(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	phone, err := e.svc.Register(ctx, "a@x.com", "password123", "A")
+	phone, err := e.svc.Register(ctx, "a@x.com", "password123", "A", ClientApp)
 	if err != nil {
 		t.Fatal(err)
 	}
-	tablet, err := e.svc.Login(ctx, "a@x.com", "password123")
+	tablet, err := e.svc.Login(ctx, "a@x.com", "password123", ClientApp)
 	if err != nil {
 		t.Fatal(err)
 	}
