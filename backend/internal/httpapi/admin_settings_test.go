@@ -203,3 +203,36 @@ func TestAdminFiveSimTestConnection(t *testing.T) {
 		t.Fatalf("test = %d %v", r.status, r.body)
 	}
 }
+
+func TestWebsiteSettings(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	r := e.do(t, "GET", "/admin/v1/settings", tok, nil)
+	if r.body["website_url"] != "https://vesmo.techfamz.com" || r.body["google_web_client_id"] != "" || r.body["korapay_public_key"] != "" {
+		t.Fatalf("defaults = %v", r.body)
+	}
+	for _, c := range []struct {
+		key, val string
+		want     int
+	}{
+		{"website_url", "https://vesmo.techfamz.com/wallet", 400}, // no paths
+		{"website_url", "ftp://vesmo.techfamz.com", 400},
+		{"website_url", "http://localhost:3100", 200},
+		{"website_url", "https://vesmo.techfamz.com", 200},
+		{"google_web_client_id", "abc", 400},
+		{"google_web_client_id", "123-abc.apps.googleusercontent.com", 200},
+		{"google_web_client_id", "", 200},
+		{"korapay_public_key", "sk_live_abc123", 400}, // a secret key must never be stored here
+		{"korapay_public_key", "pk_live", 400},
+		{"korapay_public_key", "pk_live_abc123", 200},
+		{"korapay_public_key", "pk_test_Abc123", 200},
+	} {
+		r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{c.key: c.val})
+		if r.status != c.want {
+			t.Errorf("%s=%q: status %d, want %d (%v)", c.key, c.val, r.status, c.want, r.body)
+		}
+		if c.want == 200 && r.body[c.key] != c.val {
+			t.Errorf("%s=%q: stored %v", c.key, c.val, r.body[c.key])
+		}
+	}
+}

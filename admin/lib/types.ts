@@ -75,7 +75,8 @@ export type Floor = { pack_id: number; method: "korapay" | "play"; currency: str
 export type Settings = {
   fx_kobo_per_usd: number; default_markup_bp: number; credit_value_kobo: number; credit_value_usd6: number; min_price_credits: number;
   min_success_rate_bp: number; max_active_orders: number; cancel_limit_per_hour: number; low_balance_usd4: number;
-  public_api_url: string; play_package_name: string; rtdn_audience: string; rtdn_service_account: string;
+  public_api_url: string; website_url: string; google_web_client_id: string; korapay_public_key: string;
+  play_package_name: string; rtdn_audience: string; rtdn_service_account: string;
   owner_alert_email: string; korapay_fee_bp: number; google_external_fee_bp: number; play_fee_bp: number;
   updated_at: string; configured: boolean; floors: Floor[]; warning_credits_bought_cheaper?: number;
 };

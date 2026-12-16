@@ -32,6 +32,9 @@ const JSON_SECRETS = new Set(["google-play-service-account", "firebase-service-a
 /** Every editable setting, by key. Each tab picks its own (lib/settingsTabs). */
 const FIELD_SPECS: Partial<Record<keyof Settings, FieldSpec>> = Object.fromEntries(([
   { key: "public_api_url", label: "Public API address", decimals: "text", hint: "e.g. https://api.vesmo.techfamz.com. Korapay sends payment notices here." },
+  { key: "korapay_public_key", label: "Korapay public key", decimals: "text", hint: "Starts with pk_live_. Opens Korapay's checkout on the website." },
+  { key: "website_url", label: "Website address", decimals: "text", hint: "Your website's address. Website sign-ins only work from here." },
+  { key: "google_web_client_id", label: "Google web client ID", decimals: "text", hint: "From Google Cloud → Credentials → Web application. Lets customers sign in with Google on the website." },
   { key: "korapay_fee_bp", label: "Korapay fee (%)", decimals: 2 },
   { key: "google_external_fee_bp", label: "Google fee on Korapay sales (%)", decimals: 2, hint: "Billing-choice service fee from Play Console" },
   { key: "play_package_name", label: "Play package name", decimals: "text", hint: "e.g. com.techfamz.vesmo" },

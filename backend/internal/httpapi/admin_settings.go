@@ -62,8 +62,11 @@ type settingSpec struct {
 }
 
 var (
-	packageRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`)
-	emailish  = func(s string) bool {
+	packageRe        = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`)
+	googleClientIDRe = regexp.MustCompile(`^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$`)
+	// Only Korapay's public key: a secret key (sk_…) must never be stored here.
+	korapayPublicKeyRe = regexp.MustCompile(`^pk_(test|live)_[A-Za-z0-9]+$`)
+	emailish           = func(s string) bool {
 		at := strings.Index(s, "@")
 		return at > 0 && at < len(s)-1 && !strings.ContainsAny(s, " \t")
 	}
@@ -107,6 +110,9 @@ var settingSpecs = map[string]settingSpec{
 	"rtdn_audience":          {col: "rtdn_audience", check: httpsURL},
 	"rtdn_service_account":   {col: "rtdn_service_account", check: emailish},
 	"owner_alert_email":      {col: "owner_alert_email", check: emailish},
+	"website_url":            {col: "website_url", check: publicURL},
+	"google_web_client_id":   {col: "google_web_client_id", check: googleClientIDRe.MatchString},
+	"korapay_public_key":     {col: "korapay_public_key", check: korapayPublicKeyRe.MatchString},
 }
 
 // settingsView is the settings row plus derived fields for the admin.

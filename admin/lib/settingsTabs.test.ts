@@ -4,6 +4,7 @@ import type { SecretItem, Settings } from "./types";
 
 const settings = (over: Partial<Settings> = {}): Settings => ({
   public_api_url: "", owner_alert_email: "", play_package_name: "", rtdn_audience: "", rtdn_service_account: "",
+  website_url: "https://vesmo.techfamz.com", google_web_client_id: "", korapay_public_key: "pk_live_abc",
   korapay_fee_bp: 200, google_external_fee_bp: 1100, play_fee_bp: 1500,
   max_active_orders: 3, cancel_limit_per_hour: 5, low_balance_usd4: 500000, updated_at: "2026-12-09T09:00:00Z",
   ...over,
@@ -25,6 +26,12 @@ describe("tabStatus", () => {
     expect(tabStatus("korapay", secrets("korapay-secret-key"), settings(), false)).toEqual({ tone: "amber", text: "Address missing" });
     expect(tabStatus("korapay", secrets("korapay-secret-key"), settings({ public_api_url: "https://api.vesmo.techfamz.com" }), false))
       .toEqual({ tone: "green", text: "Ready" });
+  });
+
+  it("Korapay: the website's pop-up checkout needs the public key", () => {
+    expect(tabStatus("korapay", secrets("korapay-secret-key"),
+      settings({ public_api_url: "https://api.vesmo.techfamz.com", korapay_public_key: "" }), false))
+      .toEqual({ tone: "amber", text: "Public key missing" });
   });
 
   it("Google Play: not set up, incomplete or ready", () => {
@@ -78,7 +85,9 @@ describe("tabs", () => {
     expect(TABS.map((t) => t.label)).toEqual(["5SIM", "Korapay", "Currencies", "Google Play", "App sign-in", "Email", "Security"]);
     expect(TABS.find((t) => t.id === "currencies")!.blurb)
       .toBe("Prices in your customers' currencies: today's rates, your margin and rounding.");
-    expect(TABS.find((t) => t.id === "korapay")!.fields).toEqual(["public_api_url", "korapay_fee_bp", "google_external_fee_bp"]);
+    expect(TABS.find((t) => t.id === "korapay")!.fields)
+      .toEqual(["korapay_public_key", "public_api_url", "website_url", "korapay_fee_bp", "google_external_fee_bp"]);
+    expect(TABS.find((t) => t.id === "app-sign-in")!.fields).toEqual(["google_web_client_id"]);
     expect(TABS.find((t) => t.id === "email")!.secrets).toEqual(["smtp-host", "smtp-user", "smtp-pass", "smtp-from"]);
   });
 

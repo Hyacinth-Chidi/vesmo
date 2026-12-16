@@ -9,13 +9,13 @@ export const TABS: Tab[] = [
   { id: "5sim", label: "5SIM", blurb: "Where the numbers come from: your API key, the low-balance alert and order limits.",
     secrets: ["fivesim-api-key"], fields: ["low_balance_usd4", "max_active_orders", "cancel_limit_per_hour"] },
   { id: "korapay", label: "Korapay", blurb: "Card and bank-transfer payments for credit packs.",
-    secrets: ["korapay-secret-key"], fields: ["public_api_url", "korapay_fee_bp", "google_external_fee_bp"] },
+    secrets: ["korapay-secret-key"], fields: ["korapay_public_key", "public_api_url", "website_url", "korapay_fee_bp", "google_external_fee_bp"] },
   { id: "currencies", label: "Currencies", blurb: "Prices in your customers' currencies: today's rates, your margin and rounding.",
     secrets: [], fields: [] },
   { id: "google-play", label: "Google Play", blurb: "In-app purchases, Google's fee and purchase notices.",
     secrets: ["google-play-service-account"], fields: ["play_package_name", "play_fee_bp", "rtdn_audience", "rtdn_service_account"] },
-  { id: "app-sign-in", label: "App sign-in", blurb: "Google sign-in and push notifications in the app.",
-    secrets: ["google-client-ids", "firebase-service-account"], fields: [] },
+  { id: "app-sign-in", label: "App sign-in", blurb: "Google sign-in in the app and on the website, and push notifications.",
+    secrets: ["google-client-ids", "firebase-service-account"], fields: ["google_web_client_id"] },
   { id: "email", label: "Email", blurb: "Sending email to customers, and where your alerts go.",
     secrets: ["smtp-host", "smtp-user", "smtp-pass", "smtp-from"], fields: ["owner_alert_email"] },
   { id: "security", label: "Security", blurb: "How you sign in to this panel.", secrets: [], fields: [] },
@@ -43,7 +43,8 @@ export function tabStatus(id: TabId, secrets: SecretItem[], s: Settings, twoStep
       return has("fivesim-api-key") ? { tone: "green", text: "Connected" } : { tone: "amber", text: "Key missing" };
     case "korapay":
       if (!has("korapay-secret-key")) return { tone: "amber", text: "Key missing" };
-      return filled("public_api_url") ? ready : { tone: "amber", text: "Address missing" };
+      if (!filled("public_api_url")) return { tone: "amber", text: "Address missing" };
+      return filled("korapay_public_key") ? ready : { tone: "amber", text: "Public key missing" };
     case "currencies": {
       const stale = currencies.filter((c) => c.stale).length;
       return stale === 0 ? { tone: "green", text: "Up to date" } : { tone: "amber", text: `${stale} stale ${stale === 1 ? "rate" : "rates"}` };
