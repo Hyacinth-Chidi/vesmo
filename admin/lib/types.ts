@@ -65,15 +65,23 @@ export type Pack = {
 
 export type PackWarning = { pack_id: number; method: "korapay" | "play"; net_kobo_per_credit_x100: number };
 
+/** A pack's lowest price that still covers a payment method's fees, in one currency. */
+export type Floor = { pack_id: number; method: "korapay" | "play"; currency: string; floor_minor: number; price_minor: number; below: boolean };
+
 export type Settings = {
-  fx_kobo_per_usd: number; default_markup_bp: number; credit_value_kobo: number; min_price_credits: number;
+  fx_kobo_per_usd: number; default_markup_bp: number; credit_value_kobo: number; credit_value_usd6: number; min_price_credits: number;
   min_success_rate_bp: number; max_active_orders: number; cancel_limit_per_hour: number; low_balance_usd4: number;
   public_api_url: string; play_package_name: string; rtdn_audience: string; rtdn_service_account: string;
   owner_alert_email: string; korapay_fee_bp: number; google_external_fee_bp: number; play_fee_bp: number;
-  updated_at: string; configured: boolean; warnings: PackWarning[]; warning_credits_bought_cheaper?: number;
+  updated_at: string; configured: boolean; warnings: PackWarning[]; floors: Floor[]; warning_credits_bought_cheaper?: number;
 };
 
-export type FXEntry = { fx_kobo_per_usd: number; admin_id: number | null; at: string };
+/** A currency customers can pay in. rate_e4: minor units per $1 × 10⁴. */
+export type CurrencyRow = {
+  code: string; symbol: string; digits: number; enabled: boolean; rate_e4: number; rate_at: string | null;
+  pinned_rate_e4: number | null; margin_bp: number; step_minor: number; min_minor: number; stale: boolean;
+};
+export type Currencies = { currencies: CurrencyRow[]; source: { name: string; url: string } };
 export type Markup = { product: string; markup_bp: number };
 
 export type ServiceItem = {

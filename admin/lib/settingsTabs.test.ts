@@ -54,9 +54,30 @@ describe("tabStatus", () => {
   });
 });
 
+describe("currencies status", () => {
+  const cur = (code: string, stale: boolean) => ({
+    code, symbol: "$", digits: 2, enabled: true, rate_e4: 1, rate_at: null, pinned_rate_e4: null,
+    margin_bp: 500, step_minor: 1, min_minor: 0, stale,
+  });
+
+  it("is up to date when no enabled currency is stale", () => {
+    expect(tabStatus("currencies", secrets(), settings(), false, [cur("NGN", false), cur("USD", false)]))
+      .toEqual({ tone: "green", text: "Up to date" });
+  });
+
+  it("counts stale rates", () => {
+    expect(tabStatus("currencies", secrets(), settings(), false, [cur("NGN", true), cur("USD", false)]))
+      .toEqual({ tone: "amber", text: "1 stale rate" });
+    expect(tabStatus("currencies", secrets(), settings(), false, [cur("NGN", true), cur("KES", true)]))
+      .toEqual({ tone: "amber", text: "2 stale rates" });
+  });
+});
+
 describe("tabs", () => {
-  it("are the six services in order, each owning its fields", () => {
-    expect(TABS.map((t) => t.label)).toEqual(["5SIM", "Korapay", "Google Play", "App sign-in", "Email", "Security"]);
+  it("are the services in order, each owning its fields", () => {
+    expect(TABS.map((t) => t.label)).toEqual(["5SIM", "Korapay", "Currencies", "Google Play", "App sign-in", "Email", "Security"]);
+    expect(TABS.find((t) => t.id === "currencies")!.blurb)
+      .toBe("Prices in your customers' currencies: today's rates, your margin and rounding.");
     expect(TABS.find((t) => t.id === "korapay")!.fields).toEqual(["public_api_url", "korapay_fee_bp", "google_external_fee_bp"]);
     expect(TABS.find((t) => t.id === "email")!.secrets).toEqual(["smtp-host", "smtp-user", "smtp-pass", "smtp-from"]);
   });

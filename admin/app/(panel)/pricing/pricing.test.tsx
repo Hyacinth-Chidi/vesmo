@@ -6,8 +6,8 @@ import { mockFetch } from "@/test/mockFetch";
 import { setSession } from "@/lib/session";
 
 const settings = {
-  fx_kobo_per_usd: 150000, default_markup_bp: 3000, credit_value_kobo: 550, min_price_credits: 10, min_success_rate_bp: 0,
-  warnings: [], configured: true,
+  fx_kobo_per_usd: 150000, default_markup_bp: 3000, credit_value_kobo: 550, credit_value_usd6: 3667, min_price_credits: 10,
+  min_success_rate_bp: 0, floors: [], configured: true,
 };
 
 function setup(extra: Record<string, unknown> = {}) {
@@ -15,7 +15,6 @@ function setup(extra: Record<string, unknown> = {}) {
   return mockFetch({
     "GET /admin/v1/settings": { body: settings },
     "PUT /admin/v1/settings": ({ body }) => ({ body: { ...settings, ...(body as object) } }),
-    "GET /admin/v1/fx-history": { body: { history: [{ fx_kobo_per_usd: 150000, admin_id: 1, at: "2026-12-09T09:00:00Z" }] } },
     "GET /admin/v1/markups": { body: { markups: [{ product: "whatsapp", markup_bp: 4000 }] } },
     "GET /admin/v1/services": ({ query }) => ({
       body: { services: query.get("popular") === "1"
@@ -30,17 +29,37 @@ function setup(extra: Record<string, unknown> = {}) {
 }
 
 describe("pricing", () => {
-  it("pricingSendsOnlyChanged", async () => {
+  it("saves the vCredit value in dollars, and only what changed", async () => {
     const m = setup();
     render(<PricingPage />);
     const u = userEvent.setup();
-    const fx = await screen.findByLabelText("Exchange rate (₦ per $1)");
-    expect(fx).toHaveValue("1500");
-    await u.clear(fx);
-    await u.type(fx, "1,600");
+    const cv = await screen.findByLabelText("vCredit value ($)");
+    expect(cv).toHaveValue("0.003667");
+    await u.clear(cv);
+    await u.type(cv, "$0.003548");
     await u.click(screen.getByRole("button", { name: "Save prices" }));
-    await waitFor(() => expect(m.last("PUT /admin/v1/settings")?.body).toEqual({ fx_kobo_per_usd: 160000 }));
+    await waitFor(() => expect(m.last("PUT /admin/v1/settings")?.body).toEqual({ credit_value_usd6: 3548 }));
     expect(await screen.findByText("Prices updated.")).toBeInTheDocument();
+  });
+
+  it("has no naira exchange rate or rate history", async () => {
+    setup();
+    render(<PricingPage />);
+    await screen.findByLabelText("vCredit value ($)");
+    expect(screen.queryByLabelText(/Exchange rate/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Exchange-rate history")).not.toBeInTheDocument();
+  });
+
+  it("rejects more than 6 decimals in the vCredit value", async () => {
+    const m = setup();
+    render(<PricingPage />);
+    const u = userEvent.setup();
+    const cv = await screen.findByLabelText("vCredit value ($)");
+    await u.clear(cv);
+    await u.type(cv, "0.0035481");
+    await u.click(screen.getByRole("button", { name: "Save prices" }));
+    expect(screen.getByText("Use a number with at most 6 decimals")).toBeInTheDocument();
+    expect(m.last("PUT /admin/v1/settings")).toBeUndefined();
   });
 
   it("pricingRejectsBadPercent", async () => {
@@ -56,12 +75,12 @@ describe("pricing", () => {
   });
 
   it("pricingCreditValueWarning", async () => {
-    setup({ "PUT /admin/v1/settings": { body: { ...settings, credit_value_kobo: 600, warning_credits_bought_cheaper: 700 } } });
+    setup({ "PUT /admin/v1/settings": { body: { ...settings, credit_value_usd6: 4000, warning_credits_bought_cheaper: 700 } } });
     render(<PricingPage />);
     const u = userEvent.setup();
-    const cv = await screen.findByLabelText("Credit value for pricing (₦ per credit)");
+    const cv = await screen.findByLabelText("vCredit value ($)");
     await u.clear(cv);
-    await u.type(cv, "6");
+    await u.type(cv, "0.004");
     await u.click(screen.getByRole("button", { name: "Save prices" }));
     expect(await screen.findByText(/Customers hold 700 credits bought at the old, lower value/)).toBeInTheDocument();
   });

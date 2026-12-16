@@ -3,16 +3,16 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { api, apiBlob, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatBP, formatCredits, formatDate, formatKobo, parseDecimal } from "@/lib/money";
+import { formatBP, formatCredits, parseDecimal, parseUSD6 } from "@/lib/money";
 import { changedFields, initialValues, type FieldSpec } from "@/lib/settingsForm";
-import type { FXEntry, Markup, ServiceItem, Settings } from "@/lib/types";
+import type { Markup, ServiceItem, Settings } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
 import { Button, Card, ErrorBanner, Field, PageHeader } from "@/components/ui";
-import { FormSkeleton, ListSkeleton } from "@/components/Skeleton";
+import { FormSkeleton } from "@/components/Skeleton";
 
 const PRICE_FIELDS: FieldSpec[] = [
-  { key: "fx_kobo_per_usd", label: "Exchange rate (₦ per $1)", decimals: 2, hint: "What one US dollar costs you in naira." },
-  { key: "credit_value_kobo", label: "Credit value for pricing (₦ per credit)", decimals: 2, hint: "Set it at or below your cheapest credit after the biggest pack discount." },
+  { key: "credit_value_usd6", label: "vCredit value ($)", decimals: 6, parse: parseUSD6,
+    hint: "What one vCredit is worth in US dollars when pricing numbers. Set it at or below your cheapest credit after the biggest pack discount." },
   { key: "default_markup_bp", label: "Default markup (%)", decimals: 2 },
   { key: "min_price_credits", label: "Minimum price (credits)", decimals: 0 },
   { key: "min_success_rate_bp", label: "Minimum success rate (%)", decimals: 2, hint: "Countries below this are hidden. 0 shows everything." },
@@ -66,22 +66,6 @@ function PricesForm({ s, onSaved }: { s: Settings; onSaved: (n: Settings) => voi
   );
 }
 
-function FXHistory({ version }: { version: number }) {
-  const { data } = useApi<{ history: FXEntry[] }>(`/fx-history?limit=20&v=${version}`);
-  return (
-    <Card>
-      <h2 className="mb-2 font-semibold">Exchange-rate history</h2>
-      {!data ? <ListSkeleton rows={3} columns={3} /> : data.history.length === 0 ? <p className="text-sm text-[var(--muted)]">No changes yet.</p> : (
-        <ul className="space-y-1 text-sm">
-          {data.history.map((h, i) => (
-            <li key={i} className="flex justify-between gap-3"><span>{formatKobo(h.fx_kobo_per_usd)} per $1</span><span className="text-[var(--muted)]">{formatDate(h.at)}</span></li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
 function ServiceSearch({ label, onPick, action }: { label: string; onPick: (s: ServiceItem) => void; action: (s: ServiceItem) => string }) {
   const [text, setText] = useState("");
   const [query, setQuery] = useState<string | null>(null);
@@ -107,7 +91,7 @@ function ServiceSearch({ label, onPick, action }: { label: string; onPick: (s: S
   );
 }
 
-function Markups({ onChange }: { onChange: () => void }) {
+function Markups() {
   const { data, error, reload } = useApi<{ markups: Markup[] }>("/markups");
   const [adding, setAdding] = useState<ServiceItem | null>(null);
   const [value, setValue] = useState("");
@@ -127,7 +111,6 @@ function Markups({ onChange }: { onChange: () => void }) {
       setAdding(null);
       setValue("");
       reload();
-      onChange();
     } catch (e) {
       setErr((e as ApiError).message);
     } finally {
@@ -146,7 +129,7 @@ function Markups({ onChange }: { onChange: () => void }) {
             <span>{m.product} — {formatBP(m.markup_bp)}</span>
             <ConfirmAction label="Remove" title={`Remove the markup for ${m.product}?`} confirmLabel="Remove"
               body="This service goes back to the default markup."
-              onConfirm={async () => { await api(`/markups/${encodeURIComponent(m.product)}`, { method: "DELETE" }); reload(); onChange(); }} />
+              onConfirm={async () => { await api(`/markups/${encodeURIComponent(m.product)}`, { method: "DELETE" }); reload(); }} />
           </li>
         ))}
         {data && data.markups.length === 0 && <li className="text-[var(--muted)]">None — every service uses the default.</li>}
@@ -323,16 +306,14 @@ function Logos() {
 
 export default function PricingPage() {
   const { data, error, loading, reload } = useApi<Settings>("/settings");
-  const [version, setVersion] = useState(0);
   return (
     <>
       <PageHeader title="Pricing" />
       <ErrorBanner error={error} onRetry={reload} />
       {!data ? loading && <FormSkeleton fields={3} /> : (
         <div className="grid gap-4 lg:grid-cols-2">
-          <PricesForm s={data} onSaved={() => { reload(); setVersion((v) => v + 1); }} />
-          <FXHistory version={version} />
-          <Markups onChange={() => setVersion((v) => v + 1)} />
+          <PricesForm s={data} onSaved={reload} />
+          <Markups />
           <Popular />
           <Logos />
         </div>

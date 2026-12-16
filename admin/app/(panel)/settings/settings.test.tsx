@@ -27,6 +27,12 @@ function setup(extra: Record<string, unknown> = {}) {
     "GET /admin/v1/secrets": { body: { secrets } },
     "PUT /admin/v1/secrets/korapay-secret-key": { body: { name: "korapay-secret-key", set: true } },
     "GET /admin/v1/me": { body: { id: 1, email: "owner@x.io", two_step: false } },
+    "GET /admin/v1/currencies": { body: { currencies: [
+      { code: "NGN", symbol: "₦", digits: 2, enabled: true, rate_e4: 1_500_000_000, rate_at: new Date().toISOString(), pinned_rate_e4: null,
+        margin_bp: 500, step_minor: 5000, min_minor: 10000, stale: false },
+      { code: "KES", symbol: "KSh", digits: 2, enabled: true, rate_e4: 129_500_000, rate_at: "2026-12-01T00:00:00Z", pinned_rate_e4: null,
+        margin_bp: 500, step_minor: 500, min_minor: 0, stale: true },
+    ], source: { name: "ExchangeRate-API", url: "https://www.exchangerate-api.com" } } },
     ...extra,
   });
 }
@@ -54,6 +60,7 @@ describe("settings", () => {
     expect(await screen.findByRole("tab", { name: "5SIM, Connected" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Korapay, Key missing" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Email, Not set up" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Currencies, 1 stale rate" })).toBeInTheDocument();
     expect(await screen.findByRole("tab", { name: "Security, Two-step off" })).toBeInTheDocument();
   });
 
@@ -67,6 +74,15 @@ describe("settings", () => {
     expect(screen.getByLabelText("Korapay fee (%)")).toBeInTheDocument();
     expect(screen.getByLabelText("Google fee on Korapay sales (%)")).toBeInTheDocument();
     expect(screen.queryByText("5SIM API key")).not.toBeInTheDocument();
+  });
+
+  it("has the currencies under Currencies", async () => {
+    setup();
+    render(<SettingsPage />);
+    const u = userEvent.setup();
+    await u.click(await tab(/^Currencies/));
+    expect(await screen.findByRole("switch", { name: "Sell in KES" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Rates by ExchangeRate-API" })).toBeInTheDocument();
   });
 
   it("has the two-step sign-in section under Security", async () => {

@@ -1,8 +1,10 @@
 import { parseDecimal, toInput } from "./money";
 import type { Settings } from "./types";
 
-/** decimals: digits after the point for integer-unit numbers (0 = whole), or "text". */
-export type FieldSpec = { key: keyof Settings; label: string; decimals: number | "text"; hint?: string };
+/** decimals: digits after the point for integer-unit numbers (0 = whole), or "text". parse overrides the plain decimal parser. */
+export type FieldSpec = { key: keyof Settings; label: string; decimals: number | "text"; hint?: string; parse?: (s: string) => number | null };
+
+const safe = (v: bigint | null) => (v === null || v > BigInt(Number.MAX_SAFE_INTEGER) ? null : Number(v));
 
 function badNumber(decimals: number) {
   return decimals === 0 ? "Use a whole number" : `Use a number with at most ${decimals} decimals`;
@@ -25,12 +27,12 @@ export function changedFields(specs: FieldSpec[], values: Record<string, string>
       if (t !== (current[f.key] ?? "")) out[f.key as string] = t;
       continue;
     }
-    const v = parseDecimal(raw, f.decimals);
-    if (v === null || v > BigInt(Number.MAX_SAFE_INTEGER)) {
+    const v = f.parse ? f.parse(raw) : safe(parseDecimal(raw, f.decimals));
+    if (v === null) {
       errors[f.key as string] = badNumber(f.decimals);
       continue;
     }
-    if (Number(v) !== current[f.key]) out[f.key as string] = Number(v);
+    if (v !== current[f.key]) out[f.key as string] = v;
   }
   return { out, errors };
 }

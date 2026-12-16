@@ -2,15 +2,16 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CreditCard, LogIn, Mail, Play, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { Banknote, CreditCard, LogIn, Mail, Play, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
 import { formatDate, formatUSD4 } from "@/lib/money";
 import type { FieldSpec } from "@/lib/settingsForm";
-import type { AdminMe, SecretItem, Settings } from "@/lib/types";
+import type { AdminMe, Currencies, SecretItem, Settings } from "@/lib/types";
 import { TABS, tabFromQuery, tabStatus, type TabId, type TabStatus } from "@/lib/settingsTabs";
 import { FormSkeleton } from "@/components/Skeleton";
 import ConfirmAction from "@/components/ConfirmAction";
+import CurrenciesSection from "@/components/CurrenciesSection";
 import SettingsSection from "@/components/SettingsSection";
 import TwoStepSection from "@/components/TwoStepSection";
 import { Button, ErrorBanner, PageHeader } from "@/components/ui";
@@ -44,7 +45,7 @@ const FIELD_SPECS: Partial<Record<keyof Settings, FieldSpec>> = Object.fromEntri
 ] as FieldSpec[]).map((f) => [f.key, f]));
 
 const TAB_ICONS: Record<TabId, LucideIcon> = {
-  "5sim": Smartphone, korapay: CreditCard, "google-play": Play, "app-sign-in": LogIn, email: Mail, security: ShieldCheck,
+  "5sim": Smartphone, korapay: CreditCard, currencies: Banknote, "google-play": Play, "app-sign-in": LogIn, email: Mail, security: ShieldCheck,
 };
 
 const DOT: Record<TabStatus["tone"], string> = { green: "bg-[var(--green)]", amber: "bg-[var(--amber)]", grey: "bg-[#555]" };
@@ -139,10 +140,14 @@ function SettingsTabs() {
   const settings = useApi<Settings>("/settings");
   const secrets = useApi<{ secrets: SecretItem[] }>("/secrets");
   const me = useApi<AdminMe>("/me");
+  const cur = useApi<Currencies>("/currencies");
   const s = settings.data;
   const list = secrets.data?.secrets;
-  const status = (id: TabId): TabStatus | null =>
-    s && list && me.data ? tabStatus(id, list, s, me.data.two_step) : null;
+  const status = (id: TabId): TabStatus | null => {
+    if (!s || !list || !me.data) return null;
+    if (id === "currencies" && !cur.data) return null;
+    return tabStatus(id, list, s, me.data.two_step, cur.data?.currencies);
+  };
   const tab = TABS.find((t) => t.id === active)!;
   const Icon = TAB_ICONS[tab.id];
   const st = status(tab.id);
@@ -186,6 +191,8 @@ function SettingsTabs() {
 
         {tab.id === "security" ? (
           <div className="mt-5"><TwoStepSection /></div>
+        ) : tab.id === "currencies" ? (
+          <div className="mt-5"><CurrenciesSection /></div>
         ) : (
           <>
             {tab.secrets.length > 0 && (

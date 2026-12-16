@@ -22,6 +22,12 @@ export const parseNairaToKobo = (s: string) => toSafe(parseDecimal(s, 2));
 export const parsePercentToBP = (s: string) => toSafe(parseDecimal(s, 2));
 export const parseUSDToUSD4 = (s: string) => toSafe(parseDecimal(s, 4));
 
+/** parseMinor("680.5", 2) → 68050: an amount typed in a currency's major units. */
+export const parseMinor = (s: string, digits: number) => toSafe(parseDecimal(s, digits));
+
+/** parseUSD6("$0.003548") → 3548: millionths of a dollar; a leading "$" is allowed. */
+export const parseUSD6 = (s: string) => toSafe(parseDecimal(s.trim().replace(/^\$\s*/, ""), 6));
+
 function groupThousands(n: bigint): string {
   return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
@@ -45,6 +51,32 @@ export const formatUSD = (u: number) => fixed(Math.round(u / 100), 2, "$");
 
 /** 12000 → "$1.2000" */
 export const formatUSD4 = (u: number) => fixed(u, 4, "$");
+
+/** 12405000 → "$1,240.50": a USD4 amount to the cent, for reports. */
+export const formatUSD4Money = (u: number) => formatUSD(u);
+
+export type MoneyStyle = { symbol: string; digits: number };
+
+/** 68050 KSh → "KSh 680.50", 3150 CFA → "CFA 3,150": minor units in a currency's own style. */
+export function formatMinor(minor: number, { symbol, digits }: MoneyStyle): string {
+  const spaced = symbol.length > 1 || /\p{L}/u.test(symbol);
+  return fixed(minor, digits, spaced ? `${symbol} ` : symbol);
+}
+
+/** A rough naira figure for a USD4 amount: "≈ ₦1.9m", "≈ ₦640k", "≈ ₦980"; "" without a naira rate. */
+export function formatNGNApprox(usd4: number, ngnRateE4: number): string {
+  if (ngnRateE4 <= 0) return "";
+  const neg = usd4 < 0;
+  // naira = usd4/10⁴ dollars × rate/10⁴ kobo per dollar ÷ 100, rounded half up.
+  const n = (BigInt(Math.abs(usd4)) * BigInt(ngnRateE4) + 5_000_000_000n) / 10_000_000_000n;
+  const sign = neg && n > 0n ? "-" : "";
+  if (n < 1000n) return `≈ ${sign}₦${n}`;
+  const k = (n + 500n) / 1000n;
+  if (k < 1000n) return `≈ ${sign}₦${k}k`;
+  const tenths = (n + 50_000n) / 100_000n;
+  const frac = tenths % 10n;
+  return `≈ ${sign}₦${groupThousands(tenths / 10n)}${frac ? "." + frac : ""}m`;
+}
 
 /** 1 → "1 credit", 1234 → "1,234 credits" */
 /** -400 → "-400", 12500 → "12,500" (the number beside a V coin). */

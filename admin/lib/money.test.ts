@@ -61,3 +61,42 @@ describe("toInput", () => {
     expect(toInput(12345, 4)).toBe("1.2345");
   });
 });
+
+describe("money in any currency", () => {
+  it("formats minor units with the currency's symbol and digits", async () => {
+    const { formatMinor } = await import("./money");
+    expect(formatMinor(300050, { symbol: "₦", digits: 2 })).toBe("₦3,000.50");
+    expect(formatMinor(68050, { symbol: "KSh", digits: 2 })).toBe("KSh 680.50");
+    expect(formatMinor(3150, { symbol: "CFA", digits: 0 })).toBe("CFA 3,150");
+    expect(formatMinor(499, { symbol: "$", digits: 2 })).toBe("$4.99");
+    expect(formatMinor(-500, { symbol: "R", digits: 2 })).toBe("-R 5.00");
+  });
+
+  it("formats dollars to the cent from USD4", async () => {
+    const { formatUSD4Money } = await import("./money");
+    expect(formatUSD4Money(12405000)).toBe("$1,240.50");
+    expect(formatUSD4Money(12345)).toBe("$1.23");
+    expect(formatUSD4Money(0)).toBe("$0.00");
+  });
+
+  it("shows a rough naira equivalent", async () => {
+    const { formatNGNApprox } = await import("./money");
+    const rate = 1_500_000_000; // ₦1,500 per $1
+    expect(formatNGNApprox(12_666_700, rate)).toBe("≈ ₦1.9m");
+    expect(formatNGNApprox(4_266_700, rate)).toBe("≈ ₦640k");
+    expect(formatNGNApprox(6_533, rate)).toBe("≈ ₦980");
+    expect(formatNGNApprox(13_333_400, rate)).toBe("≈ ₦2m");
+    expect(formatNGNApprox(-4_266_700, rate)).toBe("≈ -₦640k");
+    expect(formatNGNApprox(4_266_700, 0)).toBe("");
+  });
+
+  it("parses minor units and millionths of a dollar", async () => {
+    const { parseMinor, parseUSD6 } = await import("./money");
+    expect(parseMinor("680.5", 2)).toBe(68050);
+    expect(parseMinor("3,150", 0)).toBe(3150);
+    expect(parseMinor("3150.5", 0)).toBeNull();
+    expect(parseUSD6("$0.003548")).toBe(3548);
+    expect(parseUSD6("0.003548")).toBe(3548);
+    expect(parseUSD6("0.0035481")).toBeNull();
+  });
+});
