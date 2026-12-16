@@ -1,0 +1,45 @@
+// Prices in the visitor's currency. The site can't read a SIM card, so the
+// browser's time zone stands in for the country: only the countries Korapay
+// collects in map to themselves, everyone else gets US dollars (ZZ).
+
+const ZONES: Record<string, string> = {
+  "Africa/Lagos": "NG",
+  "Africa/Nairobi": "KE",
+  "Africa/Accra": "GH",
+  "Africa/Johannesburg": "ZA",
+  "Africa/Abidjan": "CI",
+  "Africa/Douala": "CM",
+  "Africa/Cairo": "EG",
+  "Africa/Dar_es_Salaam": "TZ",
+};
+
+/** "Africa/Nairobi" → "KE"; any other zone → "ZZ" (priced in US dollars). */
+export function countryFromTimeZone(tz: string): string {
+  return ZONES[tz] ?? "ZZ";
+}
+
+/** The browser's time zone, or "" when it won't say. */
+export function visitorTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export type MoneyStyle = { symbol: string; digits: number };
+
+const group = new Intl.NumberFormat("en-US");
+
+/** An amount in the currency's smallest unit, integers only: 300000 ₦ → "₦3,000",
+ *  68000 KSh → "KSh 680", 499 $ → "$4.99". Symbols longer than one character,
+ *  or a letter, get a space. */
+export function formatMinor(minor: number, c: MoneyStyle): string {
+  const unit = 10 ** c.digits;
+  const abs = Math.abs(minor);
+  const frac = abs % unit;
+  const whole = group.format((abs - frac) / unit);
+  const num = frac === 0 ? whole : `${whole}.${String(frac).padStart(c.digits, "0")}`;
+  const spaced = [...c.symbol].length > 1 || /[A-Za-z]/.test(c.symbol);
+  return `${minor < 0 ? "-" : ""}${c.symbol}${spaced ? " " : ""}${num}`;
+}

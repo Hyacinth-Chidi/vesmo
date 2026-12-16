@@ -43,7 +43,7 @@ export default function Hero() {
         <dl className="facts">
           <div><dt className="num">1,600+</dt><dd>apps</dd></div>
           <div><dt className="num">150+</dt><dd>countries</dd></div>
-          <div><dt className="num">₦</dt><dd>pay in naira</dd></div>
+          <div><dt className="num">Local</dt><dd>pay in your currency</dd></div>
         </dl>
       </div>
       <Stage />

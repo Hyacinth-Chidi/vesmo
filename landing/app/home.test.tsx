@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import Home from "./page";
+import { metadata } from "./layout";
 import PlayButton from "@/components/PlayButton";
 import { mockFetch } from "@/test/mockFetch";
 
@@ -37,7 +38,24 @@ describe("home", () => {
   it("answers questions in expandable items", () => {
     mockFetch({});
     render(<Home />);
-    expect(screen.getByText("Can I get my vCredits back as naira?").closest("details")).not.toBeNull();
+    expect(screen.getByText("Can I get my vCredits back as cash?").closest("details")).not.toBeNull();
+    expect(screen.queryByText(/as naira/)).toBeNull();
+  });
+
+  it("describes Vesmo to search engines without tying it to one currency", () => {
+    expect(metadata.description).toBe(
+      "Get SMS verification codes for WhatsApp, Telegram and 1,600 more apps. Pay in your own currency; if no code comes, your vCredits come back.");
+  });
+
+  it("speaks to customers in every country, not only Nigeria", () => {
+    mockFetch({});
+    render(<Home />);
+    expect(screen.getByText("Local")).toBeInTheDocument();
+    expect(screen.getByText("pay in your currency")).toBeInTheDocument();
+    expect(screen.queryByText("pay in naira")).toBeNull();
+    expect(screen.getByText(
+      "Open the Wallet tab and buy a vCredit pack through Korapay, by card, bank transfer or mobile money depending on your country. " +
+      "Prices are in your local currency where Korapay supports it, otherwise in US dollars.")).toBeInTheDocument();
   });
 });
 

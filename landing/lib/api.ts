@@ -2,7 +2,11 @@
 // production and by Next in development). Failures return null: the site
 // simply leaves that block out.
 
-export type Pack = { id: number; name: string; credits: number; badge: string; korapay_kobo: number };
+/** A pack priced in the list's currency, in its smallest unit (kobo, cents…). */
+export type Pack = { id: number; name: string; credits: number; badge: string; price_minor: number };
+export type PackCurrency = { code: string; symbol: string; digits: number };
+/** No currency: top-ups aren't sold to that country, so the site shows no packs. */
+export type PackList = { currency: PackCurrency | null; packs: Pack[] };
 export type Service = { slug: string; name: string; from_credits: number | null; in_stock: boolean; country_count: number };
 
 async function get<T>(path: string): Promise<T | null> {
@@ -15,8 +19,9 @@ async function get<T>(path: string): Promise<T | null> {
   }
 }
 
-export async function getPacks(): Promise<Pack[] | null> {
-  return (await get<{ packs: Pack[] }>("/v1/packs"))?.packs ?? null;
+/** Packs priced for a two-letter country ("ZZ" for US dollars). */
+export async function getPacks(country: string): Promise<PackList | null> {
+  return get<PackList>("/v1/packs?country=" + encodeURIComponent(country));
 }
 
 export async function getPopular(): Promise<Service[] | null> {
@@ -27,6 +32,3 @@ export async function getPopular(): Promise<Service[] | null> {
 const group = new Intl.NumberFormat("en-NG");
 /** 1240 → "1,240". */
 export const digits = (n: number) => group.format(n);
-/** 300000 kobo → "₦3,000"; keeps kobo when there are any. */
-export const naira = (kobo: number) =>
-  "₦" + (kobo % 100 === 0 ? group.format(kobo / 100) : new Intl.NumberFormat("en-NG", { minimumFractionDigits: 2 }).format(kobo / 100));

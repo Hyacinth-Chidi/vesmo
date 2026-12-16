@@ -9,8 +9,8 @@ import PricesSection from "@/components/PricesSection";
 const faq = [
   { q: "Can I use the number again later?", a: "No. Each number is for one sign-up and works for a short time, usually 15 to 20 minutes. When you need another code, buy a new number." },
   { q: "What if the app says the number is already used?", a: "Before a code arrives, tap “Number already used” on the number screen. Your vCredits come back straight away." },
-  { q: "How do I pay?", a: "Open the Wallet tab and buy a vCredit pack with your card or a bank transfer through Korapay. Prices are in naira." },
-  { q: "Can I get my vCredits back as naira?", a: "No. vCredits are for buying numbers in Vesmo and can't be exchanged for money. If a code doesn't arrive, the vCredits for that number come back automatically." },
+  { q: "How do I pay?", a: "Open the Wallet tab and buy a vCredit pack through Korapay, by card, bank transfer or mobile money depending on your country. Prices are in your local currency where Korapay supports it, otherwise in US dollars." },
+  { q: "Can I get my vCredits back as cash?", a: "No. vCredits are for buying numbers in Vesmo and can't be exchanged for money. If a code doesn't arrive, the vCredits for that number come back automatically." },
   { q: "How do I delete my account?", a: "In the app, open Account and tap Delete account. The Delete account page explains what we erase and what the law makes us keep." },
 ];
 
