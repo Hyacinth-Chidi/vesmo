@@ -29,6 +29,29 @@ export async function getPopular(): Promise<Service[] | null> {
   return s ? s.filter((x) => x.in_stock && x.from_credits !== null) : null;
 }
 
+/** A country an app is sold in, priced live. */
+export type LiveCountry = { slug: string; name: string; iso: string; prefix: string; credits: number; success_rate: number | null; in_stock: boolean };
+/** An app sold in a country, priced live. */
+export type LiveService = { slug: string; name: string; credits: number; in_stock: boolean; success_rate: number | null };
+
+const enc = encodeURIComponent;
+
+/** An app's countries, cheapest first (in stock before out of stock). */
+export async function getCountriesFor(service: string): Promise<LiveCountry[] | null> {
+  return (await get<{ countries: LiveCountry[] }>(`/v1/catalog/services/${enc(service)}/countries?sort=price`))?.countries ?? null;
+}
+
+/** The apps sold in a country. */
+export async function getServicesIn(country: string, q = ""): Promise<LiveService[] | null> {
+  const query = q ? `?q=${enc(q)}` : "";
+  return (await get<{ services: LiveService[] }>(`/v1/catalog/countries/${enc(country)}/services${query}`))?.services ?? null;
+}
+
+/** Apps whose name matches q, from the whole catalog. */
+export async function searchServices(q: string): Promise<Service[] | null> {
+  return (await get<{ services: Service[] }>(`/v1/catalog/services?q=${enc(q)}&limit=20`))?.services ?? null;
+}
+
 const group = new Intl.NumberFormat("en-NG");
 /** 1240 → "1,240". */
 export const digits = (n: number) => group.format(n);
