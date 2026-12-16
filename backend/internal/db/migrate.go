@@ -30,6 +30,22 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	return nil
 }
 
+// MigrateTo applies pending migrations up to and including version. Tests
+// use it to seed data the way an older release left it.
+func MigrateTo(ctx context.Context, pool *pgxpool.Pool, version int64) error {
+	sqlDB := stdlib.OpenDBFromPool(pool)
+	defer sqlDB.Close()
+
+	provider, err := goose.NewProvider(goose.DialectPostgres, sqlDB, mustSub())
+	if err != nil {
+		return fmt.Errorf("db: migrate provider: %w", err)
+	}
+	if _, err := provider.UpTo(ctx, version); err != nil {
+		return fmt.Errorf("db: migrate up to %d: %w", version, err)
+	}
+	return nil
+}
+
 func mustSub() fs.FS {
 	sub, err := fs.Sub(migrationsFS, "migrations")
 	if err != nil {

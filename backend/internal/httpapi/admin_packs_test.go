@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"context"
 	"strconv"
 	"testing"
 )
@@ -12,6 +13,11 @@ func packBody(name string, credits, kobo int64) map[string]any {
 func TestAdminCreatePackWithWarning(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
+	// The switch-over sets Google's external fee to 0; with 11% back on, this
+	// price no longer covers the fees.
+	if _, err := e.pool.Exec(context.Background(), `UPDATE settings SET google_external_fee_bp = 1100`); err != nil {
+		t.Fatal(err)
+	}
 	r := e.do(t, "POST", "/admin/v1/packs", tok, packBody("Starter", 500, 300000))
 	if r.status != 201 {
 		t.Fatalf("create = %d %v", r.status, r.body)

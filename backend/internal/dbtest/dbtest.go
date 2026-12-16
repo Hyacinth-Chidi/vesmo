@@ -17,6 +17,31 @@ import (
 // New returns a pool whose search_path is a fresh migrated schema, dropped on cleanup.
 func New(t *testing.T) *pgxpool.Pool {
 	t.Helper()
+	pool := open(t)
+	if err := db.Migrate(context.Background(), pool); err != nil {
+		t.Fatalf("dbtest: migrate: %v", err)
+	}
+	return pool
+}
+
+// NewAt is New migrated only up to version, so a test can seed data the way
+// an older release left it. Call the returned func to apply the rest.
+func NewAt(t *testing.T, version int64) (*pgxpool.Pool, func()) {
+	t.Helper()
+	pool := open(t)
+	if err := db.MigrateTo(context.Background(), pool, version); err != nil {
+		t.Fatalf("dbtest: migrate to %d: %v", version, err)
+	}
+	return pool, func() {
+		t.Helper()
+		if err := db.Migrate(context.Background(), pool); err != nil {
+			t.Fatalf("dbtest: migrate the rest: %v", err)
+		}
+	}
+}
+
+func open(t *testing.T) *pgxpool.Pool {
+	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
 		t.Skip("TEST_DATABASE_URL not set")
@@ -67,10 +92,6 @@ func New(t *testing.T) *pgxpool.Pool {
 	pool, err = pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatalf("dbtest: pool: %v", err)
-	}
-
-	if err := db.Migrate(ctx, pool); err != nil {
-		t.Fatalf("dbtest: migrate: %v", err)
 	}
 	return pool
 }
