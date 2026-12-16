@@ -131,6 +131,32 @@ export async function logout(): Promise<void> {
   endSession();
 }
 
+/**
+ * Posts to a sign-in endpoint (log in, register, Google, password reset). It
+ * never tries a refresh: a 401 here means wrong details, not an expired session.
+ */
+export async function publicPost<T>(path: string, body: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { ...webHeaders, Accept: "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "network", NETWORK_MESSAGE);
+  }
+  if (!res.ok) throw await errorFrom(res);
+  const text = res.status === 204 ? "" : await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** The message to show for any failure. */
+export function messageOf(e: unknown): string {
+  return e instanceof ApiError ? e.message : "Something went wrong. Try again.";
+}
+
 /** Calls the API as the signed-in customer, renewing the access token once if it has expired. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const send = async () => {
