@@ -3,6 +3,7 @@ package currency
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 func ngn() Currency {
@@ -121,5 +122,27 @@ func TestFromUSDCents(t *testing.T) {
 	// Rounds up: 1 cent at KSh 129.50 = 129.5 KES cents → 130.
 	if got := FromUSDCents(1, 129_500_000); got != 130 {
 		t.Fatalf("FromUSDCents = %d; want 130", got)
+	}
+}
+
+func TestStale(t *testing.T) {
+	now := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+	old, fresh := now.Add(-73*time.Hour), now.Add(-time.Hour)
+	pin := int64(1)
+	cases := []struct {
+		c    Currency
+		want bool
+	}{
+		{Currency{Code: "KES", Enabled: true, RateAt: &old}, true},
+		{Currency{Code: "KES", Enabled: true}, true}, // never had a rate
+		{Currency{Code: "KES", Enabled: true, RateAt: &fresh}, false},
+		{Currency{Code: "KES", Enabled: false, RateAt: &old}, false},
+		{Currency{Code: "KES", Enabled: true, RateAt: &old, PinnedRateE4: &pin}, false},
+		{Currency{Code: "USD", Enabled: true}, false},
+	}
+	for i, tc := range cases {
+		if got := tc.c.Stale(now); got != tc.want {
+			t.Errorf("case %d: Stale = %v, want %v", i, got, tc.want)
+		}
 	}
 }

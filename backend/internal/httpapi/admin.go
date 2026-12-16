@@ -36,6 +36,7 @@ func (a *api) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /admin/v1/services/{slug}/logo", a.adminAuthed(a.adminPutLogo))
 	mux.HandleFunc("DELETE /admin/v1/services/{slug}/logo", a.adminAuthed(a.adminDeleteLogo))
 	a.adminSettingsRoutes(mux)
+	a.adminCurrencyRoutes(mux)
 	a.adminOpsRoutes(mux)
 	a.adminPeopleRoutes(mux)
 	a.adminMoneyRoutes(mux)

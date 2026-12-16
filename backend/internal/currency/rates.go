@@ -132,8 +132,7 @@ func UpdateRates(ctx context.Context, q db.Querier, f Feed, now time.Time, alert
 
 	for code, c := range cs {
 		key := "rate-stale:" + code
-		stale := code != "USD" && c.Enabled && c.PinnedRateE4 == nil && (c.RateAt == nil || now.Sub(*c.RateAt) > StaleAfter)
-		if !stale {
+		if !c.Stale(now) {
 			if err := notify.ResolveKey(ctx, q, key); err != nil {
 				return err
 			}

@@ -42,6 +42,12 @@ func (c Currency) Rate() int64 {
 	return c.RateE4
 }
 
+// Stale reports whether c is on sale on a feed rate that is missing or older
+// than StaleAfter. Pinned rates and dollars never go stale.
+func (c Currency) Stale(now time.Time) bool {
+	return c.Code != "USD" && c.Enabled && c.PinnedRateE4 == nil && (c.RateAt == nil || now.Sub(*c.RateAt) > StaleAfter)
+}
+
 // Style is how amounts in a currency are written.
 type Style struct {
 	Symbol string
