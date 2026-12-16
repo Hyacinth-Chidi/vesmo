@@ -389,6 +389,11 @@ func TestPublicPacks(t *testing.T) {
 	if _, err := e.pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, active) VALUES ('Old', 100, 100000, false)`); err != nil {
 		t.Fatal(err)
 	}
+	// Priced as the switch-over left them: naira pinned, a fixed naira price each.
+	if _, err := e.pool.Exec(ctx, `UPDATE currencies SET pinned_rate_e4=1500000000 WHERE code='NGN';
+		INSERT INTO pack_prices (pack_id, currency, fixed_minor) SELECT id, 'NGN', korapay_kobo FROM packs`); err != nil {
+		t.Fatal(err)
+	}
 	r := e.do(t, "GET", "/v1/packs", "", nil)
 	list, _ := r.body["packs"].([]any)
 	if r.status != 200 || len(list) != 2 {

@@ -15,8 +15,8 @@ import (
 	"vesmo/internal/admin"
 	"vesmo/internal/auth"
 	"vesmo/internal/catalog"
-	"vesmo/internal/legal"
 	"vesmo/internal/ledger"
+	"vesmo/internal/legal"
 	"vesmo/internal/logos"
 	"vesmo/internal/mail"
 	"vesmo/internal/orders"
@@ -275,6 +275,10 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusForbidden, "blocked", "This account is blocked.", nil)
 	case errors.Is(err, payments.ErrNotFound), errors.Is(err, payments.ErrPackNotFound):
 		writeError(w, http.StatusNotFound, "not_found", "Not found.", nil)
+	case errors.Is(err, payments.ErrPriceChanged):
+		writeError(w, http.StatusConflict, "price_changed", "Prices just updated.", nil)
+	case errors.Is(err, payments.ErrCurrencyUnavailable):
+		writeError(w, http.StatusUnprocessableEntity, "currency_unavailable", "Top-ups aren't available in your country yet.", nil)
 	case errors.Is(err, payments.ErrTooManyStarts):
 		writeError(w, http.StatusTooManyRequests, "too_many_attempts", "Too many payments started. Try again later.", nil)
 	case errors.Is(err, payments.ErrPurchaseMismatch):

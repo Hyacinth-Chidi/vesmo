@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"vesmo/internal/currency"
 	"vesmo/internal/payments"
 )
 
@@ -19,34 +20,73 @@ type playPrice struct {
 }
 
 type packJSON struct {
-	ID          int64      `json:"id"`
-	Name        string     `json:"name"`
-	Credits     int64      `json:"credits"`
-	Badge       string     `json:"badge"`
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Credits    int64  `json:"credits"`
+	Badge      string `json:"badge"`
+	PriceMinor int64  `json:"price_minor"` // in the response's currency
+	// KorapayKobo is today's naira price, for installed apps that predate
+	// currencies; 0 when the pack isn't sold in naira.
 	KorapayKobo int64      `json:"korapay_kobo"`
 	Play        *playPrice `json:"play"`
 }
 
-func toPackJSON(p payments.Pack) packJSON {
-	j := packJSON{ID: p.ID, Name: p.Name, Credits: int64(p.Credits), Badge: p.Badge, KorapayKobo: int64(p.KorapayKobo)}
-	if p.PlayProductID != nil && p.PlayKobo != nil {
-		j.Play = &playPrice{ProductID: *p.PlayProductID, Kobo: int64(*p.PlayKobo)}
-	}
-	return j
+type currencyJSON struct {
+	Code   string `json:"code"`
+	Symbol string `json:"symbol"`
+	Digits int    `json:"digits"`
 }
 
-// packs lists the credit packs on sale (public).
+// packs lists the credit packs on sale (public), priced in the currency of
+// ?country= (two letters; missing means NG): the country's own currency when
+// it's switched on, else US dollars. With neither, currency is null and the
+// list is empty. Packs without a price in that currency are left out.
 func (a *api) packs(w http.ResponseWriter, r *http.Request) {
+	country := strings.TrimSpace(r.URL.Query().Get("country"))
+	if country == "" {
+		country = "NG"
+	}
+	cs, err := currency.Load(r.Context(), a.DB)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	out := []packJSON{}
+	c, ok := currency.ForCountry(country, cs)
+	if !ok || c.Rate() <= 0 {
+		writeJSON(w, http.StatusOK, map[string]any{"currency": nil, "packs": out})
+		return
+	}
 	list, err := payments.ActivePacks(r.Context(), a.DB)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	out := make([]packJSON, 0, len(list))
+	ngn, ngnOK := cs["NGN"]
 	for _, p := range list {
-		out = append(out, toPackJSON(p))
+		price, err := payments.PackPrice(p, c)
+		if errors.Is(err, payments.ErrNoPrice) || errors.Is(err, currency.ErrNoRate) {
+			continue
+		}
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		j := packJSON{ID: p.ID, Name: p.Name, Credits: int64(p.Credits), Badge: p.Badge, PriceMinor: price}
+		if ngnOK && ngn.Enabled {
+			if k, err := payments.PackPrice(p, ngn); err == nil {
+				j.KorapayKobo = k
+			}
+		}
+		if p.PlayProductID != nil && p.PlayKobo != nil {
+			j.Play = &playPrice{ProductID: *p.PlayProductID, Kobo: int64(*p.PlayKobo)}
+		}
+		out = append(out, j)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"packs": out})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"currency": currencyJSON{Code: c.Code, Symbol: c.Symbol, Digits: c.Digits},
+		"packs":    out,
+	})
 }
 
 type paymentJSON struct {
@@ -86,14 +126,18 @@ func (a *api) startKorapay(w http.ResponseWriter, r *http.Request) {
 	if !a.paymentsReady(w) {
 		return
 	}
+	// currency and amount_minor come from GET /v1/packs; apps that predate
+	// currencies send neither and pay in naira.
 	var req struct {
 		PackID                   int64  `json:"pack_id"`
+		Currency                 string `json:"currency"`
+		AmountMinor              *int64 `json:"amount_minor"`
 		ExternalTransactionToken string `json:"external_transaction_token"`
 	}
 	if !decode(w, r, &req) {
 		return
 	}
-	p, err := a.Payments.StartKorapay(r.Context(), userID(r), req.PackID, "", nil, req.ExternalTransactionToken)
+	p, err := a.Payments.StartKorapay(r.Context(), userID(r), req.PackID, req.Currency, req.AmountMinor, req.ExternalTransactionToken)
 	if err != nil {
 		a.fail(w, r, err)
 		return

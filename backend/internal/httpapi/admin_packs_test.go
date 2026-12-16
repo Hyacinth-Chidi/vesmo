@@ -124,6 +124,10 @@ func TestAdminDeactivatePackHidesFromPublic(t *testing.T) {
 func TestAdminReorderPacks(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
+	// The public list is in naira, so naira needs a rate.
+	if _, err := e.pool.Exec(context.Background(), `UPDATE currencies SET pinned_rate_e4=1500000000 WHERE code='NGN'`); err != nil {
+		t.Fatal(err)
+	}
 	a := int64(e.do(t, "POST", "/admin/v1/packs", tok, packBody("A", 500, 300)).body["pack"].(map[string]any)["id"].(float64))
 	b := int64(e.do(t, "POST", "/admin/v1/packs", tok, packBody("B", 2000, 1000)).body["pack"].(map[string]any)["id"].(float64))
 	if r := e.do(t, "PUT", "/admin/v1/packs/order", tok, map[string]any{"ids": []int64{b, a}}); r.status != 200 {

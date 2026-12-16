@@ -55,6 +55,12 @@ type entryJSON struct {
 	Amount    money.Credits `json:"amount"`
 	CreatedAt time.Time     `json:"created_at"`
 	OrderID   *uuid.UUID    `json:"order_id"`
+	Paid      *paidJSON     `json:"paid"` // what a top-up cost; null for other kinds
+}
+
+type paidJSON struct {
+	Minor    int64  `json:"minor"`
+	Currency string `json:"currency"`
 }
 
 func (a *api) ledger(w http.ResponseWriter, r *http.Request) {
@@ -72,11 +78,34 @@ func (a *api) ledger(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	var orderIDs []int64
+	var orderIDs, paymentIDs []int64
 	for _, e := range entries {
 		if e.OrderID != nil {
 			orderIDs = append(orderIDs, *e.OrderID)
 		}
+		if e.Kind == ledger.KindTopup && e.PaymentID != nil {
+			paymentIDs = append(paymentIDs, *e.PaymentID)
+		}
+	}
+	paid := map[int64]paidJSON{}
+	if len(paymentIDs) > 0 {
+		rows, err := a.DB.Query(r.Context(), `SELECT id, paid_kobo, currency FROM payments
+			WHERE id = ANY($1) AND paid_kobo IS NOT NULL`, paymentIDs)
+		if err != nil {
+			a.fail(w, r, fmt.Errorf("httpapi: ledger payments: %w", err))
+			return
+		}
+		for rows.Next() {
+			var id int64
+			var p paidJSON
+			if err := rows.Scan(&id, &p.Minor, &p.Currency); err != nil {
+				rows.Close()
+				a.fail(w, r, fmt.Errorf("httpapi: ledger payments scan: %w", err))
+				return
+			}
+			paid[id] = p
+		}
+		rows.Close()
 	}
 	public := map[int64]uuid.UUID{}
 	if len(orderIDs) > 0 {
@@ -103,6 +132,11 @@ func (a *api) ledger(w http.ResponseWriter, r *http.Request) {
 		if e.OrderID != nil {
 			if pid, ok := public[*e.OrderID]; ok {
 				out[i].OrderID = &pid
+			}
+		}
+		if e.Kind == ledger.KindTopup && e.PaymentID != nil {
+			if p, ok := paid[*e.PaymentID]; ok {
+				out[i].Paid = &p
 			}
 		}
 	}
