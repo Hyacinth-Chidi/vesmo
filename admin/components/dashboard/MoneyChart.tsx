@@ -3,11 +3,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Series } from "@/lib/types";
 import { bucketLabel, resample } from "@/lib/series";
-import { formatKobo, formatKoboWhole } from "@/lib/money";
+import { formatUSD4Money } from "@/lib/money";
 import { easeOut, prefersReducedMotion } from "@/lib/motion";
 
-const IN = "#E8E8E8"; // money in: silver, solid
-const OUT = "#8A8A8A"; // money out: muted grey, dashed
+const IN = "#E8E8E8"; // earnings: silver, solid
+const OUT = "#8A8A8A"; // top-ups: muted grey, dashed
 const PAD_X = 8;
 const PAD_TOP = 14;
 const MORPH_MS = 500;
@@ -35,7 +35,7 @@ function LineKey({ color, dashed }: { color: string; dashed?: boolean }) {
   );
 }
 
-/** Money in (silver line over a faded fill) against money out (dashed grey),
+/** Earnings (silver line over a faded fill) against customer top-ups (dashed grey),
  *  one point per bucket, with a crosshair tooltip on pointer and keyboard. */
 export default function MoneyChart({ series, height = 220 }: { series: Series; height?: number }) {
   const uid = useId().replace(/:/g, "");
@@ -44,8 +44,8 @@ export default function MoneyChart({ series, height = 220 }: { series: Series; h
   const [active, setActive] = useState<number | null>(null);
 
   const target = useMemo<Lines>(() => ({
-    cin: series.points.map((p) => p.cash_in_kobo),
-    cout: series.points.map((p) => p.cash_out_kobo),
+    cin: series.points.map((p) => p.earnings_usd4),
+    cout: series.points.map((p) => p.topups_usd4),
   }), [series]);
   const [drawn, setDrawn] = useState<Lines>(target);
   const drawnRef = useRef<Lines>(target);
@@ -82,9 +82,11 @@ export default function MoneyChart({ series, height = 220 }: { series: Series; h
   }, [target]);
 
   const n = series.points.length;
-  const top = Math.max(1, ...target.cin, ...target.cout, ...drawn.cin, ...drawn.cout) * 1.12;
+  const all = [...target.cin, ...target.cout, ...drawn.cin, ...drawn.cout];
+  const top = Math.max(1, ...all) * 1.12;
+  const bottom = Math.min(0, ...all) * 1.12; // earnings can dip below zero
   const x = (i: number) => (n > 1 ? PAD_X + (i * (w - 2 * PAD_X)) / (n - 1) : w / 2);
-  const y = (v: number) => PAD_TOP + (1 - v / top) * (height - PAD_TOP);
+  const y = (v: number) => PAD_TOP + ((top - v) / (top - bottom)) * (height - PAD_TOP);
   const inPts = drawn.cin.map((v, i): [number, number] => [x(i), y(v)]);
   const outPts = drawn.cout.map((v, i): [number, number] => [x(i), y(v)]);
   const inPath = smooth(inPts);
@@ -124,7 +126,7 @@ export default function MoneyChart({ series, height = 220 }: { series: Series; h
       <div ref={wrap} role="group" aria-label="Money chart" tabIndex={0} onKeyDown={onKey}
         onFocus={() => setActive((a) => a ?? 0)} onBlur={() => setActive(null)}
         className="relative rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[var(--line)]">
-        <svg role="img" aria-label={`Money in ${formatKoboWhole(sumIn)} and money out ${formatKoboWhole(sumOut)}, by ${series.bucket}`}
+        <svg role="img" aria-label={`Earnings ${formatUSD4Money(sumIn)} and top-ups ${formatUSD4Money(sumOut)}, by ${series.bucket}`}
           viewBox={`0 0 ${w} ${height}`} width="100%" height={height} preserveAspectRatio="none"
           onPointerMove={onPointer} onPointerLeave={() => setActive(null)} className="block touch-pan-y">
           <defs>
@@ -163,16 +165,16 @@ export default function MoneyChart({ series, height = 220 }: { series: Series; h
         </svg>
         {empty && (
           <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-[var(--muted)]">
-            No money in during this period
+            No earnings or top-ups in this period
           </p>
         )}
         {p && (
           <div role="tooltip" style={{ left: `${tipLeft}%`, transform: `translateX(${tipShift})` }}
             className="pointer-events-none absolute -top-2 z-10 grid min-w-44 gap-1 rounded-xl bg-[#1a1a1a] px-3 py-2 text-xs shadow-[0_10px_30px_rgba(0,0,0,.6)] ring-1 ring-[#2c2c2c]">
             <span className="font-semibold text-[var(--text)]">{bucketLabel(p.at, series.bucket)}</span>
-            <span className="flex items-center gap-2"><LineKey color={IN} /><b className="tabular-nums text-[var(--text)]">{formatKobo(p.cash_in_kobo)}</b><span className="text-[var(--muted)]">Money in</span></span>
-            <span className="flex items-center gap-2"><LineKey color={OUT} dashed /><b className="tabular-nums text-[var(--text)]">{formatKobo(p.cash_out_kobo)}</b><span className="text-[var(--muted)]">Money out</span></span>
-            <span className="flex items-center gap-2 pl-[26px]"><b className="tabular-nums text-[var(--text)]">{formatKobo(p.est_profit_kobo)}</b><span className="text-[var(--muted)]">Profit</span></span>
+            <span className="flex items-center gap-2"><LineKey color={IN} /><b className="tabular-nums text-[var(--text)]">{formatUSD4Money(p.earnings_usd4)}</b><span className="text-[var(--muted)]">Earnings</span></span>
+            <span className="flex items-center gap-2"><LineKey color={OUT} dashed /><b className="tabular-nums text-[var(--text)]">{formatUSD4Money(p.topups_usd4)}</b><span className="text-[var(--muted)]">Top-ups</span></span>
+            <span className="flex items-center gap-2 pl-[26px]"><b className="tabular-nums text-[var(--text)]">{formatUSD4Money(p.spend_usd4)}</b><span className="text-[var(--muted)]">5SIM spend</span></span>
           </div>
         )}
       </div>
@@ -180,16 +182,16 @@ export default function MoneyChart({ series, height = 220 }: { series: Series; h
         {ticks.map((i) => <span key={i}>{series.points[i] ? bucketLabel(series.points[i].at, series.bucket) : ""}</span>)}
       </div>
       <ul aria-label="Legend" className="mt-3 flex items-center gap-5 text-xs text-[var(--muted)]">
-        <li className="flex items-center gap-2"><LineKey color={IN} />Money in</li>
-        <li className="flex items-center gap-2"><LineKey color={OUT} dashed />Money out</li>
+        <li className="flex items-center gap-2"><LineKey color={IN} />Earnings</li>
+        <li className="flex items-center gap-2"><LineKey color={OUT} dashed />Top-ups</li>
       </ul>
       <table className="sr-only">
-        <caption>Money in and out by {series.bucket}</caption>
-        <thead><tr><th scope="col">When</th><th scope="col">Money in</th><th scope="col">Money out</th><th scope="col">Profit</th></tr></thead>
+        <caption>Earnings and top-ups by {series.bucket}</caption>
+        <thead><tr><th scope="col">When</th><th scope="col">Earnings</th><th scope="col">Top-ups</th><th scope="col">5SIM spend</th></tr></thead>
         <tbody>
           {series.points.map((pt) => (
-            <tr key={pt.at}><th scope="row">{bucketLabel(pt.at, series.bucket)}</th><td>{formatKobo(pt.cash_in_kobo)}</td>
-              <td>{formatKobo(pt.cash_out_kobo)}</td><td>{formatKobo(pt.est_profit_kobo)}</td></tr>
+            <tr key={pt.at}><th scope="row">{bucketLabel(pt.at, series.bucket)}</th><td>{formatUSD4Money(pt.earnings_usd4)}</td>
+              <td>{formatUSD4Money(pt.topups_usd4)}</td><td>{formatUSD4Money(pt.spend_usd4)}</td></tr>
           ))}
         </tbody>
       </table>

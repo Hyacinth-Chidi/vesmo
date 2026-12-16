@@ -134,9 +134,13 @@ export function formatDate(iso: string): string {
   return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}`;
 }
 
-/** Estimated order profit in kobo: credits at the credit value minus the 5SIM cost at the order's rate. */
-export function orderProfitKobo(o: { credits: number; credit_value_kobo: number; cost_usd4: number | null; fx_kobo_per_usd: number }): number {
-  return o.credits * o.credit_value_kobo - Math.floor(((o.cost_usd4 ?? 0) * o.fx_kobo_per_usd) / 10000);
+/** 3667 → "$0.003667": millionths of a dollar, as the vCredit value is kept. */
+export const formatUSD6 = (u: number) => fixed(u, 6, "$");
+
+/** An order's estimated earnings in USD4: its credits at the vCredit value it was priced with, minus 5SIM's cost
+ *  (truncated per order, as the dashboard sums it). */
+export function orderEarningsUSD4(o: { credits: number; credit_value_usd6: number; cost_usd4: number | null }): number {
+  return Math.floor((o.credits * o.credit_value_usd6) / 100) - (o.cost_usd4 ?? 0);
 }
 
 /** toInput(300050, 2) → "3000.5": an integer in 10^-decimals units as editable text (no grouping, trailing zeros dropped). */

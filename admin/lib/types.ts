@@ -2,24 +2,27 @@
 
 export type AdminMe = { id: number; email: string; two_step: boolean };
 
-export type ServiceProfit = { product: string; orders: number; est_profit_kobo: number };
+export type ServiceProfit = { product: string; orders: number; earnings_usd4: number };
 
 export type AlertRow = {
   id: number; key: string; message: string; count: number;
   first_at: string; last_at: string; resolved_at: string | null;
 };
 
+/** Money in USD4 ($0.0001). Earnings are the markup on delivered numbers; top-ups are customers' money, never earnings. */
 export type Dashboard = {
   fivesim_balance_usd4: number | null; fivesim_error?: string;
-  cash_in_kobo: number; cash_out_kobo: number; est_profit_kobo: number;
-  top_services: ServiceProfit[]; credits_held: number; negative_accounts: number;
+  earnings_usd4: number; topups_usd4: number; spend_usd4: number;
+  top_services: ServiceProfit[]; credits_held: number; balances_usd4: number;
+  /** Today's naira rate (kobo per $1 × 10⁴) for the ≈ ₦ figures; 0 when there is none. */
+  ngn_rate_e4: number; negative_accounts: number;
   active_orders: number; success_rate_bp: number; review_queue: number; open_reconcile: number;
   open_alerts: AlertRow[];
   series: Series;
   previous: Totals | null;
 };
 
-export type Totals = { cash_in_kobo: number; cash_out_kobo: number; est_profit_kobo: number };
+export type Totals = { earnings_usd4: number; topups_usd4: number; spend_usd4: number };
 export type SeriesPoint = Totals & { at: string };
 export type Series = { bucket: "hour" | "day" | "week" | "month"; points: SeriesPoint[] };
 
@@ -37,8 +40,8 @@ export type SMSRow = { sender: string | null; text: string; code: string | null;
 export type EventRow = { from: string | null; to: string; note: string; at: string };
 
 export type OrderDetail = OrderRow & {
-  fivesim_id: number | null; operator: string | null; max_cost_usd4: number; fx_kobo_per_usd: number;
-  credit_value_kobo: number; expires_at: string | null; problem_note: string | null;
+  fivesim_id: number | null; operator: string | null; max_cost_usd4: number; credit_value_usd6: number;
+  expires_at: string | null; problem_note: string | null;
   sms: SMSRow[]; events: EventRow[]; ledger: LedgerEntry[];
 };
 

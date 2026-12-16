@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApi } from "@/lib/hooks";
-import { formatBP, formatDate, formatKobo, formatKoboWhole, formatUSD } from "@/lib/money";
-import { formatChange, profitChange } from "@/lib/series";
+import { formatBP, formatDate, formatNGNApprox, formatUSD, formatUSD4Money } from "@/lib/money";
+import { earningsChange, formatChange } from "@/lib/series";
 import { VAmount } from "@/components/VCoin";
 import AppLogo from "@/components/AppLogo";
 import MoneyChart from "@/components/dashboard/MoneyChart";
@@ -34,6 +34,19 @@ function Stat({ label, tone, children, hint }: { label: string; tone?: "amber"; 
   );
 }
 
+/** A dollar figure beside the headline, with its rough naira equivalent and what it means. */
+function Figure({ label, usd4, ngnRateE4, caption }: { label: string; usd4: number; ngnRateE4: number; caption?: string }) {
+  const ngn = formatNGNApprox(usd4, ngnRateE4);
+  return (
+    <div data-figure className="min-w-0">
+      <p className="text-[13px] text-[var(--muted)]">{label}</p>
+      <p className="num mt-1 text-2xl"><RollingNumber value={usd4} format={formatUSD4Money} /></p>
+      {ngn && <p className="num mt-0.5 text-xs text-[var(--muted)]">{ngn}</p>}
+      {caption && <p className="mt-0.5 text-xs text-[#6f6f6f]">{caption}</p>}
+    </div>
+  );
+}
+
 type Need = { text: string; href: string };
 
 /** What needs the owner right now; nothing when all is well. */
@@ -57,9 +70,10 @@ function DashboardView() {
 
   const balance = data?.fivesim_balance_usd4;
   const balanceLow = balance != null && low != null && balance < low;
-  const change = data ? profitChange(data.est_profit_kobo, data.previous) : null;
+  const change = data ? earningsChange(data.earnings_usd4, data.previous) : null;
   const attention = data ? needs(data, low) : [];
-  const maxOrders = Math.max(1, ...(data?.top_services.map((s) => s.orders) ?? [1]));
+  const maxEarned = Math.max(1, ...(data?.top_services.map((s) => s.earnings_usd4) ?? [1]));
+  const headNGN = data ? formatNGNApprox(data.earnings_usd4, data.ngn_rate_e4) : "";
 
   return (
     <>
@@ -93,25 +107,21 @@ function DashboardView() {
           )}
 
           <div className="flex flex-wrap items-end gap-x-12 gap-y-5">
-            <div className="w-full min-w-0 sm:w-auto sm:flex-1">
-              <p className="text-[13px] text-[var(--muted)]">Profit, {period.phrase}</p>
+            <section aria-label="Earnings" className="w-full min-w-0 sm:w-auto sm:flex-1">
+              <p className="text-[13px] text-[var(--muted)]">Earnings, {period.phrase}</p>
               <p className="num silver-text mt-1 text-[clamp(2.5rem,6vw,3.6rem)] leading-none tracking-tight">
-                <RollingNumber value={data.est_profit_kobo} format={formatKoboWhole} />
+                <RollingNumber value={data.earnings_usd4} format={formatUSD4Money} />
               </p>
+              {headNGN && <p className="num mt-2 text-sm text-[var(--muted)]">{headNGN}</p>}
               {change !== null && period.before && (
-                <p className={`mt-2 text-sm font-semibold ${change >= 0 ? "text-[var(--green)]" : "text-[#c98b8b]"}`}>
+                <p className={`mt-1.5 text-sm font-semibold ${change >= 0 ? "text-[var(--green)]" : "text-[#c98b8b]"}`}>
                   {formatChange(change)} vs {period.before}
                 </p>
               )}
-            </div>
-            <div>
-              <p className="text-[13px] text-[var(--muted)]">Money in</p>
-              <p className="num mt-1 text-2xl"><RollingNumber value={data.cash_in_kobo} format={formatKoboWhole} /></p>
-            </div>
-            <div>
-              <p className="text-[13px] text-[var(--muted)]">Money out</p>
-              <p className="num mt-1 text-2xl"><RollingNumber value={data.cash_out_kobo} format={formatKoboWhole} /></p>
-            </div>
+            </section>
+            <Figure label="Customer top-ups" usd4={data.topups_usd4} ngnRateE4={data.ngn_rate_e4} caption="Customers' money until they spend it" />
+            <Figure label="5SIM spend" usd4={data.spend_usd4} ngnRateE4={data.ngn_rate_e4} />
+            <Figure label="Customer balances" usd4={data.balances_usd4} ngnRateE4={data.ngn_rate_e4} caption="vCredits not spent yet" />
           </div>
 
           <MoneyChart series={data.series} />
@@ -144,7 +154,7 @@ function DashboardView() {
                   <thead>
                     <tr className="text-left text-xs text-[#5c5c5c]">
                       <th className="pb-2 font-medium">Service</th><th className="hidden pb-2 font-medium sm:table-cell">Share</th>
-                      <th className="pb-2 text-right font-medium">Orders</th><th className="pb-2 text-right font-medium">Profit</th>
+                      <th className="pb-2 text-right font-medium">Orders</th><th className="pb-2 text-right font-medium">Earnings</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -153,11 +163,11 @@ function DashboardView() {
                         <td className="py-2.5"><span className="flex items-center gap-2.5"><AppLogo slug={s.product} size={24} />{s.product}</span></td>
                         <td className="hidden w-[38%] py-2.5 pr-4 sm:table-cell">
                           <span className="block h-1.5 overflow-hidden rounded-full bg-[#161616]">
-                            <span className="block h-full rounded-full bg-[image:var(--silver)]" style={{ width: `${(s.orders / maxOrders) * 100}%` }} />
+                            <span className="block h-full rounded-full bg-[image:var(--silver)]" style={{ width: `${(Math.max(0, s.earnings_usd4) / maxEarned) * 100}%` }} />
                           </span>
                         </td>
                         <td className="num py-2.5 pl-3 text-right text-[13px] font-semibold">{s.orders}</td>
-                        <td className="num py-2.5 pl-4 text-right text-[13px] font-semibold">{formatKobo(s.est_profit_kobo)}</td>
+                        <td className="num py-2.5 pl-4 text-right text-[13px] font-semibold">{formatUSD4Money(s.earnings_usd4)}</td>
                       </tr>
                     ))}
                   </tbody>

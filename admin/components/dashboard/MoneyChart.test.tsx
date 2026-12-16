@@ -8,17 +8,18 @@ const day = (d: number) => `2026-12-${String(d).padStart(2, "0")}T00:00:00+01:00
 const series: Series = {
   bucket: "day",
   points: [1, 2, 3, 4, 5].map((d) => ({
-    at: day(d), cash_in_kobo: d * 1000000, cash_out_kobo: d * 600000, est_profit_kobo: d * 400000,
+    at: day(d), earnings_usd4: d * 400000, topups_usd4: d * 1000000, spend_usd4: d * 600000,
   })),
 };
 
 describe("MoneyChart", () => {
   it("is an image with a summary, a legend and a table of every point", () => {
     const { container } = render(<MoneyChart series={series} />);
-    expect(screen.getByRole("img", { name: /Money in ₦150,000 and money out ₦90,000/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Earnings $600.00 and top-ups $1,500.00, by day" })).toBeInTheDocument();
     const legend = screen.getByRole("list", { name: "Legend" });
-    expect(within(legend).getByText("Money in")).toBeInTheDocument();
-    expect(within(legend).getByText("Money out")).toBeInTheDocument();
+    expect(within(legend).getByText("Earnings")).toBeInTheDocument();
+    expect(within(legend).getByText("Top-ups")).toBeInTheDocument();
+    expect(within(legend).queryByText(/Money/)).not.toBeInTheDocument();
     expect(container.querySelectorAll("table tbody tr")).toHaveLength(5);
   });
 
@@ -30,9 +31,12 @@ describe("MoneyChart", () => {
     await u.keyboard("{ArrowRight}{ArrowRight}{ArrowRight}");
     const tip = screen.getByRole("tooltip");
     expect(tip).toHaveTextContent("4 Dec");
-    expect(tip).toHaveTextContent("₦40,000.00");
-    expect(tip).toHaveTextContent("₦24,000.00");
-    expect(tip).toHaveTextContent("₦16,000.00");
+    expect(tip).toHaveTextContent("Earnings");
+    expect(tip).toHaveTextContent("$160.00");
+    expect(tip).toHaveTextContent("Top-ups");
+    expect(tip).toHaveTextContent("$400.00");
+    expect(tip).toHaveTextContent("5SIM spend");
+    expect(tip).toHaveTextContent("$240.00");
     await u.keyboard("{Escape}");
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
@@ -44,10 +48,20 @@ describe("MoneyChart", () => {
     }
   });
 
+  it("keeps negative earnings inside the chart", () => {
+    const neg: Series = { bucket: "day", points: series.points.map((p, i) => ({ ...p, earnings_usd4: i === 2 ? -900000 : p.earnings_usd4 })) };
+    const { container } = render(<MoneyChart series={{ bucket: "hour", points: [neg.points[2]] }} height={200} />);
+    for (const c of container.querySelectorAll("circle")) {
+      const cy = Number(c.getAttribute("cy"));
+      expect(cy).toBeGreaterThanOrEqual(0);
+      expect(cy).toBeLessThanOrEqual(200);
+    }
+  });
+
   it("says so when no money moved", () => {
-    const zero: Series = { bucket: "day", points: series.points.map((p) => ({ ...p, cash_in_kobo: 0, cash_out_kobo: 0, est_profit_kobo: 0 })) };
+    const zero: Series = { bucket: "day", points: series.points.map((p) => ({ ...p, earnings_usd4: 0, topups_usd4: 0, spend_usd4: 0 })) };
     const { container } = render(<MoneyChart series={zero} />);
-    expect(screen.getByText("No money in during this period")).toBeInTheDocument();
+    expect(screen.getByText("No earnings or top-ups in this period")).toBeInTheDocument();
     expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
   });
 });

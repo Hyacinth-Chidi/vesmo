@@ -5,7 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatCredits, formatDate, formatKobo, formatUSD4, orderProfitKobo } from "@/lib/money";
+import { formatCredits, formatDate, formatUSD4, formatUSD6, orderEarningsUSD4 } from "@/lib/money";
 import type { OrderDetail } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
 import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, PageHeader, statusTone } from "@/components/ui";
@@ -81,9 +81,8 @@ function OrderViewInner() {
             <DetailRow label="Customer"><Link className="text-[var(--accent)] hover:underline" href={`/customers/view?id=${o.user_id}`}>{o.email}</Link></DetailRow>
             <DetailRow label="Price">{formatCredits(o.credits)}</DetailRow>
             <DetailRow label="5SIM cost">{o.cost_usd4 == null ? "—" : formatUSD4(o.cost_usd4)} (cap {formatUSD4(o.max_cost_usd4)})</DetailRow>
-            <DetailRow label="Exchange rate">{formatKobo(o.fx_kobo_per_usd)} per $1</DetailRow>
-            <DetailRow label="Credit value">{formatKobo(o.credit_value_kobo)} per credit</DetailRow>
-            <DetailRow label="Estimated profit">{formatKobo(orderProfitKobo(o))}</DetailRow>
+            <DetailRow label="vCredit value">{formatUSD6(o.credit_value_usd6)} per vCredit</DetailRow>
+            <DetailRow label="Estimated earnings">{formatUSD4(orderEarningsUSD4(o))}</DetailRow>
             <DetailRow label="5SIM order">{o.fivesim_id ?? "—"}{o.operator ? ` (${o.operator})` : ""}</DetailRow>
             <DetailRow label="Expires">{o.expires_at ? formatDate(o.expires_at) : "—"}</DetailRow>
             <DetailRow label="Created">{formatDate(o.created_at)}</DetailRow>

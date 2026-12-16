@@ -18,7 +18,7 @@ const row: OrderRow = {
 };
 
 const detail = (over: Partial<OrderDetail> = {}): OrderDetail => ({
-  ...row, fivesim_id: 5001, operator: "virtual8", max_cost_usd4: 7000, fx_kobo_per_usd: 150000, credit_value_kobo: 550,
+  ...row, fivesim_id: 5001, operator: "virtual8", max_cost_usd4: 7000, credit_value_usd6: 3667,
   expires_at: "2026-12-09T10:20:00Z", problem_note: "not my code",
   sms: [{ sender: "WhatsApp", text: "Your WhatsApp code is 123-456", code: "123456", received_at: "2026-12-09T10:02:00Z" }],
   events: [{ from: null, to: "CREATED", note: "", at: "2026-12-09T10:00:00Z" }, { from: "ACTIVE", to: "COMPLETED", note: "sms", at: "2026-12-09T10:02:00Z" }],
@@ -113,7 +113,9 @@ describe("order detail", () => {
     navState.search = "id=5";
     mockFetch({ "GET /admin/v1/orders/5": { body: detail() } });
     render(<OrderView />);
-    expect(await screen.findByText("₦761.00")).toBeInTheDocument();
+    expect(await screen.findByText("$0.5074")).toBeInTheDocument();
+    expect(screen.getByText("$0.003667 per vCredit")).toBeInTheDocument();
+    expect(screen.queryByText(/per \$1/)).not.toBeInTheDocument();
     expect(screen.getByText("Your WhatsApp code is 123-456")).toBeInTheDocument();
     expect(screen.getByText("123456")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "c@x.com" })).toHaveAttribute("href", "/customers/view?id=9");

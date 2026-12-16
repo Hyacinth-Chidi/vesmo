@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { bucketLabel, formatChange, profitChange, resample } from "./series";
+import { bucketLabel, earningsChange, formatChange, resample } from "./series";
 import { formatKoboWhole } from "./money";
 
-const totals = (est_profit_kobo: number) => ({ cash_in_kobo: 0, cash_out_kobo: 0, est_profit_kobo });
+const totals = (earnings_usd4: number) => ({ earnings_usd4, topups_usd4: 0, spend_usd4: 0 });
 
-describe("profitChange", () => {
+describe("earningsChange", () => {
   it("is the change against the previous period", () => {
-    expect(profitChange(12190000, totals(10296500))).toBeCloseTo(0.1839, 4);
-    expect(profitChange(50, totals(100))).toBe(-0.5);
-    expect(profitChange(50, totals(-100))).toBe(1.5);
+    expect(earningsChange(12190000, totals(10296500))).toBeCloseTo(0.1839, 4);
+    expect(earningsChange(50, totals(100))).toBe(-0.5);
+    expect(earningsChange(50, totals(-100))).toBe(1.5);
   });
 
   it("is null when there is nothing to compare with", () => {
-    expect(profitChange(500, totals(0))).toBeNull();
-    expect(profitChange(500, null)).toBeNull();
+    expect(earningsChange(500, totals(0))).toBeNull();
+    expect(earningsChange(500, null)).toBeNull();
   });
 });
 

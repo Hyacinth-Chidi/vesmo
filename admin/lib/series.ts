@@ -1,10 +1,10 @@
 import type { Series, Totals } from "./types";
 
-/** Profit's change against the previous period, as a fraction (0.184 = +18.4%).
+/** Earnings' change against the previous period, as a fraction (0.184 = +18.4%).
  *  Null when there is nothing to compare with (no previous period, or it was 0). */
-export function profitChange(cur: number, prev: Totals | null): number | null {
-  if (!prev || prev.est_profit_kobo === 0) return null;
-  return (cur - prev.est_profit_kobo) / Math.abs(prev.est_profit_kobo);
+export function earningsChange(cur: number, prev: Totals | null): number | null {
+  if (!prev || prev.earnings_usd4 === 0) return null;
+  return (cur - prev.earnings_usd4) / Math.abs(prev.earnings_usd4);
 }
 
 /** 0.18389 → "+18.4%", -0.032 → "−3.2%" (a real minus sign). */
