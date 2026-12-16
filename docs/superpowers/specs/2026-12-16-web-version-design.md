@@ -189,14 +189,16 @@ The menu maps to addresses:
 
 ### Payments on the web
 
-- **Starting a payment:** the wallet calls the existing `POST /v1/payments/korapay` with `"return": "web"`.
-- **Coming back:**
-  - The backend sends Korapay a redirect to `https://vesmo.techfamz.com/wallet/?payment=<id>`, built from the server's own website address setting.
-  - The address is never taken from the request, so it can't be abused as an open redirect.
-- **During checkout:** the browser goes to Korapay's checkout page and comes back.
-- **On return:**
+- **Checkout opens as a pop-up on the wallet page** (owner's call, 2026-12-16), using Korapay's own pop-up checkout ("Checkout Standard"). The customer never leaves vesmo.techfamz.com. Korapay's form runs in Korapay's own secure frame, so card details never touch Vesmo.
+- **Starting a payment:**
+  - The wallet calls the existing `POST /v1/payments/korapay` with `"checkout": "popup"`.
+  - The backend records the pending payment as today, but doesn't create a Korapay checkout link. It returns what the pop-up needs: Korapay's public key, the payment reference, the amount and currency, the customer's name and email, and the address for Korapay's payment notices.
+  - The wallet loads Korapay's script only when Pay is pressed, then opens the pop-up with those details.
+- **When the pop-up reports success, or closes:**
   - The wallet calls `POST /v1/payments/{id}/check` and shows the result as a toast (A style, no green).
   - The balance rolls up. The webhook stays the source of truth, as in the app.
+- **Safety:** credits come only from what Korapay confirms to the server, in the expected currency. The browser can't raise its own credits: a payment for less than the pack price gets proportionally fewer vCredits, as today.
+- **A new setting, "Korapay public key"** (it starts `pk_live_`), on the Korapay tab. It's meant to be public. Without it, the website says payments are temporarily unavailable.
 - **Currency:** packs show in the visitor's currency.
   - Signed out, the currency comes from the time zone, as the landing site does today.
   - Signed in, it comes from the "country for prices" saved in the browser, which can be changed in Account.
@@ -215,7 +217,7 @@ While an order waits, the page asks for it every 3 seconds when visible and ever
    - the `Origin` check;
    - the `client` column on refresh tokens;
    - lifetimes of 60 days for the app and 30 days for the web.
-5. `"return": "web"` on Korapay starts, and a "Website address" setting, defaulting to `https://vesmo.techfamz.com`.
+5. `"checkout": "popup"` on Korapay starts, a "Korapay public key" setting, and a "Website address" setting (default `https://vesmo.techfamz.com`) that website sign-in renewals must come from.
 
 Every database change only adds things, so rollback stays safe.
 
@@ -243,7 +245,7 @@ Every database change only adds things, so rollback stays safe.
   - no refresh token in the body;
   - Origin refused;
   - lifetimes per client;
-  - open-redirect impossible.
+  - pop-up payments credit only what Korapay confirms.
 - The site gets component tests for the buy panel, sheets, wallet return and code arrival, with the API faked.
 - Build checks:
   - the sitemap lists exactly the built pages;
@@ -263,4 +265,5 @@ Every database change only adds things, so rollback stays safe.
 1. **A Google web client ID:** create it in Google Cloud and paste it into Settings → App sign-in. Google sign-in on the web waits for this; email sign-in works without it.
 2. **Apply the nginx change** on the VPS when the build is ready. I'll give you the commands.
 3. **Review the hand-written intros** for the top 20 apps once drafted.
-4. **The lawyer review** of the legal pages, already pending.
+4. **The Korapay public key:** copy it from the Korapay dashboard (API keys, the one starting `pk_live_`) into Settings → Korapay. Website payments wait for this.
+5. **The lawyer review** of the legal pages, already pending.

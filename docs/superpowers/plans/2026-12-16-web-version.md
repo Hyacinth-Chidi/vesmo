@@ -7,7 +7,7 @@
 **Architecture:** The existing landing site (Next.js 16 static export served by nginx) grows into the web app:
 - **Signed-out pages** (homepage, app pages, country pages) are built ahead of time from a new catalog export endpoint, and rebuilt daily.
 - **Signed-in pages** are static shells that talk to the existing customer API through the same domain. The access token is kept in memory and the refresh token in an HttpOnly cookie.
-- **The backend** gains a web sign-in mode, a client column on refresh tokens (app 60 days, web 30 days since last use), two catalog endpoints, a web config endpoint and a Korapay "return to the website" option.
+- **The backend** gains a web sign-in mode, a client column on refresh tokens (app 60 days, web 30 days since last use), two catalog endpoints, a web config endpoint and a Korapay pop-up checkout mode for the website.
 
 **Tech Stack:**
 - **Backend:** Go, pgx, goose migrations, PostgreSQL 17.
@@ -44,7 +44,7 @@
   - The refresh token is never readable by page scripts: cookie `vesmo_refresh`, `HttpOnly; Secure; SameSite=Strict; Path=/v1/auth/`.
   - Web calls send `X-Vesmo-Client: web`.
 - **Session lifetimes:** app 60 days since last use, web 30 days since last use. Each refresh renews the period.
-- **Third-party scripts:** none on signed-out pages. Google's sign-in script loads only when a sign-in sheet opens.
+- **Third-party scripts:** none on signed-out pages. Google's sign-in script loads only when a sign-in sheet opens; Korapay's pop-up script loads only when Pay is pressed.
 - **Order polling:** every 3000 ms while the tab is visible, every 15000 ms while hidden. Support threads poll every 15000 ms.
 - **First deploy goes in two steps.** The landing build reads `/v1/catalog/export`, which must be live first. Merge and deploy main up to the last backend task (Task 5) first; once the backend is live, merge the rest. The owner approves each push.
 
@@ -57,8 +57,8 @@
 2. **Signing in or creating an account in the middle of a purchase.**
    - Expected: the purchase continues exactly once, with the same idempotency key, even across the email-code step and a page reload.
    - Test: Task 9.
-3. **Coming back from Korapay with a payment that's still pending, failed, unknown or someone else's.**
-   - Expected: a correct toast, no crash, and `?payment=` removed from the address so a reload doesn't check again.
+3. **The Korapay pop-up closing without payment, after payment, or with a payment still processing.**
+   - Expected: one check per pop-up, the right toast, the balance updates once, and a second Pay still works.
    - Test: Task 12.
 4. **A catalog that's unreachable, malformed or has awkward names at build time.**
    - Expected: the build fails loudly rather than publishing an empty site.
@@ -77,9 +77,10 @@ The owner sees these in the hand-off.
 3. **Cookie refreshes must come from the Website address.** Their `Origin` must match the new **Website address** setting (default `https://vesmo.techfamz.com`). For local development, set it to `http://localhost:3100`.
 4. **Sign-in sheets have addresses** like `?sheet=sign-in&next=/wallet/`. Values: `sign-in`, `create-account`, `verify-email`, `reset-password`.
 5. **"Worth about ₦…" under the balance** uses the smallest pack's price per vCredit, rounded down.
-6. **The security rules are missing on HTML pages today.** nginx's `location ~* \.html$` drops the site-wide security headers, CSP included. The nginx task repeats them there.
-7. **Privacy default text gains a paragraph about the sign-in cookie.** If the owner has already edited the privacy page in the admin panel, the stored copy wins, so they paste the paragraph in themselves.
-8. **Slug overrides:** if an app and a country ever share a slug, the build fails. The fix is a line in `landing/content/slugs.ts`.
+6. **Korapay opens as a pop-up on the wallet page** (owner's call after the design was approved). The backend no longer creates a checkout link for website payments. A new non-secret **Korapay public key** setting goes on the Korapay tab, and it refuses anything that looks like the secret key (`sk_…`).
+7. **The security rules are missing on HTML pages today.** nginx's `location ~* \.html$` drops the site-wide security headers, CSP included. The nginx task repeats them there.
+8. **Privacy default text gains a paragraph about the sign-in cookie.** If the owner has already edited the privacy page in the admin panel, the stored copy wins, so they paste the paragraph in themselves.
+9. **Slug overrides:** if an app and a country ever share a slug, the build fails. The fix is a line in `landing/content/slugs.ts`.
 
 ## File structure
 
@@ -179,7 +180,7 @@ The owner sees these in the hand-off.
 - [ ] **Step 6: Commit**
   - `git commit -m "auth: refresh tokens remember app or web; app sessions last 60 days"`
 
-### Task 2: Website settings (Website address, Google web client ID)
+### Task 2: Website settings (Website address, Google web client ID, Korapay public key)
 
 **Files:**
 - Create: `backend/internal/db/migrations/00017_web_settings.sql`
@@ -189,10 +190,11 @@ The owner sees these in the hand-off.
 
 **Interfaces:**
 - Produces:
-  - settings columns `website_url text NOT NULL DEFAULT 'https://vesmo.techfamz.com'` and `google_web_client_id text NOT NULL DEFAULT ''`;
-  - `payments.Config.WebsiteURL string`;
-  - setting specs `website_url` (check `publicURL`) and `google_web_client_id` (check `googleClientID`).
+  - settings columns `website_url text NOT NULL DEFAULT 'https://vesmo.techfamz.com'`, `google_web_client_id text NOT NULL DEFAULT ''` and `korapay_public_key text NOT NULL DEFAULT ''`;
+  - `payments.Config.WebsiteURL string` and `payments.Config.KorapayPublicKey string`;
+  - setting specs `website_url` (check `publicURL`), `google_web_client_id` (check `googleClientID`) and `korapay_public_key` (check `korapayPublicKey`).
 - `func googleClientID(s string) bool` matches `^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$`.
+- `func korapayPublicKey(s string) bool` matches `^pk_(test|live)_[A-Za-z0-9]+$`.
 
 - [ ] **Step 1: Failing backend tests** (`admin_settings_test.go`), `TestWebsiteSettings`:
   - PUT `{"website_url":"https://vesmo.techfamz.com/wallet"}` → 400, because paths aren't allowed.
@@ -200,30 +202,34 @@ The owner sees these in the hand-off.
   - `{"google_web_client_id":"abc"}` → 400.
   - `"123-abc.apps.googleusercontent.com"` → 200.
   - `""` → 200.
+  - `{"korapay_public_key":"sk_live_abc123"}` → 400 (a secret key must never be stored here); `"pk_live_abc123"` → 200.
   - GET `/admin/v1/settings` shows `website_url` defaulting to `https://vesmo.techfamz.com`.
 - [ ] **Step 2: Run it**
   - Run: `go test ./internal/httpapi/ -run TestWebsiteSettings -count=1`
   - Expected: FAIL (unknown setting).
 - [ ] **Step 3: Implement**
-  - Write the migration (Down drops both columns).
-  - Add the two `settingSpecs`.
-  - Add `WebsiteURL` to `payments.Config`, loaded in `LoadConfig`.
+  - Write the migration (Down drops all three columns).
+  - Add the three `settingSpecs`.
+  - Add `WebsiteURL` and `KorapayPublicKey` to `payments.Config`, loaded in `LoadConfig`.
 - [ ] **Step 4: Failing admin tests** (`settings.test.tsx`):
-  - The Korapay tab shows a "Website address" field, with the hint "Customers come back here after paying on the website."
+  - The Korapay tab shows "Korapay public key", with the hint "Starts with pk_live_. Opens Korapay's checkout on the website."
+  - The Korapay tab shows "Website address", with the hint "Your website's address. Website sign-ins only work from here."
+  - The Korapay tab's status is amber "Public key missing" when the secret key and address are set but the public key isn't.
   - The App sign-in tab shows "Google web client ID", with the hint "From Google Cloud → Credentials → Web application. Lets customers sign in with Google on the website."
   - Saving each PUTs only that key.
 - [ ] **Step 5: Run it**
   - Run: `cd admin && npm test -- settings`
   - Expected: FAIL (fields missing).
 - [ ] **Step 6: Implement the admin fields**
-  - `Settings` type: add `website_url`, `google_web_client_id`.
+  - `Settings` type: add `website_url`, `google_web_client_id`, `korapay_public_key`.
   - Add the `FIELD_SPECS` entries (text).
-  - `TABS`: korapay fields gain `"website_url"`; app-sign-in fields gain `"google_web_client_id"`.
+  - `TABS`: korapay fields gain `"korapay_public_key"` and `"website_url"`; app-sign-in fields gain `"google_web_client_id"`.
+  - `tabStatus("korapay")`: after the existing checks, an empty `korapay_public_key` gives amber "Public key missing".
 - [ ] **Step 7: Verify everything**
   - Run: `go test ./... -count=1` and `cd admin && npm test && npm run lint && npm run typecheck`
   - Expected: all pass.
 - [ ] **Step 8: Commit**
-  - `git commit -m "settings: website address and Google web client ID"`
+  - `git commit -m "settings: website address, Google web client ID, Korapay public key"`
 
 ### Task 3: Web sign-in mode (cookie, Origin check, logout)
 
@@ -281,42 +287,53 @@ The owner sees these in the hand-off.
 - [ ] **Step 5: Commit**
   - `git commit -m "httpapi: web sign-in keeps the refresh token in an HttpOnly cookie"`
 
-### Task 4: Korapay returns web customers to the wallet
+### Task 4: Korapay pop-up checkout for the website
 
 **Files:**
 - Modify: `backend/internal/payments/service.go` (StartKorapay), `backend/internal/httpapi/payments.go` (startKorapay)
 - Test: `backend/internal/payments/service_test.go`, `backend/internal/httpapi/currency_api_test.go` (or the file holding the Korapay start tests)
 
 **Interfaces:**
-- Consumes: `payments.Config.WebsiteURL` (Task 2).
+- Consumes: `payments.Config.KorapayPublicKey` (Task 2).
 - Produces:
   ```go
-  func (s *Service) StartKorapay(ctx, userID, packID int64, cur string, shownMinor *int64, extTxnToken string, web bool) (Payment, error)
+  type Popup struct { Key, Reference, Currency, NotificationURL, CustomerName, CustomerEmail string; AmountMinor int64 }
+  func (s *Service) StartKorapay(ctx, userID, packID int64, cur string, shownMinor *int64, extTxnToken string, popup bool) (Payment, *Popup, error)
   ```
-  - With `web`: `RedirectURL = strings.TrimRight(cfg.WebsiteURL, "/") + "/wallet/?payment=" + p.PublicID.String()`.
-  - Otherwise: as today.
-- Request body field `"return"`: `""` and `"app"` mean the app, `"web"` means the website, and anything else is 400 `bad_request`, "Unknown return.". It's checked before any payment row or Korapay call.
+  - **With `popup`:**
+    1. An empty public key → `ErrUnavailable`, before any payment row.
+    2. Record the pending payment exactly as today.
+    3. Skip `Korapay.Initialize`.
+    4. Return `Popup` with `NotificationURL = public_api_url + "/v1/webhooks/korapay"`.
+  - **Without:** as today, and `Popup` is nil.
+- HTTP body field `"checkout"`:
+  - `""` or `"redirect"`: today's behaviour.
+  - `"popup"`: 201 with the usual payment JSON plus `"popup": {"key","reference","amount_minor","currency","customer":{"name","email"},"notification_url"}`, and no `checkout_url`.
+  - Anything else: 400 `bad_request`, "Unknown checkout.", before any payment row.
 
 - [ ] **Step 1: Failing tests**
-  - `TestStartKorapayWebReturnsToWallet` (payments): web=true →
-    `kora.Inits()[0].Body["redirect_url"] == "https://vesmo.techfamz.com/wallet/?payment=" + p.PublicID.String()`.
-  - `TestStartKorapayAppReturnUnchanged`: web=false → `public_api_url + "/v1/payments/korapay/return"`.
-  - `TestWebReturnUsesWebsiteSetting`: with `website_url='https://example.test'`, the redirect starts with `https://example.test/wallet/?payment=`.
-  - `TestKorapayStartReturnField` (httpapi):
-    - `"return":"web"` → 201.
-    - `"return":"https://evil.example"` → 400, and the fake Korapay has 0 inits.
+  - `TestStartKorapayPopupSkipsCheckoutLink` (payments):
+    - `kora.Inits()` is empty and the payment is pending.
+    - `Popup.Reference == p.Reference`, `AmountMinor == p.ExpectedMinor`, `Currency == p.Currency` and `Key == "pk_test_abc"`.
+    - `NotificationURL` is the public API address plus `/v1/webhooks/korapay`.
+  - `TestStartKorapayPopupNeedsPublicKey`: an empty key → `ErrUnavailable`, and `payments` has no new row.
+  - `TestPopupPaymentSettlesFromWebhook`: a signed webhook for a pop-up payment's reference (fake Korapay `SetCharge` success) → succeeded, and the pack's credits are granted.
+  - `TestPopupUnderpaymentGetsFewerCredits`: Korapay reports half the amount → fewer credits than the pack, never more.
+  - `TestKorapayStartCheckoutField` (httpapi):
+    - `"popup"` → 201 with `popup.key` and no `checkout_url`.
+    - `"https://evil.example"` → 400, with 0 inits and no payment row.
+    - `""` → today's `checkout_url`.
 - [ ] **Step 2: Run them**
-  - Run: `go test ./internal/payments/ ./internal/httpapi/ -run 'Return|ReturnField' -count=1`
-  - Expected: FAIL (too many arguments / redirect mismatch).
+  - Run: `go test ./internal/payments/ ./internal/httpapi/ -run 'Popup|CheckoutField' -count=1`
+  - Expected: FAIL (too many arguments / missing popup).
 - [ ] **Step 3: Implement**
-  - Add the parameter and the redirect choice.
-  - Validate the handler field.
+  - Add the parameter, the `Popup` result and the handler field.
   - Update the other callers of `StartKorapay`.
 - [ ] **Step 4: Run the whole backend**
   - Run: `go test ./... -count=1`
   - Expected: all `ok`.
 - [ ] **Step 5: Commit**
-  - `git commit -m "payments: Korapay can send web customers back to their wallet"`
+  - `git commit -m "payments: Korapay pop-up checkout for the website"`
 
 ### Task 5: Catalog export, apps per country, and web config
 
@@ -731,11 +748,11 @@ The owner sees these in the hand-off.
 - [ ] **Step 5: Commit**
   - `git commit -m "landing: homepage is the shop, with a phone landing page"`
 
-### Task 12: Wallet (packs, Korapay, return, history)
+### Task 12: Wallet (packs, Korapay pop-up, history)
 
 **Files:**
-- Create: `landing/components/app/WalletView.tsx`, `landing/lib/priceCountry.ts`, `landing/app/wallet/page.tsx`
-- Test: `landing/components/app/wallet.test.tsx`, `landing/lib/priceCountry.test.ts`
+- Create: `landing/components/app/WalletView.tsx`, `landing/lib/priceCountry.ts`, `landing/lib/korapay.ts`, `landing/app/wallet/page.tsx`
+- Test: `landing/components/app/wallet.test.tsx`, `landing/lib/priceCountry.test.ts`, `landing/lib/korapay.test.ts`
 
 **Interfaces:**
 - Consumes: Tasks 7, 8 and 10; `getPacks`, `formatMinor`.
@@ -745,39 +762,50 @@ The owner sees these in the hand-off.
   export function priceCountry(): string;             // localStorage "vesmo.priceCountry", else countryFromTimeZone(visitorTimeZone())
   export function setPriceCountry(code: string): void;
   export function WalletView(): JSX.Element;
+  // lib/korapay.ts
+  export type Popup = { key: string; reference: string; amount_minor: number; currency: string; customer: { name: string; email: string }; notification_url: string };
+  export const KORAPAY_SCRIPT: string; // from Korapay's Checkout Standard docs
+  export function openKorapay(p: Popup, digits: number): Promise<"success" | "failed" | "closed">;
   ```
+- Before writing `lib/korapay.ts`, read Korapay's Checkout Standard page (developers.korapay.com/docs/checkout-standard) and record in it:
+  - the script address;
+  - whether `amount` is in major units (convert from `amount_minor` with the currency's digits if so);
+  - the option names (`key`, `reference`, `amount`, `currency`, `customer`, `notification_url`, `onSuccess`, `onFailed`, `onClose`).
 - **The wallet page:**
   - The balance as the big silver coin, with "vCredits, worth about {money}". The worth is `floor(balance × smallestPack.price_minor / smallestPack.credits)`, hidden when there are no packs.
   - The packs; the selected one is outlined.
-  - "Pay {price}" → `POST /v1/payments/korapay {pack_id, currency, amount_minor, return:"web"}` → `window.location.assign(checkout_url)`.
+  - "Pay {price}" → `POST /v1/payments/korapay {pack_id, currency, amount_minor, checkout:"popup"}` → `openKorapay(popup, digits)`. The script loads once, only after Pay is pressed.
   - A `currency` of null shows "Top-ups aren't available in your country yet."
   - 403 `email_unverified` → `openSheet("verify-email")`.
   - 409 `price_changed` → reload the packs and toast "Prices just updated. Check the new price and pay again."
-- **Return** (`?payment=<id>` on mount):
-  1. `POST /v1/payments/{id}/check`.
-  2. `succeeded` → toast "{n} vCredits added" (success) and `reloadMe()`.
-  3. `pending` → toast "Your payment is still processing. Your vCredits arrive as soon as Korapay confirms." (info).
-  4. `failed` → toast "The payment didn't go through." (error).
-  5. 404 → toast "We couldn't find that payment." (error).
-  6. Always `history.replaceState` to `/wallet/` afterwards.
+  - 503 `unavailable` → toast the server's message.
+- **When the pop-up finishes:**
+  - `"success"`: `POST /v1/payments/{id}/check` once.
+    - `succeeded` → toast "{n} vCredits added" (success) and `reloadMe()`.
+    - `pending` → toast "Your payment is still processing. Your vCredits arrive as soon as Korapay confirms." (info).
+    - `failed` → toast "The payment didn't go through." (error).
+  - `"failed"`: toast "The payment didn't go through." (error).
+  - `"closed"`: check once quietly; `succeeded` → the success toast and `reloadMe()`, anything else → no toast.
+  - Pay works again afterwards.
 - **History** (`GET /v1/me/ledger`): top-ups with the amount paid, numbers bought, and refunds with their reason.
   - Check the ledger JSON in `backend/internal/httpapi/me.go` before writing the type.
 
 - [ ] **Step 1: Failing tests**
   - "packs use the saved country for prices, else the time zone"
-  - "Pay starts Korapay with return web and the shown amount, then leaves for checkout"
-  - "returning with ?payment= checks it once, toasts by status, and removes the parameter": one test per status, including 404.
-  - "a reload after returning doesn't check again"
+  - "Pay asks for a pop-up checkout with the shown amount and opens Korapay with the returned details" (stub `window.Korapay`; assert the `initialize` options and the amount's units)
+  - "Korapay's script loads once, only after Pay is pressed"
+  - "success checks the payment once, toasts by status and rolls the balance": one case each for succeeded, pending and failed
+  - "closing without paying checks once quietly, and a second Pay works"
   - "unverified email opens the code sheet"
 - [ ] **Step 2: Run them**
-  - Run: `npm test -- wallet priceCountry`
+  - Run: `npm test -- wallet priceCountry korapay`
   - Expected: FAIL.
 - [ ] **Step 3: Implement**
 - [ ] **Step 4: Run all checks**
   - Run: `npm test && npm run lint && npm run typecheck`
   - Expected: all pass.
 - [ ] **Step 5: Commit**
-  - `git commit -m "landing: wallet with Korapay checkout and return"`
+  - `git commit -m "landing: wallet with Korapay pop-up checkout"`
 
 ### Task 13: Support and Account
 
@@ -903,6 +931,7 @@ The owner sees these in the hand-off.
     ```
     default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; font-src 'self'; connect-src 'self' https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
     ```
+  - Add Korapay's pop-up script and frame hosts to `script-src` and `frame-src`, exactly as recorded in `landing/lib/korapay.ts` (Task 12).
   - The `\.html$` location repeats all security headers, CSP included (decision 6).
   - Signed-in pages (`/numbers/`, `/wallet/`, `/support/`, `/account/`) send `Cache-Control: no-store`.
 - **Workflow:**
@@ -921,6 +950,7 @@ The owner sees these in the hand-off.
     - `landingProxiesAllCustomerRoutes`: `location /v1/` with no `limit_except`;
     - `landingHidesWebhooksAndAdmin`;
     - `landingCspAllowsGoogle`;
+    - `landingCspAllowsKorapay`;
     - `htmlLocationKeepsCsp`;
     - `scheduleRebuildsLandingDaily`: cron present, with the `schedule` branch setting only `landing=true`.
   - `legal_test.go` gains `TestPrivacyMentionsSignInCookie`.
