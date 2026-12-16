@@ -23,18 +23,31 @@ func insertPack(t *testing.T, pool *pgxpool.Pool, name string, credits int64, ko
 	return id
 }
 
-func TestStandardRateSmallestPack(t *testing.T) {
+func TestStandardRateSmallestPricedPack(t *testing.T) {
 	pool := dbtest.New(t)
 	ctx := context.Background()
-	if _, _, err := StandardRate(ctx, pool); !errors.Is(err, ErrNoPacks) {
+	kes := testCurrencies()["KES"]
+	if _, _, err := StandardRate(ctx, pool, kes); !errors.Is(err, ErrNoPacks) {
 		t.Fatalf("no packs: %v", err)
 	}
-	insertPack(t, pool, "big", 2000, 1000000, true)
-	insertPack(t, pool, "starter", 500, 300000, true)
-	insertPack(t, pool, "old", 100, 100000, false)
-	c, k, err := StandardRate(ctx, pool)
-	if err != nil || c != 500 || k != 300000 {
-		t.Fatalf("StandardRate = %d, %d, %v", c, k, err)
+	insertPack(t, pool, "unpriced", 50, 10000, true) // no dollar price: not sold in KES
+	big := insertPack(t, pool, "big", 2000, 1000000, true)
+	starter := insertPack(t, pool, "starter", 500, 300000, true)
+	old := insertPack(t, pool, "old", 100, 100000, false)
+	for id, cents := range map[int64]int{big: 1999, starter: 499, old: 99} {
+		if _, err := pool.Exec(ctx, `UPDATE packs SET usd_cents=$2 WHERE id=$1`, id, cents); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, k, err := StandardRate(ctx, pool, kes)
+	if err != nil || c != 500 || k != 68000 {
+		t.Fatalf("StandardRate = %d, %d, %v; want 500 credits for KSh 680", c, k, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO pack_prices (pack_id, currency, fixed_minor) VALUES ($1, 'KES', 65000)`, starter); err != nil {
+		t.Fatal(err)
+	}
+	if c, k, err = StandardRate(ctx, pool, kes); err != nil || c != 500 || k != 65000 {
+		t.Fatalf("with a fixed price = %d, %d, %v", c, k, err)
 	}
 }
 

@@ -119,19 +119,32 @@ func PackByPlayProduct(ctx context.Context, q db.Querier, productID string) (Pac
 	return onePack(ctx, q, `play_product_id = $1`, productID)
 }
 
-// StandardRate is the Korapay price per credit of the smallest active pack
-// (fewest credits, then lowest id), used for over- and underpayments.
-func StandardRate(ctx context.Context, q db.Querier) (money.Credits, money.Kobo, error) {
-	var c money.Credits
-	var k money.Kobo
-	err := q.QueryRow(ctx, `SELECT credits, korapay_kobo FROM packs WHERE active ORDER BY credits, id LIMIT 1`).Scan(&c, &k)
-	if errors.Is(err, pgx.ErrNoRows) {
+// StandardRate is the price per credit, in c, of the smallest active pack sold
+// in c (fewest credits, then lowest id), used for over- and underpayments.
+func StandardRate(ctx context.Context, q db.Querier, c currency.Currency) (money.Credits, int64, error) {
+	list, err := ActivePacks(ctx, q)
+	if err != nil {
+		return 0, 0, err
+	}
+	var best *Pack
+	var bestPrice int64
+	for i := range list {
+		p := &list[i]
+		price, err := PackPrice(*p, c)
+		if errors.Is(err, ErrNoPrice) || errors.Is(err, currency.ErrNoRate) {
+			continue // not sold in c
+		}
+		if err != nil {
+			return 0, 0, err
+		}
+		if best == nil || p.Credits < best.Credits || (p.Credits == best.Credits && p.ID < best.ID) {
+			best, bestPrice = p, price
+		}
+	}
+	if best == nil {
 		return 0, 0, ErrNoPacks
 	}
-	if err != nil {
-		return 0, 0, fmt.Errorf("payments: standard rate: %w", err)
-	}
-	return c, k, nil
+	return best.Credits, bestPrice, nil
 }
 
 // Floor is the lowest price at which a pack still nets its vCredits' worth

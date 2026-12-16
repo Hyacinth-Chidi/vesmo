@@ -10,11 +10,11 @@ import (
 func (e *tenv) paidKorapay(t *testing.T, uid int64, extToken string) Payment {
 	t.Helper()
 	ctx := context.Background()
-	p, err := e.svc.StartKorapay(ctx, uid, e.pack, extToken)
+	p, err := e.svc.StartKorapay(ctx, uid, e.pack, "", nil, extToken)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, err = e.svc.settle(ctx, p.ID, Outcome{Status: "succeeded", Currency: "NGN", Paid: 300000}); err != nil {
+	if p, err = e.svc.settle(ctx, p.ID, Outcome{Status: "succeeded", Currency: "NGN", PaidMinor: 300000}); err != nil {
 		t.Fatal(err)
 	}
 	return p

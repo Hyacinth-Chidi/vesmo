@@ -93,7 +93,7 @@ func (a *api) startKorapay(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &req) {
 		return
 	}
-	p, err := a.Payments.StartKorapay(r.Context(), userID(r), req.PackID, req.ExternalTransactionToken)
+	p, err := a.Payments.StartKorapay(r.Context(), userID(r), req.PackID, "", nil, req.ExternalTransactionToken)
 	if err != nil {
 		a.fail(w, r, err)
 		return

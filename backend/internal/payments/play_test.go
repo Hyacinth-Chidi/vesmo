@@ -113,7 +113,8 @@ func TestSubmitPlayCreditsAndConsumes(t *testing.T) {
 	}
 	// Play fee 1500 bp of ₦3,500 = 52500 kobo.
 	if n := e.count(t, `SELECT count(*) FROM payments WHERE id=$1 AND play_consumed_at IS NOT NULL AND paid_kobo=350000
-		AND google_fee_kobo=52500 AND provider_ref='GPA.1' AND reference LIKE 'PLAY%'`, p.ID); n != 1 {
+		AND google_fee_kobo=52500 AND provider_ref='GPA.1' AND reference LIKE 'PLAY%'
+		AND currency='NGN' AND rate_e4=1500000000 AND paid_usd4=23333 AND fees_usd4=3500`, p.ID); n != 1 {
 		t.Fatal("play payment not recorded as expected")
 	}
 }

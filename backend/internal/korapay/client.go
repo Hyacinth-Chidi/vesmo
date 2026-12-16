@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"vesmo/internal/money"
+	"vesmo/internal/currency"
 	"vesmo/internal/secrets"
 )
 
@@ -48,10 +48,12 @@ type Client struct {
 
 var defaultHTTP = &http.Client{Timeout: 20 * time.Second}
 
-// InitRequest starts a hosted checkout in NGN.
+// InitRequest starts a hosted checkout. AmountMinor is in Currency's minor
+// unit (kobo, cents, or whole CFA francs); an empty Currency means NGN.
 type InitRequest struct {
 	Reference       string
-	Amount          money.Kobo
+	AmountMinor     int64
+	Currency        string
 	CustomerName    string
 	CustomerEmail   string
 	NotificationURL string
@@ -65,9 +67,10 @@ type Charge struct {
 	Status           string // success, failed, processing, pending, expired, ...
 	Currency         string
 	PaymentReference string
-	Amount           money.Kobo
-	AmountPaid       money.Kobo
-	Fee              money.Kobo
+	// In Currency's minor unit.
+	AmountMinor int64
+	PaidMinor   int64
+	FeeMinor    int64
 }
 
 func (c *Client) key(ctx context.Context) (string, error) {
@@ -143,13 +146,17 @@ func (c *Client) call(ctx context.Context, method, path string, body any) (json.
 
 // Initialize creates a hosted checkout and returns its URL.
 func (c *Client) Initialize(ctx context.Context, r InitRequest) (string, error) {
-	amount := strconv.FormatInt(int64(r.Amount)/100, 10)
-	if r.Amount%100 != 0 {
-		amount = money.FormatNaira(r.Amount)
+	code := r.Currency
+	if code == "" {
+		code = "NGN"
+	}
+	st, ok := currency.Styles[code]
+	if !ok {
+		return "", fmt.Errorf("korapay: unknown currency %q", code)
 	}
 	body := map[string]any{
-		"amount":           json.Number(amount),
-		"currency":         "NGN",
+		"amount":           json.Number(currency.FormatMajor(r.AmountMinor, st.Digits)),
+		"currency":         code,
 		"reference":        r.Reference,
 		"narration":        r.Narration,
 		"notification_url": r.NotificationURL,
@@ -193,11 +200,35 @@ func (f *flexNumber) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-func (f flexNumber) kobo() (money.Kobo, error) {
+var errAmount = errors.New("korapay: bad amount")
+
+// minor reads f in a currency with the given decimal digits: "3000.50" is
+// 300050 kobo, "3150" is 3150 francs. Extra decimals must be zeros.
+func (f flexNumber) minor(digits int) (int64, error) {
 	if f == "" {
 		return 0, nil
 	}
-	return money.ParseNaira(string(f))
+	intPart, frac, hasDot := strings.Cut(string(f), ".")
+	if intPart == "" || (hasDot && frac == "") || !allDigits(intPart) || !allDigits(frac) {
+		return 0, errAmount
+	}
+	if len(frac) > digits {
+		if strings.Trim(frac[digits:], "0") != "" {
+			return 0, errAmount
+		}
+		frac = frac[:digits]
+	}
+	frac += strings.Repeat("0", digits-len(frac))
+	return strconv.ParseInt(intPart+frac, 10, 64)
+}
+
+func allDigits(s string) bool {
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // Query returns the current state of the charge with our reference.
@@ -220,15 +251,19 @@ func (c *Client) Query(ctx context.Context, reference string) (Charge, error) {
 	}
 	ch := Charge{Reference: d.Reference, Status: strings.ToLower(d.Status), Currency: strings.ToUpper(d.Currency),
 		PaymentReference: d.PaymentReference}
-	if ch.Amount, err = d.Amount.kobo(); err != nil {
+	digits := 2
+	if st, ok := currency.Styles[ch.Currency]; ok {
+		digits = st.Digits
+	}
+	if ch.AmountMinor, err = d.Amount.minor(digits); err != nil {
 		return Charge{}, fmt.Errorf("%w: amount %q", ErrTransport, d.Amount)
 	}
-	if ch.Fee, err = d.Fee.kobo(); err != nil {
+	if ch.FeeMinor, err = d.Fee.minor(digits); err != nil {
 		return Charge{}, fmt.Errorf("%w: fee %q", ErrTransport, d.Fee)
 	}
-	ch.AmountPaid = ch.Amount
+	ch.PaidMinor = ch.AmountMinor
 	if d.AmountPaid != "" {
-		if ch.AmountPaid, err = d.AmountPaid.kobo(); err != nil {
+		if ch.PaidMinor, err = d.AmountPaid.minor(digits); err != nil {
 			return Charge{}, fmt.Errorf("%w: amount_paid %q", ErrTransport, d.AmountPaid)
 		}
 	}

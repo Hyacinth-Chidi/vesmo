@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"vesmo/internal/currency"
 	"vesmo/internal/db"
 	"vesmo/internal/korapay"
 	"vesmo/internal/ledger"
@@ -28,6 +29,10 @@ var (
 	ErrNotFound        = errors.New("payments: payment not found")
 	ErrUnavailable     = errors.New("payments: temporarily unavailable")
 	ErrTooManyStarts   = errors.New("payments: too many payments started, try again later")
+	// ErrCurrencyUnavailable: the currency is off, unknown or has no rate.
+	ErrCurrencyUnavailable = errors.New("payments: top-ups aren't available in this currency")
+	// ErrPriceChanged: the price differs from the one the customer was shown.
+	ErrPriceChanged = errors.New("payments: the price changed")
 )
 
 // maxStartsPerHour caps Korapay checkouts a customer can open per hour, so a
@@ -67,10 +72,12 @@ type Payment struct {
 	Status         string // pending | succeeded | failed | expired | reversed
 	PackID         int64
 	PackCredits    money.Credits
-	ExpectedKobo   money.Kobo
+	Currency       string
+	RateE4         int64 // the currency's rate when priced; 0 if the previous release left it out
+	ExpectedMinor  int64 // amounts are in Currency's minor unit
 	StdCredits     money.Credits
-	StdKobo        money.Kobo
-	PaidKobo       *money.Kobo
+	StdMinor       int64
+	PaidMinor      *int64
 	CreditsGranted *money.Credits
 	CheckoutURL    string
 	CreatedAt      time.Time
@@ -80,18 +87,19 @@ type Payment struct {
 type Outcome struct {
 	Status      string // succeeded | failed | pending
 	Currency    string
-	Paid        money.Kobo
-	ProviderFee money.Kobo
+	PaidMinor   int64 // in Currency's minor unit
+	FeeMinor    int64
 	ProviderRef string
 }
 
-const paymentCols = `id, public_id, reference, user_id, provider, status, pack_id, pack_credits, expected_kobo,
-	std_credits, std_kobo, paid_kobo, credits_granted, COALESCE(checkout_url, ''), created_at`
+const paymentCols = `id, public_id, reference, user_id, provider, status, pack_id, pack_credits, currency,
+	COALESCE(rate_e4, 0), expected_kobo, std_credits, std_kobo, paid_kobo, credits_granted, COALESCE(checkout_url, ''), created_at`
 
 func scanPayment(row pgx.Row) (Payment, error) {
 	var p Payment
 	err := row.Scan(&p.ID, &p.PublicID, &p.Reference, &p.UserID, &p.Provider, &p.Status, &p.PackID, &p.PackCredits,
-		&p.ExpectedKobo, &p.StdCredits, &p.StdKobo, &p.PaidKobo, &p.CreditsGranted, &p.CheckoutURL, &p.CreatedAt)
+		&p.Currency, &p.RateE4, &p.ExpectedMinor, &p.StdCredits, &p.StdMinor, &p.PaidMinor, &p.CreditsGranted,
+		&p.CheckoutURL, &p.CreatedAt)
 	return p, err
 }
 
@@ -138,10 +146,12 @@ func newReference(prefix string) (string, error) {
 	return prefix + strings.ToUpper(hex.EncodeToString(b)), nil
 }
 
-// StartKorapay creates a pending Korapay payment for a pack and returns it
-// with its checkout URL. extTxnToken is Google's billing-choice token for this
-// purchase, reported to Google once the payment succeeds.
-func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, extTxnToken string) (Payment, error) {
+// StartKorapay creates a pending Korapay payment for a pack in currency cur
+// ("" means NGN, for apps that predate currencies) and returns it with its
+// checkout URL. shownMinor, when set, is the price the customer saw; any other
+// price is refused with ErrPriceChanged. extTxnToken is Google's
+// billing-choice token for this purchase, reported once the payment succeeds.
+func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, cur string, shownMinor *int64, extTxnToken string) (Payment, error) {
 	var email, name string
 	var verified, blocked *time.Time
 	err := s.DB.QueryRow(ctx, `SELECT email, name, email_verified_at, blocked_at FROM users WHERE id = $1`, userID).
@@ -161,6 +171,28 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, extTxn
 	}
 	if !pack.Active {
 		return Payment{}, ErrPackNotFound
+	}
+	cur = strings.ToUpper(strings.TrimSpace(cur))
+	if cur == "" {
+		cur = "NGN"
+	}
+	cs, err := currency.Load(ctx, s.DB)
+	if err != nil {
+		return Payment{}, err
+	}
+	c, ok := cs[cur]
+	if !ok || !c.Enabled || c.Rate() <= 0 {
+		return Payment{}, ErrCurrencyUnavailable
+	}
+	price, err := PackPrice(pack, c)
+	if errors.Is(err, ErrNoPrice) {
+		return Payment{}, ErrPackNotFound // not for sale in this currency
+	}
+	if err != nil {
+		return Payment{}, err
+	}
+	if shownMinor != nil && *shownMinor != price {
+		return Payment{}, ErrPriceChanged
 	}
 	cfg, err := LoadConfig(ctx, s.DB)
 	if err != nil {
@@ -182,7 +214,7 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, extTxn
 	if recent >= maxStartsPerHour {
 		return Payment{}, ErrTooManyStarts
 	}
-	stdC, stdK, err := StandardRate(ctx, s.DB)
+	stdC, stdM, err := StandardRate(ctx, s.DB, c)
 	if err != nil {
 		return Payment{}, err
 	}
@@ -192,9 +224,9 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, extTxn
 	}
 	p, err := scanPayment(s.DB.QueryRow(ctx, `
 		INSERT INTO payments (reference, user_id, provider, pack_id, pack_credits, expected_kobo, std_credits, std_kobo,
-		                      status, ext_txn_token)
-		VALUES ($1, $2, 'korapay', $3, $4, $5, $6, $7, 'pending', NULLIF($8, ''))
-		RETURNING `+paymentCols, ref, userID, pack.ID, pack.Credits, pack.KorapayKobo, stdC, stdK, extTxnToken))
+		                      status, ext_txn_token, currency, rate_e4)
+		VALUES ($1, $2, 'korapay', $3, $4, $5, $6, $7, 'pending', NULLIF($8, ''), $9, $10)
+		RETURNING `+paymentCols, ref, userID, pack.ID, pack.Credits, price, stdC, stdM, extTxnToken, c.Code, c.Rate()))
 	if err != nil {
 		return Payment{}, fmt.Errorf("payments: insert: %w", err)
 	}
@@ -203,7 +235,7 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, extTxn
 	}
 	base := strings.TrimRight(cfg.PublicAPIURL, "/")
 	url, err := s.Korapay.Initialize(ctx, korapay.InitRequest{
-		Reference: ref, Amount: pack.KorapayKobo, CustomerName: name, CustomerEmail: email,
+		Reference: ref, AmountMinor: price, Currency: c.Code, CustomerName: name, CustomerEmail: email,
 		NotificationURL: base + "/v1/webhooks/korapay", RedirectURL: base + "/v1/payments/korapay/return",
 		Narration: "Vesmo credits",
 	})
@@ -256,20 +288,29 @@ func (s *Service) settle(ctx context.Context, paymentID int64, o Outcome) (Payme
 		if err != nil {
 			return err
 		}
+		rate := p.RateE4
+		if rate <= 0 { // priced by the previous release, or a Play purchase
+			cs, err := currency.Load(ctx, tx)
+			if err != nil {
+				return err
+			}
+			rate = cs[p.Currency].Rate()
+		}
 		var credits money.Credits
-		paid, providerFee, googleFee := o.Paid, o.ProviderFee, money.Kobo(0)
-		if o.Currency != "NGN" {
-			review = fmt.Sprintf("paid %s %s; no credits granted", money.FormatNaira(o.Paid), o.Currency)
+		paid, providerFee, googleFee := o.PaidMinor, o.FeeMinor, int64(0)
+		if o.Currency != p.Currency {
+			review = fmt.Sprintf("paid %s, expected %s; no credits granted",
+				currency.Format(o.PaidMinor, o.Currency), currency.Format(p.ExpectedMinor, p.Currency))
 			paid, providerFee = 0, 0
 		} else {
-			credits = CreditsFor(o.Paid, p.ExpectedKobo, p.PackCredits, p.StdCredits, p.StdKobo)
+			credits = CreditsFor(paid, p.ExpectedMinor, p.PackCredits, p.StdCredits, p.StdMinor)
 			feeBP := cfg.GoogleExternalFeeBP
 			if p.Provider == "play" {
 				feeBP = cfg.PlayFeeBP
 			}
-			googleFee = money.Kobo(int64(o.Paid) * feeBP / 10000)
+			googleFee = paid * feeBP / 10000
 			if credits == 0 {
-				review = fmt.Sprintf("paid ₦%s, too little for any credits", money.FormatNaira(o.Paid))
+				review = fmt.Sprintf("paid %s, too little for any credits", currency.Format(paid, p.Currency))
 			}
 		}
 		if credits > 0 {
@@ -280,8 +321,10 @@ func (s *Service) settle(ctx context.Context, paymentID int64, o Outcome) (Payme
 		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE payments SET status='succeeded', paid_kobo=$2, provider_fee_kobo=$3, google_fee_kobo=$4,
-			       credits_granted=$5, provider_ref=NULLIF($6,''), settled_at=now(), updated_at=now()
-			 WHERE id=$1`, p.ID, paid, providerFee, googleFee, credits, o.ProviderRef); err != nil {
+			       credits_granted=$5, provider_ref=NULLIF($6,''), settled_at=now(), updated_at=now(),
+			       rate_e4=COALESCE(rate_e4, NULLIF($7::bigint, 0)), paid_usd4=$8, fees_usd4=$9
+			 WHERE id=$1`, p.ID, paid, providerFee, googleFee, credits, o.ProviderRef, rate,
+			currency.ToUSD4(paid, rate), currency.ToUSD4(providerFee+googleFee, rate)); err != nil {
 			return fmt.Errorf("payments: mark succeeded: %w", err)
 		}
 		if review != "" {
@@ -290,7 +333,7 @@ func (s *Service) settle(ctx context.Context, paymentID int64, o Outcome) (Payme
 				return fmt.Errorf("payments: reconcile item: %w", err)
 			}
 		}
-		out.Status, out.PaidKobo, out.CreditsGranted = "succeeded", &paid, &credits
+		out.Status, out.PaidMinor, out.CreditsGranted = "succeeded", &paid, &credits
 		return nil
 	})
 	if err != nil {
@@ -313,7 +356,7 @@ func (s *Service) verifyKorapay(ctx context.Context, p Payment) (Payment, error)
 	if err != nil {
 		return p, fmt.Errorf("payments: query %s: %w", p.Reference, err)
 	}
-	o := Outcome{Status: "pending", Currency: ch.Currency, Paid: ch.AmountPaid, ProviderFee: ch.Fee, ProviderRef: ch.PaymentReference}
+	o := Outcome{Status: "pending", Currency: ch.Currency, PaidMinor: ch.PaidMinor, FeeMinor: ch.FeeMinor, ProviderRef: ch.PaymentReference}
 	switch ch.Status {
 	case "success":
 		o.Status = "succeeded"

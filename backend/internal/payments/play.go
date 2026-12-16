@@ -71,7 +71,8 @@ func (s *Service) playSettle(ctx context.Context, userID int64, pack Pack, token
 	if p.UserID != userID {
 		return Payment{}, ErrPurchaseMismatch
 	}
-	o := Outcome{Status: "pending", Currency: "NGN", Paid: price, ProviderRef: pp.OrderID}
+	// Play sells in naira; settle values it at the naira rate of the day.
+	o := Outcome{Status: "pending", Currency: "NGN", PaidMinor: int64(price), ProviderRef: pp.OrderID}
 	switch pp.State {
 	case 0:
 		o.Status = "succeeded"

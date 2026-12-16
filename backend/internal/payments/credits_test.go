@@ -13,7 +13,7 @@ func TestCreditsForExact(t *testing.T) {
 }
 
 func TestCreditsForOverpay(t *testing.T) {
-	cases := map[money.Kobo]money.Credits{330000: 550, 300599: 500, 300600: 501}
+	cases := map[int64]money.Credits{330000: 550, 300599: 500, 300600: 501}
 	for paid, want := range cases {
 		if got := CreditsFor(paid, 300000, 500, 500, 300000); got != want {
 			t.Errorf("paid %d: got %d, want %d", paid, got, want)
@@ -22,7 +22,7 @@ func TestCreditsForOverpay(t *testing.T) {
 }
 
 func TestCreditsForUnderpay(t *testing.T) {
-	cases := map[money.Kobo]money.Credits{150000: 250, 599: 0, 0: 0, -5: 0}
+	cases := map[int64]money.Credits{150000: 250, 599: 0, 0: 0, -5: 0}
 	for paid, want := range cases {
 		if got := CreditsFor(paid, 300000, 500, 500, 300000); got != want {
 			t.Errorf("paid %d: got %d, want %d", paid, got, want)
