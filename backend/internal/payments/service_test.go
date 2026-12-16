@@ -68,7 +68,7 @@ func newEnv(t *testing.T) *tenv {
 	t.Helper()
 	pool := dbtest.New(t)
 	ctx := context.Background()
-	if _, err := pool.Exec(ctx, `UPDATE settings SET public_api_url='https://api.example', credit_value_kobo=550`); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE settings SET public_api_url='https://api.example', credit_value_kobo=550, google_external_fee_bp=1100`); err != nil {
 		t.Fatal(err)
 	}
 	e := &tenv{pool: pool, kora: korapaytest.NewServer(t), sec: mapSecrets{secrets.KorapaySecretKey: "sk_test_secret"}, alert: &recAlerter{}}

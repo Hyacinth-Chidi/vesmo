@@ -65,7 +65,7 @@ func TestActivePacksAndLookups(t *testing.T) {
 func TestLoadConfigDefaults(t *testing.T) {
 	pool := dbtest.New(t)
 	c, err := LoadConfig(context.Background(), pool)
-	if err != nil || c.KorapayFeeBP != 200 || c.GoogleExternalFeeBP != 1100 || c.PlayFeeBP != 1500 || c.PublicAPIURL != "" {
+	if err != nil || c.KorapayFeeBP != 200 || c.GoogleExternalFeeBP != 0 || c.PlayFeeBP != 1500 || c.PublicAPIURL != "" {
 		t.Fatalf("LoadConfig = %+v, %v", c, err)
 	}
 }
