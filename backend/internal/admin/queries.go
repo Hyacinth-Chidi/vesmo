@@ -56,6 +56,11 @@ type OrderFilter struct {
 	Limit         int
 }
 
+// OrderCreditValueUSD6 is an order's vCredit value in millionths of a dollar.
+// Orders the previous release made carry only the naira snapshot.
+const OrderCreditValueUSD6 = `COALESCE(o.credit_value_usd6, CASE WHEN o.fx_kobo_per_usd > 0
+	THEN round(o.credit_value_kobo::numeric * 1000000 / o.fx_kobo_per_usd) ELSE 0 END)::bigint`
+
 const orderRowCols = `o.id, o.public_id, o.user_id, u.email, o.product, o.country, o.status, o.credits, o.cost_usd4,
 	o.phone, o.needs_review, o.created_at`
 
@@ -95,6 +100,7 @@ type OrderDetail struct {
 	MaxCostUSD4     int64          `json:"max_cost_usd4"`
 	FXKoboPerUSD    int64          `json:"fx_kobo_per_usd"`
 	CreditValueKobo int64          `json:"credit_value_kobo"`
+	CreditValueUSD6 int64          `json:"credit_value_usd6"`
 	ExpiresAt       *time.Time     `json:"expires_at"`
 	ProblemNote     *string        `json:"problem_note"`
 	SMS             []SMSRow       `json:"sms"`
@@ -121,9 +127,9 @@ func GetOrder(ctx context.Context, q db.Querier, id int64) (OrderDetail, error) 
 	var d OrderDetail
 	o := &d.OrderRow
 	err := q.QueryRow(ctx, `SELECT `+orderRowCols+`, o.fivesim_id, o.operator, o.max_cost_usd4, o.fx_kobo_per_usd,
-		o.credit_value_kobo, o.expires_at, o.problem_note FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1`, id).
+		o.credit_value_kobo, `+OrderCreditValueUSD6+`, o.expires_at, o.problem_note FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = $1`, id).
 		Scan(&o.ID, &o.PublicID, &o.UserID, &o.Email, &o.Product, &o.Country, &o.Status, &o.Credits, &o.CostUSD4, &o.Phone,
-			&o.NeedsReview, &o.CreatedAt, &d.FiveSimID, &d.Operator, &d.MaxCostUSD4, &d.FXKoboPerUSD, &d.CreditValueKobo,
+			&o.NeedsReview, &o.CreatedAt, &d.FiveSimID, &d.Operator, &d.MaxCostUSD4, &d.FXKoboPerUSD, &d.CreditValueKobo, &d.CreditValueUSD6,
 			&d.ExpiresAt, &d.ProblemNote)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, ErrNotFound

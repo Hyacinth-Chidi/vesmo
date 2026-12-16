@@ -202,3 +202,21 @@ func ceilDiv(n, d *big.Int) int64 {
 	}
 	return q.Int64()
 }
+
+// SyncNaira keeps the settings' naira columns in step with NGN's rate and the
+// dollar vCredit value. The previous release and older apps still read them,
+// and priced that way they come out the same as the dollar prices.
+func SyncNaira(ctx context.Context, q db.Querier) error {
+	if _, err := q.Exec(ctx, `
+		UPDATE settings s SET fx_kobo_per_usd = n.fx
+		FROM (SELECT COALESCE(pinned_rate_e4, NULLIF(rate_e4, 0)) / 10000 AS fx FROM currencies WHERE code = 'NGN') n
+		WHERE s.id = 1 AND n.fx > 0`); err != nil {
+		return fmt.Errorf("currency: sync naira rate: %w", err)
+	}
+	if _, err := q.Exec(ctx, `
+		UPDATE settings SET credit_value_kobo = GREATEST(1, round(credit_value_usd6::numeric * fx_kobo_per_usd / 1000000))
+		WHERE id = 1 AND credit_value_usd6 > 0 AND fx_kobo_per_usd > 0`); err != nil {
+		return fmt.Errorf("currency: sync naira credit value: %w", err)
+	}
+	return nil
+}

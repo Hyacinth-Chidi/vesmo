@@ -45,9 +45,9 @@ type Listing struct {
 // LoadSettings reads the single settings row.
 func LoadSettings(ctx context.Context, q db.Querier) (pricing.Settings, error) {
 	var s pricing.Settings
-	err := q.QueryRow(ctx, `SELECT fx_kobo_per_usd, default_markup_bp, credit_value_kobo, min_price_credits,
+	err := q.QueryRow(ctx, `SELECT default_markup_bp, credit_value_usd6, min_price_credits,
 		min_success_rate_bp, max_active_orders, cancel_limit_per_hour, low_balance_usd4 FROM settings WHERE id=1`).
-		Scan(&s.FXKoboPerUSD, &s.DefaultMarkupBP, &s.CreditValueKobo, &s.MinPriceCredits,
+		Scan(&s.DefaultMarkupBP, &s.CreditValueUSD6, &s.MinPriceCredits,
 			&s.MinSuccessRateBP, &s.MaxActiveOrders, &s.CancelLimitPerHour, &s.LowBalance)
 	if err != nil {
 		return s, fmt.Errorf("catalog: load settings: %w", err)

@@ -74,7 +74,7 @@ func setup(t *testing.T) *env {
 	ctx := context.Background()
 	pool := dbtest.New(t)
 	if _, err := pool.Exec(ctx,
-		`UPDATE settings SET fx_kobo_per_usd=150000, credit_value_kobo=550, min_price_credits=10`); err != nil {
+		`UPDATE settings SET fx_kobo_per_usd=150000, credit_value_kobo=550, credit_value_usd6=3667, min_price_credits=10`); err != nil {
 		t.Fatal(err)
 	}
 	fake := fivesimtest.NewServer(t)
@@ -195,16 +195,18 @@ func TestBuyHappyPath(t *testing.T) {
 		t.Fatalf("purchase entries = %d", n)
 	}
 	var (
-		fid, cost, maxCost, fx, cv int64
-		op                         string
+		fid, cost, maxCost, fx, cv, cv6 int64
+		op                              string
 	)
 	if err := e.pool.QueryRow(context.Background(),
-		`SELECT fivesim_id, cost_usd4, max_cost_usd4, fx_kobo_per_usd, credit_value_kobo, operator FROM orders WHERE id=$1`, o.ID).
-		Scan(&fid, &cost, &maxCost, &fx, &cv, &op); err != nil {
+		`SELECT fivesim_id, cost_usd4, max_cost_usd4, fx_kobo_per_usd, credit_value_kobo, credit_value_usd6, operator
+		FROM orders WHERE id=$1`, o.ID).
+		Scan(&fid, &cost, &maxCost, &fx, &cv, &cv6, &op); err != nil {
 		t.Fatal(err)
 	}
-	if fid != 5001 || cost != 6000 || maxCost != 8517 || fx != 150000 || cv != 550 || op != "virtual8" {
-		t.Fatalf("stored fid=%d cost=%d max=%d fx=%d cv=%d op=%s", fid, cost, maxCost, fx, cv, op)
+	// The naira snapshot is still written for the previous release.
+	if fid != 5001 || cost != 6000 || maxCost != 8518 || fx != 150000 || cv != 550 || cv6 != 3667 || op != "virtual8" {
+		t.Fatalf("stored fid=%d cost=%d max=%d fx=%d cv=%d cv6=%d op=%s", fid, cost, maxCost, fx, cv, cv6, op)
 	}
 	if n := e.count(t, `SELECT count(*) FROM ledger_entries WHERE order_id=$1 AND kind='purchase' AND amount=-302`, o.ID); n != 1 {
 		t.Fatalf("purchase entry not linked to order")
@@ -229,7 +231,7 @@ func TestBuyPassesMaxCost(t *testing.T) {
 	if _, err := e.buy("k1"); err != nil {
 		t.Fatal(err)
 	}
-	if gotOp != "any" || gotMax != "0.8517" {
+	if gotOp != "any" || gotMax != "0.8518" {
 		t.Fatalf("operator=%q maxPrice=%q", gotOp, gotMax)
 	}
 }

@@ -126,6 +126,9 @@ func UpdateRates(ctx context.Context, q db.Querier, f Feed, now time.Time, alert
 		c.RateE4, c.RateAt = r, &now
 		cs[code] = c
 	}
+	if err := SyncNaira(ctx, q); err != nil {
+		return err
+	}
 
 	for code, c := range cs {
 		key := "rate-stale:" + code

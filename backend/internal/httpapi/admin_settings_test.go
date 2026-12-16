@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -22,7 +23,7 @@ func TestAdminSettingsGet(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
 	r := e.do(t, "GET", "/admin/v1/settings", tok, nil)
-	if r.status != 200 || r.body["fx_kobo_per_usd"] != float64(150000) || r.body["korapay_fee_bp"] != float64(200) ||
+	if r.status != 200 || r.body["credit_value_usd6"] != float64(3667) || r.body["korapay_fee_bp"] != float64(200) ||
 		r.body["configured"] != true || r.body["warnings"] == nil {
 		t.Fatalf("settings = %d %v", r.status, r.body)
 	}
@@ -32,23 +33,39 @@ func TestAdminSettingsUpdateRebuildsAndAudits(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
 	before := e.listingCredits(t)
-	r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"fx_kobo_per_usd": 160000, "owner_alert_email": "owner@x.io"})
-	if r.status != 200 || r.body["fx_kobo_per_usd"] != float64(160000) || r.body["owner_alert_email"] != "owner@x.io" {
+	// A cheaper vCredit makes every number cost more vCredits.
+	r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"credit_value_usd6": 3000, "owner_alert_email": "owner@x.io"})
+	if r.status != 200 || r.body["credit_value_usd6"] != float64(3000) || r.body["owner_alert_email"] != "owner@x.io" {
 		t.Fatalf("update = %d %v", r.status, r.body)
 	}
 	if after := e.listingCredits(t); after <= before {
 		t.Fatalf("listing not repriced: %d → %d", before, after)
 	}
-	var n int
-	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM fx_history WHERE fx_kobo_per_usd=160000 AND admin_id IS NOT NULL`).Scan(&n); err != nil || n != 1 {
-		t.Fatalf("fx history = %d, %v", n, err)
+	// The previous release reads the naira value: $0.003 at ₦1,500 = 450 kobo.
+	var cvKobo int64
+	if err := e.pool.QueryRow(context.Background(), `SELECT credit_value_kobo FROM settings`).Scan(&cvKobo); err != nil || cvKobo != 450 {
+		t.Fatalf("credit_value_kobo = %d, %v; want 450", cvKobo, err)
 	}
 	if e.auditCount(t, "settings.update") != 1 {
 		t.Fatal("not audited")
 	}
-	h := e.do(t, "GET", "/admin/v1/fx-history", tok, nil)
-	if list, _ := h.body["history"].([]any); h.status != 200 || len(list) != 1 {
-		t.Fatalf("fx history = %d %v", h.status, h.body)
+}
+
+func TestAdminNairaPricingSettingsRetired(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	for _, body := range []map[string]any{{"fx_kobo_per_usd": 160000}, {"credit_value_kobo": 600}} {
+		if r := e.do(t, "PUT", "/admin/v1/settings", tok, body); r.status != 400 {
+			t.Errorf("%v: %d %v", body, r.status, r.body)
+		}
+	}
+	res, err := http.Get(e.srv.URL + "/admin/v1/fx-history")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusNotFound {
+		t.Fatalf("fx history = %d; want 404", res.StatusCode)
 	}
 }
 
@@ -77,7 +94,7 @@ func TestAdminCreditValueRaiseWarns(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
 	e.register(t, "c@x.com", 700)
-	r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"credit_value_kobo": 600})
+	r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"credit_value_usd6": 4000})
 	if r.status != 200 || r.body["warning_credits_bought_cheaper"] != float64(700) {
 		t.Fatalf("raise = %d %v", r.status, r.body)
 	}

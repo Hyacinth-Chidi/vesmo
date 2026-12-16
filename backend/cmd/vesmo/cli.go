@@ -18,6 +18,7 @@ import (
 	"vesmo/internal/admin"
 	"vesmo/internal/catalog"
 	"vesmo/internal/config"
+	"vesmo/internal/currency"
 	"vesmo/internal/db"
 	"vesmo/internal/ledger"
 	"vesmo/internal/money"
@@ -64,8 +65,7 @@ func settingsCmd(ctx context.Context, pool *pgxpool.Pool, args []string, out io.
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "exchange rate:      ₦%s per $1\n", fixed(int64(s.FXKoboPerUSD), 2))
-		fmt.Fprintf(out, "credit value:       ₦%s per credit\n", fixed(int64(s.CreditValueKobo), 2))
+		fmt.Fprintf(out, "credit value:       $%s per credit\n", fixed(s.CreditValueUSD6, 6))
 		fmt.Fprintf(out, "default markup:     %s%%\n", fixed(s.DefaultMarkupBP, 2))
 		fmt.Fprintf(out, "minimum price:      %d credits\n", s.MinPriceCredits)
 		fmt.Fprintf(out, "min success rate:   %s%%\n", fixed(int64(s.MinSuccessRateBP), 2))
@@ -97,8 +97,7 @@ func fixed(v int64, decimals int) string {
 func settingsSet(ctx context.Context, pool *pgxpool.Pool, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("settings set", flag.ContinueOnError)
 	fs.SetOutput(out)
-	fx := fs.String("fx-ngn", "", "naira per US dollar, e.g. 1500")
-	cv := fs.String("credit-value-ngn", "", "naira value of one credit for pricing, e.g. 5.50")
+	cv := fs.String("credit-value-usd", "", "dollar value of one credit for pricing, e.g. 0.003667")
 	markup := fs.String("markup-percent", "", "default markup, e.g. 30")
 	minCredits := fs.Int64("min-credits", 0, "minimum price in credits (≥ 1)")
 	minSuccess := fs.String("min-success-percent", "", "hide offers below this success rate, 0-100")
@@ -117,19 +116,12 @@ func settingsSet(ctx context.Context, pool *pgxpool.Pool, args []string, out io.
 	var cols []string
 	var vals []any
 	add := func(col string, v any) { cols = append(cols, col); vals = append(vals, v) }
-	if set["fx-ngn"] {
-		v, err := parseFixed(*fx, 2)
+	if set["credit-value-usd"] {
+		v, err := parseFixed(*cv, 6)
 		if err != nil || v <= 0 {
-			return fmt.Errorf("--fx-ngn must be a positive amount: %v", err)
+			return fmt.Errorf("--credit-value-usd must be a positive amount with at most 6 decimals: %v", err)
 		}
-		add("fx_kobo_per_usd", v)
-	}
-	if set["credit-value-ngn"] {
-		v, err := parseFixed(*cv, 2)
-		if err != nil || v <= 0 {
-			return fmt.Errorf("--credit-value-ngn must be a positive amount with at most 2 decimals: %v", err)
-		}
-		add("credit_value_kobo", v)
+		add("credit_value_usd6", v)
 	}
 	if set["markup-percent"] {
 		v, err := parseFixed(*markup, 2)
@@ -177,6 +169,9 @@ func settingsSet(ctx context.Context, pool *pgxpool.Pool, args []string, out io.
 	}
 	if _, err := pool.Exec(ctx, q+" WHERE id = 1", vals...); err != nil {
 		return fmt.Errorf("settings: %w", err)
+	}
+	if err := currency.SyncNaira(ctx, pool); err != nil {
+		return err
 	}
 	if err := (&catalog.Store{DB: pool}).Rebuild(ctx); err != nil {
 		return fmt.Errorf("settings saved, but re-pricing failed: %w", err)

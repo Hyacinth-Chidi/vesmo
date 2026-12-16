@@ -17,6 +17,7 @@ import (
 
 	"vesmo/internal/admin"
 	"vesmo/internal/catalog"
+	"vesmo/internal/currency"
 	"vesmo/internal/db"
 	"vesmo/internal/payments"
 	"vesmo/internal/ratelimit"
@@ -26,7 +27,6 @@ import (
 func (a *api) adminSettingsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/v1/settings", a.adminAuthed(a.adminGetSettings))
 	mux.HandleFunc("PUT /admin/v1/settings", a.adminAuthed(a.adminPutSettings))
-	mux.HandleFunc("GET /admin/v1/fx-history", a.adminAuthed(a.adminFXHistory))
 	mux.HandleFunc("GET /admin/v1/markups", a.adminAuthed(a.adminMarkups))
 	mux.HandleFunc("PUT /admin/v1/markups/{product}", a.adminAuthed(a.adminSetMarkup))
 	mux.HandleFunc("DELETE /admin/v1/markups/{product}", a.adminAuthed(a.adminClearMarkup))
@@ -93,9 +93,8 @@ func httpsURL(s string) bool {
 const maxInt = int64(1) << 53
 
 var settingSpecs = map[string]settingSpec{
-	"fx_kobo_per_usd":        {col: "fx_kobo_per_usd", isInt: true, pricing: true, min: 1, max: maxInt},
 	"default_markup_bp":      {col: "default_markup_bp", isInt: true, pricing: true, min: 0, max: 1000000},
-	"credit_value_kobo":      {col: "credit_value_kobo", isInt: true, pricing: true, min: 1, max: maxInt},
+	"credit_value_usd6":      {col: "credit_value_usd6", isInt: true, pricing: true, min: 1, max: maxInt},
 	"min_price_credits":      {col: "min_price_credits", isInt: true, pricing: true, min: 1, max: maxInt},
 	"min_success_rate_bp":    {col: "min_success_rate_bp", isInt: true, pricing: true, min: 0, max: 10000},
 	"max_active_orders":      {col: "max_active_orders", isInt: true, min: 1, max: 20},
@@ -196,18 +195,16 @@ func (a *api) adminPutSettings(w http.ResponseWriter, r *http.Request) {
 		pricing = pricing || spec.pricing
 	}
 	ctx := r.Context()
-	var oldFX, oldCV int64
+	var oldCV int64
 	err := db.WithTx(ctx, a.DB, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT fx_kobo_per_usd, credit_value_kobo FROM settings WHERE id = 1 FOR UPDATE`).Scan(&oldFX, &oldCV); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT credit_value_usd6 FROM settings WHERE id = 1 FOR UPDATE`).Scan(&oldCV); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE settings SET `+strings.Join(sets, ", ")+`, updated_at = now() WHERE id = 1`, args...); err != nil {
 			return err
 		}
-		if fx, ok := changed["fx_kobo_per_usd"].(int64); ok && fx != oldFX {
-			if _, err := tx.Exec(ctx, `INSERT INTO fx_history (fx_kobo_per_usd, admin_id) VALUES ($1, $2)`, fx, adminID(r)); err != nil {
-				return err
-			}
+		if err := currency.SyncNaira(ctx, tx); err != nil {
+			return err
 		}
 		return admin.Audit(ctx, tx, adminID(r), "settings.update", "settings", changed, ratelimit.ClientIP(r))
 	})
@@ -226,7 +223,7 @@ func (a *api) adminPutSettings(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, r, err)
 		return
 	}
-	if cv, ok := changed["credit_value_kobo"].(int64); ok && cv > oldCV {
+	if cv, ok := changed["credit_value_usd6"].(int64); ok && cv > oldCV {
 		var held int64
 		if err := a.DB.QueryRow(ctx, `SELECT COALESCE(sum(balance) FILTER (WHERE balance > 0), 0)::bigint FROM users`).Scan(&held); err != nil {
 			a.fail(w, r, err)
@@ -235,31 +232,6 @@ func (a *api) adminPutSettings(w http.ResponseWriter, r *http.Request) {
 		v["warning_credits_bought_cheaper"] = held
 	}
 	writeJSON(w, http.StatusOK, v)
-}
-
-func (a *api) adminFXHistory(w http.ResponseWriter, r *http.Request) {
-	limit := clampInt(r.URL.Query().Get("limit"), 50, 1, 500)
-	rows, err := a.DB.Query(r.Context(), `SELECT fx_kobo_per_usd, admin_id, at FROM fx_history ORDER BY id DESC LIMIT $1`, limit)
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	defer rows.Close()
-	type item struct {
-		FX      int64     `json:"fx_kobo_per_usd"`
-		AdminID *int64    `json:"admin_id"`
-		At      time.Time `json:"at"`
-	}
-	out := []item{}
-	for rows.Next() {
-		var it item
-		if err := rows.Scan(&it.FX, &it.AdminID, &it.At); err != nil {
-			a.fail(w, r, err)
-			return
-		}
-		out = append(out, it)
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"history": out})
 }
 
 // clampInt parses s, defaulting to def and clamping to [lo, hi].

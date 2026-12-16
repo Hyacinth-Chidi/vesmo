@@ -91,7 +91,7 @@ func TestServeSmoke(t *testing.T) {
 		return 200, fivesimtest.OrderJSON(o)
 	})
 
-	cli(t, env, "", "settings", "set", "--fx-ngn", "1500", "--credit-value-ngn", "5.50")
+	cli(t, env, "", "settings", "set", "--credit-value-usd", "0.003667")
 	cli(t, env, "test-key\n", "secrets", "set", "fivesim-api-key")
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -170,8 +170,9 @@ func TestSettingsSetRejectsUnsafeValues(t *testing.T) {
 	for _, args := range [][]string{
 		{"settings", "set", "--markup-percent", "-100"},
 		{"settings", "set", "--min-credits", "0"},
-		{"settings", "set", "--fx-ngn", "0"},
-		{"settings", "set", "--credit-value-ngn", "5.555"},
+		{"settings", "set", "--credit-value-usd", "0"},
+		{"settings", "set", "--credit-value-usd", "0.0036671"},
+		{"settings", "set", "--fx-ngn", "1500"},
 	} {
 		err := run(context.Background(), args, func(k string) string { return env[k] }, strings.NewReader(""), io.Discard)
 		if err == nil {

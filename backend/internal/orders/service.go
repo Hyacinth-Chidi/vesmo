@@ -227,12 +227,13 @@ func (s *Service) reserve(ctx context.Context, userID int64, r BuyRequest) (o Or
 		o = Order{UserID: userID, Product: r.Product, Country: r.Country, Status: StatusCreated,
 			Credits: l.Credits, SMS: []SMS{}}
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO orders (user_id, product, country, credits, max_cost_usd4, fx_kobo_per_usd,
-			                    credit_value_kobo, status, idempotency_key)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, 'CREATED', $8)
+			INSERT INTO orders (user_id, product, country, credits, max_cost_usd4, credit_value_usd6,
+			                    fx_kobo_per_usd, credit_value_kobo, status, idempotency_key)
+			SELECT $1, $2, $3, $4, $5, $6, s.fx_kobo_per_usd, s.credit_value_kobo, 'CREATED', $7
+			FROM settings s WHERE s.id = 1
 			RETURNING id, public_id, created_at`,
-			userID, r.Product, r.Country, int64(l.Credits), int64(l.MaxCost), int64(st.FXKoboPerUSD),
-			int64(st.CreditValueKobo), r.IdempotencyKey).Scan(&o.ID, &o.PublicID, &o.CreatedAt); err != nil {
+			userID, r.Product, r.Country, int64(l.Credits), int64(l.MaxCost), st.CreditValueUSD6,
+			r.IdempotencyKey).Scan(&o.ID, &o.PublicID, &o.CreatedAt); err != nil {
 			return fmt.Errorf("orders: insert: %w", err)
 		}
 		if err := addEvent(ctx, tx, o.ID, "", StatusCreated, ""); err != nil {

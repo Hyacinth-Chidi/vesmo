@@ -2,15 +2,25 @@ package pricing
 
 import (
 	"math"
+	"math/rand/v2"
 	"testing"
 
 	"vesmo/internal/money"
 )
 
-var S = Settings{FXKoboPerUSD: 150000, CreditValueKobo: 550, MinPriceCredits: 10, DefaultMarkupBP: 3000}
+// 1 vCredit = $0.003667 (₦5.50 at ₦1,500/$, to the nearest millionth).
+var S = Settings{CreditValueUSD6: 3667, MinPriceCredits: 10, DefaultMarkupBP: 3000}
 
 func TestCreditPriceSpecExample(t *testing.T) {
 	if got := CreditPrice(8500, S, 3000); got != 302 {
+		t.Fatalf("got %d", got)
+	}
+}
+
+func TestCreditPriceFromUSDValue(t *testing.T) {
+	// $1.00 cost, 10% markup, 1 V = $0.01 → $1.10 = 110 V.
+	s := Settings{CreditValueUSD6: 10000, MinPriceCredits: 1}
+	if got := CreditPrice(10000, s, 1000); got != 110 {
 		t.Fatalf("got %d", got)
 	}
 }
@@ -28,7 +38,7 @@ func TestCreditPriceMinFloor(t *testing.T) {
 }
 
 func TestMaxCostCoversCost(t *testing.T) {
-	if got, ok := MaxCost(302, S, 3000); !ok || got != 8517 {
+	if got, ok := MaxCost(302, S, 3000); !ok || got != 8518 {
 		t.Fatalf("got %d ok=%v", got, ok)
 	}
 }
@@ -41,9 +51,21 @@ func TestMaxCostRoundTrip(t *testing.T) {
 	}
 }
 
+func TestMaxCostInvertsCreditPrice(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 2))
+	for range 50 {
+		c := money.USD4(r.Int64N(5_000_000) + 1)
+		p := CreditPrice(c, S, 3000)
+		m, ok := MaxCost(p, S, 3000)
+		if !ok || CreditPrice(m, S, 3000) != p {
+			t.Fatalf("cost %d: price %d, MaxCost %d (ok=%v) prices at %d", c, p, m, ok, CreditPrice(m, S, 3000))
+		}
+	}
+}
+
 func TestNoOverflow(t *testing.T) {
-	s := Settings{FXKoboPerUSD: 10_000_000, CreditValueKobo: 550, MinPriceCredits: 10}
-	if got := CreditPrice(10_000_000, s, 100_000); got != 200_000_000 {
+	s := Settings{CreditValueUSD6: 1, MinPriceCredits: 10}
+	if got := CreditPrice(10_000_000, s, 100_000); got != 11_000_000_000 {
 		t.Fatalf("got %d", got)
 	}
 }
@@ -52,16 +74,13 @@ func TestConfigured(t *testing.T) {
 	if !S.Configured() {
 		t.Fatal("S should be configured")
 	}
-	if (Settings{CreditValueKobo: 550}).Configured() {
-		t.Fatal("zero FX")
-	}
-	if (Settings{FXKoboPerUSD: 150000}).Configured() {
+	if (Settings{MinPriceCredits: 10}).Configured() {
 		t.Fatal("zero credit value")
 	}
 }
 
 func TestCreditPriceClampsToInt64(t *testing.T) {
-	s := Settings{FXKoboPerUSD: math.MaxInt64, CreditValueKobo: 1, MinPriceCredits: 10}
+	s := Settings{CreditValueUSD6: 1, MinPriceCredits: 10}
 	if got := CreditPrice(math.MaxInt64, s, 1_000_000); got != math.MaxInt64 {
 		t.Fatalf("got %d", got)
 	}
@@ -84,7 +103,7 @@ func TestCreditPriceNeverBelowOne(t *testing.T) {
 	if got := CreditPrice(8500, Settings{}, 3000); got != 1 {
 		t.Fatalf("unconfigured got %d", got)
 	}
-	s := Settings{FXKoboPerUSD: 150000, CreditValueKobo: 550}
+	s := Settings{CreditValueUSD6: 3667}
 	if got := CreditPrice(0, s, 3000); got < 1 {
 		t.Fatalf("zero cost got %d", got)
 	}
@@ -94,15 +113,15 @@ func TestCreditPriceNeverBelowOne(t *testing.T) {
 }
 
 func TestCreditPriceExactDivision(t *testing.T) {
-	s := Settings{FXKoboPerUSD: 150000, CreditValueKobo: 550, MinPriceCredits: 1}
-	// 110*150000*10000 = 3 * 10000*10000*550 exactly.
-	if got := CreditPrice(110, s, 0); got != 3 {
+	s := Settings{CreditValueUSD6: 3000, MinPriceCredits: 1}
+	// $0.0090 = 9000 millionths = 3 × 3000 exactly.
+	if got := CreditPrice(90, s, 0); got != 3 {
 		t.Fatalf("got %d", got)
 	}
 }
 
 func TestMaxCostNoUsableCap(t *testing.T) {
-	tiny := Settings{FXKoboPerUSD: 1_000_000_000, CreditValueKobo: 1}
+	tiny := Settings{CreditValueUSD6: 1}
 	cases := []struct {
 		name    string
 		credits money.Credits
@@ -124,7 +143,7 @@ func TestMaxCostNoUsableCap(t *testing.T) {
 }
 
 func TestMaxCostClampsToInt64(t *testing.T) {
-	s := Settings{FXKoboPerUSD: 1, CreditValueKobo: math.MaxInt64}
+	s := Settings{CreditValueUSD6: math.MaxInt64}
 	if got, ok := MaxCost(math.MaxInt64, s, 0); !ok || got != math.MaxInt64 {
 		t.Fatalf("got %d ok=%v", got, ok)
 	}

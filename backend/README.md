@@ -36,7 +36,7 @@ go build -o bin/vesmo ./cmd/vesmo
 
 vesmo secrets keygen                      # once: value for SETTINGS_ENCRYPTION_KEY
 vesmo migrate
-vesmo settings set --fx-ngn 1500 --credit-value-ngn 5.50 --markup-percent 30
+vesmo settings set --credit-value-usd 0.003667 --markup-percent 30
 vesmo settings show
 vesmo settings markup whatsapp 40         # per-service markup (or --clear)
 vesmo secrets set fivesim-api-key < key.txt   # value from stdin, never a flag

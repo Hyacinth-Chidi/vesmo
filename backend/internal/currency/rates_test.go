@@ -202,3 +202,46 @@ func TestERAPIFeed(t *testing.T) {
 		t.Fatal("error result accepted")
 	}
 }
+
+func TestSyncNaira(t *testing.T) {
+	pool := dbtest.New(t)
+	ctx := context.Background()
+	read := func() (fx, cv int64) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, `SELECT fx_kobo_per_usd, credit_value_kobo FROM settings`).Scan(&fx, &cv); err != nil {
+			t.Fatal(err)
+		}
+		return fx, cv
+	}
+	// No naira rate yet: the stored one stays, the credit value follows it.
+	exec(t, pool, `UPDATE settings SET fx_kobo_per_usd = 150000, credit_value_kobo = 550, credit_value_usd6 = 3000`)
+	exec(t, pool, `UPDATE currencies SET pinned_rate_e4 = NULL, rate_e4 = 0 WHERE code = 'NGN'`)
+	if err := SyncNaira(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if fx, cv := read(); fx != 150000 || cv != 450 {
+		t.Fatalf("fx %d cv %d; want 150000 450", fx, cv)
+	}
+	// With a naira rate, both follow it.
+	exec(t, pool, `UPDATE currencies SET pinned_rate_e4 = 1_550_000_000 WHERE code = 'NGN'`)
+	if err := SyncNaira(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if fx, cv := read(); fx != 155000 || cv != 465 {
+		t.Fatalf("fx %d cv %d; want 155000 465", fx, cv)
+	}
+}
+
+func TestUpdateRatesSyncsNairaSettings(t *testing.T) {
+	pool := dbtest.New(t)
+	exec(t, pool, `UPDATE settings SET fx_kobo_per_usd = 150000, credit_value_usd6 = 3000`)
+	exec(t, pool, `UPDATE currencies SET pinned_rate_e4 = NULL WHERE code = 'NGN'`)
+	var a alerts
+	if err := UpdateRates(context.Background(), pool, fakeFeed{rates: map[string]string{"NGN": "1550"}}, time.Now(), a.alert); err != nil {
+		t.Fatal(err)
+	}
+	var fx int64
+	if err := pool.QueryRow(context.Background(), `SELECT fx_kobo_per_usd FROM settings`).Scan(&fx); err != nil || fx != 155000 {
+		t.Fatalf("fx = %d, %v; want 155000", fx, err)
+	}
+}

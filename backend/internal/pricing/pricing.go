@@ -10,9 +10,9 @@ import (
 
 // Settings are the owner-configurable pricing and policy values.
 type Settings struct {
-	FXKoboPerUSD       money.Kobo
-	DefaultMarkupBP    int64
-	CreditValueKobo    money.Kobo
+	DefaultMarkupBP int64
+	// CreditValueUSD6 is what one vCredit is worth, in millionths of a dollar.
+	CreditValueUSD6    int64
 	MinPriceCredits    money.Credits
 	MinSuccessRateBP   int32
 	MaxActiveOrders    int
@@ -20,8 +20,8 @@ type Settings struct {
 	LowBalance         money.USD4
 }
 
-// Configured reports whether FX and credit value are usable for pricing.
-func (s Settings) Configured() bool { return s.FXKoboPerUSD > 0 && s.CreditValueKobo > 0 }
+// Configured reports whether the credit value is usable for pricing.
+func (s Settings) Configured() bool { return s.CreditValueUSD6 > 0 }
 
 // factor returns 10000+markupBP, with markup floored at -10000 bp.
 func factor(markupBP int64) int64 {
@@ -38,7 +38,8 @@ func clamp(v *big.Int) int64 {
 	return v.Int64()
 }
 
-// CreditPrice = max(MinPriceCredits, 1, ceil(cost*FX*(10000+markup) / (10000*10000*CreditValue))).
+// CreditPrice = max(MinPriceCredits, 1, ceil(cost*100*(10000+markup) / (10000*CreditValueUSD6))):
+// the 5SIM cost in millionths of a dollar, plus markup, in vCredits.
 // It never returns less than 1 credit, even for unconfigured settings. Call it
 // and MaxCost with the same settings and markup.
 func CreditPrice(cost money.USD4, s Settings, markupBP int64) money.Credits {
@@ -53,10 +54,10 @@ func CreditPrice(cost money.USD4, s Settings, markupBP int64) money.Credits {
 		cost = 0
 	}
 	num := big.NewInt(int64(cost))
-	num.Mul(num, big.NewInt(int64(s.FXKoboPerUSD)))
+	num.Mul(num, big.NewInt(100))
 	num.Mul(num, big.NewInt(factor(markupBP)))
-	den := big.NewInt(100_000_000)
-	den.Mul(den, big.NewInt(int64(s.CreditValueKobo)))
+	den := big.NewInt(10_000)
+	den.Mul(den, big.NewInt(s.CreditValueUSD6))
 	// ceil on non-negative integers
 	num.Add(num, den)
 	num.Sub(num, big.NewInt(1))
@@ -68,7 +69,7 @@ func CreditPrice(cost money.USD4, s Settings, markupBP int64) money.Credits {
 	return price
 }
 
-// MaxCost = floor(credits*10000*10000*CreditValue / (FX*(10000+markup))): the
+// MaxCost = floor(credits*10000*CreditValueUSD6 / (100*(10000+markup))): the
 // largest 5SIM dollar cost a credit price covers. ok is false when there is no
 // usable positive cap (unconfigured settings, markup <= -100%, credits <= 0, or
 // a result that truncates to 0); callers must refuse to sell in that case and
@@ -80,9 +81,9 @@ func MaxCost(credits money.Credits, s Settings, markupBP int64) (money.USD4, boo
 		return 0, false
 	}
 	num := big.NewInt(int64(credits))
-	num.Mul(num, big.NewInt(100_000_000))
-	num.Mul(num, big.NewInt(int64(s.CreditValueKobo)))
-	den := big.NewInt(int64(s.FXKoboPerUSD))
+	num.Mul(num, big.NewInt(10_000))
+	num.Mul(num, big.NewInt(s.CreditValueUSD6))
+	den := big.NewInt(100)
 	den.Mul(den, big.NewInt(f))
 	num.Quo(num, den)
 	v := money.USD4(clamp(num))

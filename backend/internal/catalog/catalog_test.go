@@ -32,7 +32,7 @@ func setup(t *testing.T) *env {
 	t.Helper()
 	pool := dbtest.New(t)
 	_, err := pool.Exec(context.Background(),
-		`UPDATE settings SET fx_kobo_per_usd=150000, credit_value_kobo=550, min_price_credits=10`)
+		`UPDATE settings SET fx_kobo_per_usd=150000, credit_value_kobo=550, credit_value_usd6=3667, min_price_credits=10`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestCountrySearch(t *testing.T) {
 func TestListingsEmptyWhenNotConfigured(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	if _, err := e.pool.Exec(ctx, `UPDATE settings SET credit_value_kobo=0`); err != nil {
+	if _, err := e.pool.Exec(ctx, `UPDATE settings SET credit_value_usd6=0`); err != nil {
 		t.Fatal(err)
 	}
 	e.refresh(t)

@@ -47,7 +47,7 @@ func setup(t *testing.T, mutate ...func(*httpapi.Deps)) *env {
 	ctx := context.Background()
 	pool := dbtest.New(t)
 	if _, err := pool.Exec(ctx,
-		`UPDATE settings SET fx_kobo_per_usd=150000, credit_value_kobo=550, min_price_credits=10`); err != nil {
+		`UPDATE settings SET fx_kobo_per_usd=150000, credit_value_kobo=550, credit_value_usd6=3667, min_price_credits=10`); err != nil {
 		t.Fatal(err)
 	}
 	fake := fivesimtest.NewServer(t)
