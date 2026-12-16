@@ -3,10 +3,10 @@
 import Link from "next/link";
 import VesmoMark from "./VesmoMark";
 import {
-  Bell, CreditCard, FileText, History, LayoutDashboard, LogOut, MessageCircle, Package, Settings, Smartphone, Tag, Users,
-  type LucideIcon,
+  Bell, CreditCard, FileText, History, LayoutDashboard, LogOut, Menu as MenuIcon, MessageCircle, Package, Settings, Smartphone,
+  Tag, Users, X, type LucideIcon,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { clearSession } from "@/lib/session";
@@ -41,6 +41,33 @@ export default function Shell({ children }: { children: ReactNode }) {
   const open = openOn === pathname;
 
   const [waiting, setWaiting] = useState(0);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  // While the phone sidebar is open: focus starts on its close button, Escape
+  // closes it and the page behind can't scroll. Closing hands focus back to Menu.
+  useEffect(() => {
+    if (!open) {
+      if (wasOpen.current) {
+        wasOpen.current = false;
+        menuButton.current?.focus();
+      }
+      return;
+    }
+    wasOpen.current = true;
+    closeButton.current?.focus();
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenOn(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = before;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
 
   useEffect(() => {
     api<AdminMe>("/me").then(setMe, () => {});
@@ -75,7 +102,7 @@ export default function Shell({ children }: { children: ReactNode }) {
         const cur = isCurrent(pathname, n.href);
         return (
           <li key={n.href}>
-            <Link href={n.href} aria-current={cur ? "page" : undefined}
+            <Link href={n.href} aria-current={cur ? "page" : undefined} onClick={() => setOpenOn(null)}
               className={`block rounded-xl px-3 py-2 text-sm ${cur ? "bg-[var(--raised)] font-semibold text-[var(--text)] ring-1 ring-[var(--line)]" : "text-[#bdbdbd] hover:bg-[var(--hover)] hover:text-[var(--text)]"}`}>
               <span className="flex items-center gap-3">
                 <n.icon aria-hidden="true" size={18} strokeWidth={2}
@@ -108,28 +135,48 @@ export default function Shell({ children }: { children: ReactNode }) {
     </div>
   );
 
+  const brand = (
+    <p className="flex items-center gap-2 px-3 text-xl font-extrabold tracking-tight">
+      <VesmoMark size={24} label="Vesmo" />vesmo<span className="text-xs font-medium text-[var(--muted)]">admin</span>
+    </p>
+  );
+
   return (
-    <div className="min-h-dvh bg-[var(--bg)] md:flex">
-      {/* Stays put while the page scrolls: brand, menu, then the profile at the foot. */}
-      <aside className="hidden md:flex md:flex-col sticky top-0 h-dvh w-60 shrink-0 border-r border-[var(--line)] bg-[#0b0b0b] p-4">
-        <p className="mb-5 flex items-center gap-2 px-3 text-xl font-extrabold tracking-tight"><VesmoMark size={24} label="Vesmo" />vesmo<span className="text-xs font-medium text-[var(--muted)]">admin</span></p>
+    <div className="min-h-dvh bg-[var(--bg)]">
+      {/* Fixed to the window, so it never moves while the page scrolls: brand, menu, then the profile at the foot. */}
+      <aside className="hidden md:flex md:flex-col fixed left-0 top-0 z-20 h-dvh w-60 border-r border-[var(--line)] bg-[#0b0b0b] p-4">
+        <div className="mb-5">{brand}</div>
         <nav aria-label="Main" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">{links}</nav>
         <div className="mt-4">{profile}</div>
       </aside>
-      <div className="flex-1 min-w-0">
-        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] bg-[#000000e6] px-4 py-3 backdrop-blur md:hidden">
-          <button type="button" className="btn btn-secondary" aria-expanded={open} aria-controls="mobile-nav"
-            onClick={() => setOpenOn(open ? null : pathname)}>
-            Menu
+
+      {/* Phones: the same sidebar slides in from the left over a dimmed page. */}
+      <div className="md:hidden">
+        <div data-testid="menu-backdrop" aria-hidden="true" onClick={() => setOpenOn(null)}
+          className={`fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px] transition-opacity duration-300 motion-reduce:transition-none ${open ? "opacity-100" : "pointer-events-none opacity-0"}`} />
+        <div id="mobile-nav" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden={!open} inert={!open}
+          className={`fixed left-0 top-0 z-40 flex h-dvh w-72 max-w-[85vw] flex-col border-r border-[var(--line)] bg-[#0b0b0b] p-4 shadow-[8px_0_40px_#000a] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${open ? "translate-x-0" : "-translate-x-full"}`}>
+          <div className="mb-5 flex items-center justify-between">
+            {brand}
+            <button ref={closeButton} type="button" aria-label="Close menu" onClick={() => setOpenOn(null)}
+              className="grid size-9 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--hover)] hover:text-[var(--text)]">
+              <X aria-hidden="true" size={18} />
+            </button>
+          </div>
+          <nav aria-label="Main" className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">{links}</nav>
+          <div className="mt-4">{profile}</div>
+        </div>
+      </div>
+
+      <div className="min-w-0 md:pl-60">
+        <header className="sticky top-0 z-10 flex items-center gap-2 border-b border-[var(--line)] bg-[#000000e6] px-3 py-2.5 backdrop-blur md:hidden">
+          <button ref={menuButton} type="button" aria-label="Menu" aria-expanded={open} aria-controls="mobile-nav"
+            onClick={() => setOpenOn(open ? null : pathname)}
+            className="grid size-10 place-items-center rounded-full text-[var(--text)] hover:bg-[var(--hover)]">
+            <MenuIcon aria-hidden="true" size={20} />
           </button>
           <span className="flex items-center gap-1.5 font-extrabold tracking-tight"><VesmoMark size={20} />vesmo</span>
         </header>
-        {open && (
-          <nav id="mobile-nav" aria-label="Main" className="md:hidden border-b border-[var(--line)] bg-[#0b0b0b] p-3">
-            {links}
-            <div className="mt-3">{profile}</div>
-          </nav>
-        )}
         <main className="mx-auto w-full max-w-6xl p-4 md:p-6">{children}</main>
       </div>
     </div>

@@ -23,6 +23,16 @@ describe("MoneyChart", () => {
     expect(container.querySelectorAll("table tbody tr")).toHaveLength(5);
   });
 
+  it("hides its table inside a clipped box, never on the table itself", () => {
+    // Tables ignore the clipping sr-only relies on: an sr-only <table> still made
+    // the page taller than its content, so the sidebar slid away at the bottom.
+    const { container } = render(<MoneyChart series={series} />);
+    const table = container.querySelector("table")!;
+    expect(table).not.toHaveClass("sr-only");
+    expect(table.parentElement!.tagName).toBe("DIV");
+    expect(table.parentElement).toHaveClass("sr-only");
+  });
+
   it("the keyboard moves a tooltip across the points", async () => {
     render(<MoneyChart series={series} />);
     const u = userEvent.setup();

@@ -185,7 +185,10 @@ export default function MoneyChart({ series, height = 220 }: { series: Series; h
         <li className="flex items-center gap-2"><LineKey color={IN} />Earnings</li>
         <li className="flex items-center gap-2"><LineKey color={OUT} dashed />Top-ups</li>
       </ul>
-      <table className="sr-only">
+      {/* sr-only goes on a box around the table: tables ignore its clipping, so
+          an sr-only table still made the page taller than its content. */}
+      <div className="sr-only">
+      <table>
         <caption>Earnings and top-ups by {series.bucket}</caption>
         <thead><tr><th scope="col">When</th><th scope="col">Earnings</th><th scope="col">Top-ups</th><th scope="col">5SIM spend</th></tr></thead>
         <tbody>
@@ -195,6 +198,7 @@ export default function MoneyChart({ series, height = 220 }: { series: Series; h
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
