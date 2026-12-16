@@ -1,6 +1,6 @@
 # Global currencies — design
 
-Status: draft for the owner's approval (2026-12-16).
+Status: for the owner's approval (2026-12-16).
 
 ## Why
 
@@ -17,6 +17,11 @@ Korapay can collect it, and in US dollars everywhere else.
   exchange rates, rounded to tidy amounts, with a **safety margin** per
   currency. He can **fix** any pack's price in any currency (e.g. keep
   ₦5,000).
+- The owner's **markup** on 5SIM's cost (any percent, and per service if he
+  wants) is **his earnings**. Payment fees and currency conversion are
+  covered by the customer's price, not taken out of the markup.
+- The admin dashboard reports in **US dollars**, with a naira equivalent.
+  Customer top-ups are not counted as earnings.
 - The app, landing page and legal pages stop assuming Nigeria or naira.
 - Nothing changes for Nigerian customers at the switch-over: today's naira
   prices carry over as fixed NGN prices.
@@ -33,6 +38,8 @@ Korapay can collect it, and in US dollars everywhere else.
 - A customer is charged a different amount from the one they were shown.
 - A daily-rate glitch (a bad or missing rate) sells packs below cost.
 - Nigerian prices jump on the day this ships.
+- Payment fees quietly eat the owner's markup.
+- Customers' unspent top-ups look like the owner's profit.
 - Floating-point money anywhere.
 
 ## Constraints
@@ -69,6 +76,11 @@ Korapay can collect it, and in US dollars everywhere else.
 
 - The **vCredit value** becomes a USD amount, in millionths of a dollar
   (e.g. 1 V = $0.003548 → 3548), so precision isn't lost.
+- The vCredit value means **what one vCredit is worth to the owner after
+  payment fees** (section 4 makes pack prices cover the fees).
+- **Markup** stays as today: a default percent on 5SIM's cost (30% now), and
+  per-service percents that override it, both in Admin → Pricing. Any
+  percent works; the markup is the owner's earnings on each number.
 - A number's price in vCredits =
   `max(min price, ceil(5SIM cost × (1 + markup) ÷ vCredit value))`, the same
   formula without the naira step. At switch-over the new value is the old
@@ -118,9 +130,23 @@ the difference between payment methods.
 - A pack may have a **fixed price** per currency.
 - **Price in currency X** = the fixed price if there is one, else
   `round up to step(USD price × rate × (1 + margin))`, never below `min_minor`.
-- **Margin warnings** (today's check that a pack doesn't lose money after
-  fees) run per currency. They flag a fixed price that today's rate makes
-  worth less than the pack's vCredits cost.
+- **Fees are added to the pack price, not taken from the markup.** Each
+  pack has a **floor** per payment method: the lowest price at which the
+  pack still nets its vCredits' worth after that method's fee.
+  - Korapay: `credits × vCredit value ÷ (1 − Korapay fee)`, in USD.
+  - Google Play: `credits × vCredit value ÷ (1 − Play fee)`. Play prices
+    themselves stay out of scope; the check converts today's Play price
+    with today's naira rate.
+- The admin panel shows each pack's floor beside its price, fills it in as
+  the suggested price for a new pack, and **warns** when a price is below
+  it: the USD price, a Play price, or a fixed local price converted at
+  today's rate (the currency margin is not counted towards the floor; it's
+  there for conversion losses). This replaces today's margin warnings with
+  the same idea, per currency.
+- Google's **external-billing fee** (11% in settings today) applies only
+  inside Google's billing choice program, which Nigerian developers can't
+  join yet. It's set to 0 at switch-over; the owner sets it again if he
+  enrols.
 
 ### 5. Buying a pack
 
@@ -139,11 +165,25 @@ the difference between payment methods.
    the same currency** (today's rule, per currency).
 5. Fees are recorded in the payment's currency, with a USD value for reports.
 
-### 6. Reports
+### 6. Reports (admin dashboard)
 
-The admin dashboard adds money up in **one currency** (see the open question
-below). Each payment carries its USD value, and old naira payments are
-converted with the rate stored on their orders and settings at the time.
+All money is shown in **US dollars**, each figure with its **naira
+equivalent** at today's NGN rate underneath (e.g. "$1,240 ≈ ₦1.9m").
+
+- **Earnings** (the headline): for every number **delivered** in the
+  period, the vCredits charged × the vCredit value they were priced with,
+  minus what 5SIM charged. That is the markup. Refunded numbers count
+  nothing.
+- **Customer top-ups:** what customers paid in, after payment fees, labelled
+  as customers' money until they spend it. Never added to earnings.
+- **Customer balances:** vCredits bought and not yet spent, × the current
+  vCredit value. The numbers the owner still owes customers.
+- **5SIM spend:** what 5SIM charged for delivered numbers.
+- The chart shows earnings per day as its main line and top-ups as a dashed
+  line, both labelled.
+
+Each payment carries its USD value. Old naira payments and orders are
+converted with the naira rate stored on them.
 
 ### 7. Admin panel
 
@@ -152,7 +192,9 @@ converted with the rate stored on their orders and settings at the time.
 - **Settings → Currencies (new tab):** each currency's on/off switch,
   today's rate and its age, the margin, the rounding step, and an optional
   pinned rate.
-- **Pricing:** the vCredit value in USD.
+- **Pricing:** the vCredit value in USD; the default markup and
+  per-service markups as today.
+- **Packs** also show each pack's fee floors and warnings (section 4).
 
 ### 8. App
 
@@ -193,6 +235,7 @@ in it. "Pay in naira" copy becomes currency-neutral.
 - The vCredit value in USD = today's naira value ÷ today's naira rate.
 - NGN and USD start enabled; the other currencies start off until the owner
   switches them on.
+- Google's external-billing fee is set to 0 (section 4).
 - Existing payments become `currency = NGN`, amounts unchanged.
 
 ## Left to the builder
@@ -204,4 +247,4 @@ read on Android (a small platform channel); tests at every step.
 ## Open (owner)
 
 - **Which currencies the Korapay account can collect**, USD most of all.
-- **Which currency the admin dashboard reports in** (question below).
+  Building doesn't wait for this: each currency has an on/off switch.
