@@ -113,7 +113,7 @@ func UpdateRates(ctx context.Context, q db.Querier, f Feed, now time.Time, alert
 		if err != nil {
 			continue
 		}
-		if ref := c.Rate(); ref > 0 && moveBP(ref, r) > MaxDailyMoveBP {
+		if jumped(c, r) {
 			alert("rate-jump:"+code, fmt.Sprintf(
 				"The exchange rate for %s moved more than %d%% in a day (to %s per dollar), so Vesmo kept the last good rate. "+
 					"If the new rate is real, pin it in Settings → Currencies.", code, MaxDailyMoveBP/100, raw))
@@ -145,6 +145,19 @@ func UpdateRates(ctx context.Context, q db.Querier, f Feed, now time.Time, alert
 		return feedErr
 	}
 	return nil
+}
+
+// jumped reports whether feed rate r moved more than MaxDailyMoveBP from both
+// the last feed rate and the pinned rate. The first feed rate is always taken:
+// there is nothing to compare it with, and a pin still sets the prices.
+func jumped(c Currency, r int64) bool {
+	if c.RateE4 <= 0 || moveBP(c.RateE4, r) <= MaxDailyMoveBP {
+		return false
+	}
+	if p := c.PinnedRateE4; p != nil && *p > 0 && moveBP(*p, r) <= MaxDailyMoveBP {
+		return false // the owner pinned a rate the feed now agrees with
+	}
+	return true
 }
 
 func moveBP(from, to int64) int64 {

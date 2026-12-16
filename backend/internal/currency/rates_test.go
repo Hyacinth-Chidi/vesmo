@@ -134,6 +134,34 @@ func TestUpdateRatesJumpChecksAgainstPinnedRate(t *testing.T) {
 	}
 }
 
+// At switch-over the naira rate is pinned to the old setting and has no feed
+// rate yet. A pin far from the market must not make the feed look like a jump
+// every day: the feed is checked against its own last rate (or the pin).
+func TestUpdateRatesPinFarFromMarketStillTracksTheFeed(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setup string
+	}{
+		{"no feed rate yet", `UPDATE currencies SET rate_e4 = 0, rate_at = NULL, pinned_rate_e4 = 1_200_000_000 WHERE code = 'NGN'`},
+		{"feed steady, pin far off", `UPDATE currencies SET rate_e4 = 1_540_000_000, pinned_rate_e4 = 1_200_000_000 WHERE code = 'NGN'`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pool := dbtest.New(t)
+			exec(t, pool, tc.setup)
+			var a alerts
+			if err := UpdateRates(context.Background(), pool, fakeFeed{rates: map[string]string{"NGN": "1550"}}, time.Now(), a.alert); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := rate(t, pool, "NGN"); got != 1_550_000_000 {
+				t.Errorf("NGN feed rate = %d; want 1550000000", got)
+			}
+			if a.has("rate-jump:NGN") {
+				t.Error("a steady feed was reported as a jump because of the pin")
+			}
+		})
+	}
+}
+
 func TestStaleRateAlerts(t *testing.T) {
 	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	old := now.Add(-4 * 24 * time.Hour)
