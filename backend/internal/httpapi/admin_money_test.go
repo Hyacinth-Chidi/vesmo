@@ -21,8 +21,9 @@ func withPayments(d *httpapi.Deps) {
 	d.Payments = &payments.Service{DB: d.DB, Now: time.Now, Log: d.Log}
 }
 
-// seedPayment inserts a settled Korapay payment of 500 credits (paid ₦3,000)
-// and credits the customer through the ledger.
+// seedPayment inserts a settled Korapay payment of 500 credits (paid ₦3,000 at
+// ₦1,500/$ = $2.0000, fees ₦375 = $0.2500) and credits the customer through
+// the ledger.
 func (e *adminEnv) seedPayment(t *testing.T, email, extToken string, reported bool) int64 {
 	t.Helper()
 	ctx := context.Background()
@@ -35,9 +36,9 @@ func (e *adminEnv) seedPayment(t *testing.T, email, extToken string, reported bo
 		}
 		if err := tx.QueryRow(ctx, `INSERT INTO payments (reference, user_id, provider, pack_id, pack_credits, expected_kobo,
 			std_credits, std_kobo, status, paid_kobo, provider_fee_kobo, google_fee_kobo, credits_granted, ext_txn_token,
-			google_reported_at, settled_at)
+			google_reported_at, settled_at, currency, rate_e4, paid_usd4, fees_usd4)
 			VALUES ('VSM'||gen_random_uuid()::text, $1, 'korapay', $2, 500, 300000, 500, 300000, 'succeeded', 300000, 4500, 33000, 500,
-			        NULLIF($3, ''), CASE WHEN $4 THEN now() END, now()) RETURNING id`, uid, pack, extToken, reported).Scan(&pid); err != nil {
+			        NULLIF($3, ''), CASE WHEN $4 THEN now() END, now(), 'NGN', 1500000000, 20000, 2500) RETURNING id`, uid, pack, extToken, reported).Scan(&pid); err != nil {
 			return err
 		}
 		_, err := ledger.Post(ctx, tx, ledger.Entry{UserID: uid, Kind: ledger.KindTopup, Amount: 500, PaymentID: &pid})
@@ -120,14 +121,18 @@ func TestDashboardFigures(t *testing.T) {
 	if r.status != 200 {
 		t.Fatalf("dashboard = %d %v", r.status, r.body)
 	}
-	want := map[string]float64{"cash_in_kobo": 262500, "cash_out_kobo": 90000, "est_profit_kobo": 76100,
+	// Top-ups $2.0000 − $0.2500. The order (made by the previous release) is
+	// 302 credits at ₦5.50 ÷ ₦1,500 = $0.003667, so $1.1074 against a $0.6000
+	// cost. 500 credits held at $0.003667 = $1.8335.
+	want := map[string]float64{"topups_usd4": 17500, "spend_usd4": 6000, "earnings_usd4": 5074, "balances_usd4": 18335,
 		"success_rate_bp": 10000, "credits_held": 500, "fivesim_balance_usd4": 12345, "active_orders": 0, "negative_accounts": 0}
 	for k, v := range want {
 		if r.body[k] != v {
 			t.Errorf("%s = %v, want %v", k, r.body[k], v)
 		}
 	}
-	if top, _ := r.body["top_services"].([]any); len(top) != 1 || top[0].(map[string]any)["product"] != "whatsapp" {
+	if top, _ := r.body["top_services"].([]any); len(top) != 1 || top[0].(map[string]any)["product"] != "whatsapp" ||
+		top[0].(map[string]any)["earnings_usd4"] != float64(5074) {
 		t.Errorf("top_services = %v", r.body["top_services"])
 	}
 	if r := e.do(t, "GET", "/admin/v1/dashboard?period=bogus", tok, nil); r.status != 400 {
@@ -139,18 +144,18 @@ func TestAdminDashboardSeries(t *testing.T) {
 	e := setupAdmin(t, withPayments)
 	tok := e.login(t)
 	e.register(t, "c@x.com", 0)
-	e.seedPayment(t, "c@x.com", "", false) // settled now: ₦2,625.00 net
+	e.seedPayment(t, "c@x.com", "", false) // settled now: $1.7500 net
 	r := e.do(t, "GET", "/admin/v1/dashboard?period=7d", tok, nil)
 	series, _ := r.body["series"].(map[string]any)
 	points, _ := series["points"].([]any)
 	if r.status != 200 || series["bucket"] != "day" || len(points) != 7 {
 		t.Fatalf("7d series: %d %v", r.status, r.body["series"])
 	}
-	if last := points[6].(map[string]any); last["cash_in_kobo"] != float64(262500) || last["at"] == "" {
-		t.Errorf("today's point = %v, want the payment's ₦2,625.00", last)
+	if last := points[6].(map[string]any); last["topups_usd4"] != float64(17500) || last["earnings_usd4"] != float64(0) || last["at"] == "" {
+		t.Errorf("today's point = %v, want the payment's $1.7500 as a top-up", last)
 	}
 	prev, ok := r.body["previous"].(map[string]any)
-	if !ok || prev["cash_in_kobo"] != float64(0) || prev["cash_out_kobo"] != float64(0) || prev["est_profit_kobo"] != float64(0) {
+	if !ok || prev["earnings_usd4"] != float64(0) || prev["topups_usd4"] != float64(0) || prev["spend_usd4"] != float64(0) {
 		t.Errorf("previous = %v, want three zero totals", r.body["previous"])
 	}
 	all := e.do(t, "GET", "/admin/v1/dashboard?period=all", tok, nil)

@@ -11,9 +11,9 @@ import (
 
 // ServiceProfit is one row of the dashboard's best services.
 type ServiceProfit struct {
-	Product       string `json:"product"`
-	Orders        int64  `json:"orders"`
-	EstProfitKobo int64  `json:"est_profit_kobo"`
+	Product      string `json:"product"`
+	Orders       int64  `json:"orders"`
+	EarningsUSD4 int64  `json:"earnings_usd4"`
 }
 
 // AlertRow is an owner alert.
@@ -27,62 +27,84 @@ type AlertRow struct {
 	ResolvedAt *time.Time `json:"resolved_at"`
 }
 
-// Dashboard is the owner's overview from a start time. Cash figures are exact
-// (payments received after fees; dollars paid to 5SIM at each order's rate);
-// profit is an estimate valuing credits at the credit value for pricing.
+// Dashboard is the owner's overview from a start time, in ten-thousandths of
+// a dollar (USD4). Earnings are the markup on delivered numbers: their
+// vCredits at the order's dollar value less 5SIM's cost. Top-ups are what
+// customers paid after fees; it's their money until they spend it, never
+// earnings. Spend is what 5SIM charged.
 type Dashboard struct {
 	FiveSimBalanceUSD4 *int64          `json:"fivesim_balance_usd4"`
 	FiveSimError       string          `json:"fivesim_error,omitempty"`
-	CashInKobo         int64           `json:"cash_in_kobo"`
-	CashOutKobo        int64           `json:"cash_out_kobo"`
-	EstProfitKobo      int64           `json:"est_profit_kobo"`
+	EarningsUSD4       int64           `json:"earnings_usd4"`
+	TopupsUSD4         int64           `json:"topups_usd4"`
+	SpendUSD4          int64           `json:"spend_usd4"`
 	TopServices        []ServiceProfit `json:"top_services"`
 	CreditsHeld        int64           `json:"credits_held"`
-	NegativeAccounts   int64           `json:"negative_accounts"`
-	ActiveOrders       int64           `json:"active_orders"`
-	SuccessRateBP      int64           `json:"success_rate_bp"`
-	ReviewQueue        int64           `json:"review_queue"`
-	OpenReconcile      int64           `json:"open_reconcile"`
-	OpenAlerts         []AlertRow      `json:"open_alerts"`
+	// BalancesUSD4 is CreditsHeld at today's vCredit value: what customers
+	// could still spend.
+	BalancesUSD4 int64 `json:"balances_usd4"`
+	// NGNRateE4 is today's naira rate (kobo per dollar × 10⁴), for the ≈ ₦ figures.
+	NGNRateE4        int64      `json:"ngn_rate_e4"`
+	NegativeAccounts int64      `json:"negative_accounts"`
+	ActiveOrders     int64      `json:"active_orders"`
+	SuccessRateBP    int64      `json:"success_rate_bp"`
+	ReviewQueue      int64      `json:"review_queue"`
+	OpenReconcile    int64      `json:"open_reconcile"`
+	OpenAlerts       []AlertRow `json:"open_alerts"`
 	// Series and Previous are filled by the caller (MoneySeries, MoneyTotals).
 	Series   Series  `json:"series"`
 	Previous *Totals `json:"previous"`
 }
 
+// paymentRateE4 is a payment's rate; payments the previous release settled
+// have none and take their currency's rate today.
+const paymentRateE4 = `NULLIF(COALESCE(p.rate_e4,
+	(SELECT COALESCE(c.pinned_rate_e4, c.rate_e4) FROM currencies c WHERE c.code = p.currency)), 0)`
+
+// topupUSD4 is a succeeded payment net of fees, in USD4.
+const topupUSD4 = `(COALESCE(p.paid_usd4, p.paid_kobo * 100000000 / ` + paymentRateE4 + `, 0) -
+	COALESCE(p.fees_usd4, (p.provider_fee_kobo + p.google_fee_kobo) * 100000000 / ` + paymentRateE4 + `, 0))`
+
+// earningsUSD4 is a delivered order's markup in USD4.
+const earningsUSD4 = `(o.credits * ` + OrderCreditValueUSD6 + ` / 100 - COALESCE(o.cost_usd4, 0))`
+
 // GetDashboard computes everything except the live 5SIM balance.
 func GetDashboard(ctx context.Context, q db.Querier, from time.Time) (Dashboard, error) {
 	var d Dashboard
+	var creditValueUSD6 int64
 	err := q.QueryRow(ctx, `
 		SELECT
-		  (SELECT COALESCE(sum(paid_kobo - provider_fee_kobo - google_fee_kobo), 0)::bigint FROM payments
-		    WHERE status = 'succeeded' AND settled_at >= $1),
-		  (SELECT COALESCE(sum(COALESCE(cost_usd4, 0) * fx_kobo_per_usd / 10000), 0)::bigint FROM orders
-		    WHERE status = 'COMPLETED' AND created_at >= $1),
-		  (SELECT COALESCE(sum(credits * credit_value_kobo - COALESCE(cost_usd4, 0) * fx_kobo_per_usd / 10000), 0)::bigint FROM orders
-		    WHERE status = 'COMPLETED' AND created_at >= $1),
+		  (SELECT COALESCE(sum(`+earningsUSD4+`), 0)::bigint FROM orders o
+		    WHERE o.status = 'COMPLETED' AND o.created_at >= $1),
+		  (SELECT COALESCE(sum(`+topupUSD4+`), 0)::bigint FROM payments p
+		    WHERE p.status = 'succeeded' AND p.settled_at >= $1),
+		  (SELECT COALESCE(sum(COALESCE(o.cost_usd4, 0)), 0)::bigint FROM orders o
+		    WHERE o.status = 'COMPLETED' AND o.created_at >= $1),
 		  (SELECT COALESCE(sum(balance) FILTER (WHERE balance > 0), 0)::bigint FROM users),
+		  (SELECT credit_value_usd6 FROM settings WHERE id = 1),
+		  COALESCE((SELECT COALESCE(pinned_rate_e4, rate_e4) FROM currencies WHERE code = 'NGN'), 0),
 		  (SELECT count(*) FROM users WHERE balance < 0),
 		  (SELECT count(*) FROM orders WHERE status IN ('CREATED', 'ACTIVE')),
 		  (SELECT CASE WHEN count(*) = 0 THEN 0 ELSE (10000 * count(*) FILTER (WHERE status = 'COMPLETED') / count(*)) END
 		     FROM orders WHERE status IN ('COMPLETED', 'REFUNDED') AND created_at >= $1),
 		  (SELECT count(*) FROM orders WHERE needs_review),
 		  (SELECT count(*) FROM reconcile_items WHERE resolved_at IS NULL)`, from).
-		Scan(&d.CashInKobo, &d.CashOutKobo, &d.EstProfitKobo, &d.CreditsHeld, &d.NegativeAccounts, &d.ActiveOrders,
-			&d.SuccessRateBP, &d.ReviewQueue, &d.OpenReconcile)
+		Scan(&d.EarningsUSD4, &d.TopupsUSD4, &d.SpendUSD4, &d.CreditsHeld, &creditValueUSD6, &d.NGNRateE4,
+			&d.NegativeAccounts, &d.ActiveOrders, &d.SuccessRateBP, &d.ReviewQueue, &d.OpenReconcile)
 	if err != nil {
 		return d, fmt.Errorf("admin: dashboard: %w", err)
 	}
-	rows, err := q.Query(ctx, `SELECT product, count(*),
-		  sum(credits * credit_value_kobo - COALESCE(cost_usd4, 0) * fx_kobo_per_usd / 10000)::bigint AS profit
-		FROM orders WHERE status = 'COMPLETED' AND created_at >= $1
-		GROUP BY product ORDER BY profit DESC, product LIMIT 10`, from)
+	d.BalancesUSD4 = d.CreditsHeld * creditValueUSD6 / 100
+	rows, err := q.Query(ctx, `SELECT o.product, count(*), sum(`+earningsUSD4+`)::bigint AS earned
+		FROM orders o WHERE o.status = 'COMPLETED' AND o.created_at >= $1
+		GROUP BY o.product ORDER BY earned DESC, o.product LIMIT 10`, from)
 	if err != nil {
 		return d, fmt.Errorf("admin: top services: %w", err)
 	}
 	d.TopServices = []ServiceProfit{}
 	for rows.Next() {
 		var s ServiceProfit
-		if err := rows.Scan(&s.Product, &s.Orders, &s.EstProfitKobo); err != nil {
+		if err := rows.Scan(&s.Product, &s.Orders, &s.EarningsUSD4); err != nil {
 			rows.Close()
 			return d, err
 		}
@@ -99,13 +121,13 @@ func GetDashboard(ctx context.Context, q db.Querier, from time.Time) (Dashboard,
 // buckets and "today" follow it.
 var WAT = time.FixedZone("WAT", 3600)
 
-// Totals are the dashboard's three money figures for a window, with the same
-// definitions as GetDashboard: money in is succeeded payments by settled_at
-// after fees; money out and profit are completed orders by created_at.
+// Totals are the dashboard's three money figures for a window, in USD4, with
+// the same definitions as GetDashboard: earnings and spend are completed
+// orders by created_at; top-ups are succeeded payments by settled_at after fees.
 type Totals struct {
-	CashInKobo    int64 `json:"cash_in_kobo"`
-	CashOutKobo   int64 `json:"cash_out_kobo"`
-	EstProfitKobo int64 `json:"est_profit_kobo"`
+	EarningsUSD4 int64 `json:"earnings_usd4"`
+	TopupsUSD4   int64 `json:"topups_usd4"`
+	SpendUSD4    int64 `json:"spend_usd4"`
 }
 
 // SeriesPoint is one bucket of the dashboard chart, starting at At (Lagos).
@@ -123,20 +145,19 @@ type Series struct {
 var bucketStep = map[string]string{"hour": "1 hour", "day": "1 day", "week": "1 week", "month": "1 month"}
 
 const moneySums = `
-	pay AS (SELECT %[1]s AS at, sum(paid_kobo - provider_fee_kobo - google_fee_kobo) AS cin FROM payments
-	        WHERE status = 'succeeded' AND settled_at >= $1 AND settled_at < $2 GROUP BY 1),
-	ord AS (SELECT %[2]s AS at, sum(COALESCE(cost_usd4, 0) * fx_kobo_per_usd / 10000) AS cout,
-	               sum(credits * credit_value_kobo - COALESCE(cost_usd4, 0) * fx_kobo_per_usd / 10000) AS profit
-	        FROM orders WHERE status = 'COMPLETED' AND created_at >= $1 AND created_at < $2 GROUP BY 1)`
+	pay AS (SELECT %[1]s AS at, sum(` + topupUSD4 + `) AS topups FROM payments p
+	        WHERE p.status = 'succeeded' AND p.settled_at >= $1 AND p.settled_at < $2 GROUP BY 1),
+	ord AS (SELECT %[2]s AS at, sum(COALESCE(o.cost_usd4, 0)) AS spend, sum(` + earningsUSD4 + `) AS earnings
+	        FROM orders o WHERE o.status = 'COMPLETED' AND o.created_at >= $1 AND o.created_at < $2 GROUP BY 1)`
 
 // MoneyTotals sums the money figures for [from, to).
 func MoneyTotals(ctx context.Context, q db.Querier, from, to time.Time) (Totals, error) {
 	var t Totals
 	err := q.QueryRow(ctx, `WITH`+fmt.Sprintf(moneySums, "0", "0")+`
-		SELECT COALESCE((SELECT sum(cin) FROM pay), 0)::bigint,
-		       COALESCE((SELECT sum(cout) FROM ord), 0)::bigint,
-		       COALESCE((SELECT sum(profit) FROM ord), 0)::bigint`, from, to).
-		Scan(&t.CashInKobo, &t.CashOutKobo, &t.EstProfitKobo)
+		SELECT COALESCE((SELECT sum(earnings) FROM ord), 0)::bigint,
+		       COALESCE((SELECT sum(topups) FROM pay), 0)::bigint,
+		       COALESCE((SELECT sum(spend) FROM ord), 0)::bigint`, from, to).
+		Scan(&t.EarningsUSD4, &t.TopupsUSD4, &t.SpendUSD4)
 	if err != nil {
 		return t, fmt.Errorf("admin: money totals: %w", err)
 	}
@@ -153,8 +174,8 @@ func MoneySeries(ctx context.Context, q db.Querier, start, end time.Time, bucket
 	trunc := func(col string) string { return fmt.Sprintf("date_trunc('%s', %s, 'Africa/Lagos')", bucket, col) }
 	rows, err := q.Query(ctx, `WITH b AS (
 		  SELECT g AS at FROM generate_series($1::timestamptz, $3::timestamptz, $4::interval, 'Africa/Lagos') g),`+
-		fmt.Sprintf(moneySums, trunc("settled_at"), trunc("created_at"))+`
-		SELECT b.at, COALESCE(pay.cin, 0)::bigint, COALESCE(ord.cout, 0)::bigint, COALESCE(ord.profit, 0)::bigint
+		fmt.Sprintf(moneySums, trunc("p.settled_at"), trunc("o.created_at"))+`
+		SELECT b.at, COALESCE(ord.earnings, 0)::bigint, COALESCE(pay.topups, 0)::bigint, COALESCE(ord.spend, 0)::bigint
 		FROM b LEFT JOIN pay ON pay.at = b.at LEFT JOIN ord ON ord.at = b.at ORDER BY b.at`,
 		start, endOfBucket(end, bucket), end, step)
 	if err != nil {
@@ -164,7 +185,7 @@ func MoneySeries(ctx context.Context, q db.Querier, start, end time.Time, bucket
 	s := Series{Bucket: bucket, Points: []SeriesPoint{}}
 	for rows.Next() {
 		var p SeriesPoint
-		if err := rows.Scan(&p.At, &p.CashInKobo, &p.CashOutKobo, &p.EstProfitKobo); err != nil {
+		if err := rows.Scan(&p.At, &p.EarningsUSD4, &p.TopupsUSD4, &p.SpendUSD4); err != nil {
 			return Series{}, err
 		}
 		p.At = p.At.In(WAT)

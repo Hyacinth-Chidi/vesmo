@@ -54,7 +54,7 @@ func TestServeSmokePaymentsAndAdmin(t *testing.T) {
 		t.Fatalf("admin login %d %v", st, body)
 	}
 	tok := body["token"].(string)
-	if st, body := call(t, "GET", base+"/admin/v1/dashboard", tok, nil); st != 200 || body["cash_in_kobo"] == nil {
+	if st, body := call(t, "GET", base+"/admin/v1/dashboard", tok, nil); st != 200 || body["topups_usd4"] == nil {
 		t.Fatalf("dashboard %d %v", st, body)
 	}
 	if st, body := call(t, "GET", base+"/admin/v1/secrets", tok, nil); st != 200 || body["secrets"] == nil {
