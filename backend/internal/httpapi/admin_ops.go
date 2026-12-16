@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"vesmo/internal/admin"
+	"vesmo/internal/currency"
 	"vesmo/internal/db"
 	"vesmo/internal/money"
 	"vesmo/internal/payments"
@@ -33,20 +35,37 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 }
 
 type adminPackJSON struct {
-	ID            int64   `json:"id"`
-	Name          string  `json:"name"`
-	Credits       int64   `json:"credits"`
-	KorapayKobo   int64   `json:"korapay_kobo"`
-	PlayProductID *string `json:"play_product_id"`
-	PlayKobo      *int64  `json:"play_kobo"`
-	Badge         string  `json:"badge"`
-	Sort          int     `json:"sort"`
-	Active        bool    `json:"active"`
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Credits  int64  `json:"credits"`
+	USDCents int64  `json:"usd_cents"`
+	// Fixed are the owner's fixed prices; Prices what customers pay in
+	// each enabled currency today.
+	Fixed         map[string]int64 `json:"fixed"`
+	Prices        map[string]int64 `json:"prices"`
+	KorapayKobo   int64            `json:"korapay_kobo"`
+	PlayProductID *string          `json:"play_product_id"`
+	PlayKobo      *int64           `json:"play_kobo"`
+	Badge         string           `json:"badge"`
+	Sort          int              `json:"sort"`
+	Active        bool             `json:"active"`
 }
 
-func toAdminPack(p payments.Pack) adminPackJSON {
-	j := adminPackJSON{ID: p.ID, Name: p.Name, Credits: int64(p.Credits), KorapayKobo: int64(p.KorapayKobo),
-		PlayProductID: p.PlayProductID, Badge: p.Badge, Sort: p.Sort, Active: p.Active}
+func toAdminPack(p payments.Pack, cs map[string]currency.Currency) adminPackJSON {
+	j := adminPackJSON{ID: p.ID, Name: p.Name, Credits: int64(p.Credits), USDCents: p.USDCents, Fixed: p.Fixed,
+		Prices: map[string]int64{}, KorapayKobo: int64(p.KorapayKobo), PlayProductID: p.PlayProductID, Badge: p.Badge,
+		Sort: p.Sort, Active: p.Active}
+	if j.Fixed == nil {
+		j.Fixed = map[string]int64{}
+	}
+	for code, c := range cs {
+		if !c.Enabled {
+			continue
+		}
+		if v, err := payments.PackPrice(p, c); err == nil {
+			j.Prices[code] = v
+		}
+	}
 	if p.PlayKobo != nil {
 		k := int64(*p.PlayKobo)
 		j.PlayKobo = &k
@@ -54,8 +73,21 @@ func toAdminPack(p payments.Pack) adminPackJSON {
 	return j
 }
 
-func (j adminPackJSON) pack() payments.Pack {
-	p := payments.Pack{ID: j.ID, Name: j.Name, Credits: money.Credits(j.Credits), KorapayKobo: money.Kobo(j.KorapayKobo),
+// adminPackIn is what the owner edits; prices and the naira mirror are derived.
+type adminPackIn struct {
+	Name          string           `json:"name"`
+	Credits       int64            `json:"credits"`
+	USDCents      int64            `json:"usd_cents"`
+	Fixed         map[string]int64 `json:"fixed"`
+	PlayProductID *string          `json:"play_product_id"`
+	PlayKobo      *int64           `json:"play_kobo"`
+	Badge         string           `json:"badge"`
+	Sort          int              `json:"sort"`
+	Active        bool             `json:"active"`
+}
+
+func (j adminPackIn) pack(id int64) payments.Pack {
+	p := payments.Pack{ID: id, Name: j.Name, Credits: money.Credits(j.Credits), USDCents: j.USDCents, Fixed: j.Fixed,
 		PlayProductID: j.PlayProductID, Badge: j.Badge, Sort: j.Sort, Active: j.Active}
 	if j.PlayKobo != nil {
 		k := money.Kobo(*j.PlayKobo)
@@ -64,51 +96,61 @@ func (j adminPackJSON) pack() payments.Pack {
 	return p
 }
 
-func (a *api) packWarnings(r *http.Request) ([]payments.Warning, error) {
-	cfg, err := payments.LoadConfig(r.Context(), a.DB)
+// packFloors checks every active pack against its fee floors.
+func packFloors(ctx context.Context, q db.Querier, cs map[string]currency.Currency) ([]payments.Floor, error) {
+	cfg, err := payments.LoadConfig(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	packs, err := payments.ActivePacks(r.Context(), a.DB)
+	packs, err := payments.ActivePacks(ctx, q)
 	if err != nil {
 		return nil, err
 	}
-	return payments.MarginWarnings(cfg, packs), nil
+	return payments.Floors(cfg, packs, cs), nil
 }
 
 func (a *api) adminPacks(w http.ResponseWriter, r *http.Request) {
-	list, err := payments.ListPacks(r.Context(), a.DB, true)
+	ctx := r.Context()
+	list, err := payments.ListPacks(ctx, a.DB, true)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	ws, err := a.packWarnings(r)
+	cs, err := currency.Load(ctx, a.DB)
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	fs, err := packFloors(ctx, a.DB, cs)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
 	out := make([]adminPackJSON, 0, len(list))
 	for _, p := range list {
-		out = append(out, toAdminPack(p))
+		out = append(out, toAdminPack(p, cs))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"packs": out, "warnings": ws})
+	writeJSON(w, http.StatusOK, map[string]any{"packs": out, "floors": fs})
 }
 
 func (a *api) savePack(w http.ResponseWriter, r *http.Request, status int, action string,
 	save func(q db.Querier, p payments.Pack) (payments.Pack, error), id int64) {
-	var in adminPackJSON
+	var in adminPackIn
 	if !decodeStrict(w, r, &in) {
 		return
 	}
-	in.ID = id
 	var saved payments.Pack
+	var cs map[string]currency.Currency
 	ctx := r.Context()
 	err := db.WithTx(ctx, a.DB, func(tx pgx.Tx) error {
 		var err error
-		if saved, err = save(tx, in.pack()); err != nil {
+		if saved, err = save(tx, in.pack(id)); err != nil {
 			return err
 		}
-		return admin.Audit(ctx, tx, adminID(r), action, strconv.FormatInt(saved.ID, 10), toAdminPack(saved), ratelimit.ClientIP(r))
+		if cs, err = currency.Load(ctx, tx); err != nil {
+			return err
+		}
+		return admin.Audit(ctx, tx, adminID(r), action, strconv.FormatInt(saved.ID, 10), toAdminPack(saved, cs), ratelimit.ClientIP(r))
 	})
 	if errors.Is(err, payments.ErrInvalidPack) {
 		badRequest(w, strings.TrimPrefix(err.Error(), payments.ErrInvalidPack.Error()+": "))
@@ -118,12 +160,12 @@ func (a *api) savePack(w http.ResponseWriter, r *http.Request, status int, actio
 		a.fail(w, r, err)
 		return
 	}
-	ws, err := a.packWarnings(r)
+	fs, err := packFloors(ctx, a.DB, cs)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
-	writeJSON(w, status, map[string]any{"pack": toAdminPack(saved), "warnings": ws})
+	writeJSON(w, status, map[string]any{"pack": toAdminPack(saved, cs), "floors": fs})
 }
 
 func (a *api) adminCreatePack(w http.ResponseWriter, r *http.Request) {

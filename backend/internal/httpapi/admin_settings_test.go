@@ -24,7 +24,7 @@ func TestAdminSettingsGet(t *testing.T) {
 	tok := e.login(t)
 	r := e.do(t, "GET", "/admin/v1/settings", tok, nil)
 	if r.status != 200 || r.body["credit_value_usd6"] != float64(3667) || r.body["korapay_fee_bp"] != float64(200) ||
-		r.body["configured"] != true || r.body["warnings"] == nil {
+		r.body["configured"] != true || r.body["floors"] == nil {
 		t.Fatalf("settings = %d %v", r.status, r.body)
 	}
 }

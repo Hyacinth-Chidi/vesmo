@@ -19,7 +19,6 @@ import (
 	"vesmo/internal/catalog"
 	"vesmo/internal/currency"
 	"vesmo/internal/db"
-	"vesmo/internal/payments"
 	"vesmo/internal/ratelimit"
 	"vesmo/internal/secrets"
 )
@@ -128,15 +127,13 @@ func (a *api) settingsView(ctx context.Context) (map[string]any, error) {
 		return nil, err
 	}
 	out["configured"] = ps.Configured()
-	cfg, err := payments.LoadConfig(ctx, a.DB)
+	cs, err := currency.Load(ctx, a.DB)
 	if err != nil {
 		return nil, err
 	}
-	packs, err := payments.ActivePacks(ctx, a.DB)
-	if err != nil {
+	if out["floors"], err = packFloors(ctx, a.DB, cs); err != nil {
 		return nil, err
 	}
-	out["warnings"] = payments.MarginWarnings(cfg, packs)
 	return out, nil
 }
 

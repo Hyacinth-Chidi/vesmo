@@ -6,33 +6,65 @@ import (
 	"testing"
 )
 
-func packBody(name string, credits, kobo int64) map[string]any {
-	return map[string]any{"name": name, "credits": credits, "korapay_kobo": kobo, "badge": "", "sort": 0, "active": true}
+func packBody(name string, credits, usdCents int64) map[string]any {
+	return map[string]any{"name": name, "credits": credits, "usd_cents": usdCents, "badge": "", "sort": 0, "active": true}
 }
 
-func TestAdminCreatePackWithWarning(t *testing.T) {
+func TestAdminCreatePackShowsFloors(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
-	// The switch-over sets Google's external fee to 0; with 11% back on, this
-	// price no longer covers the fees.
-	if _, err := e.pool.Exec(context.Background(), `UPDATE settings SET google_external_fee_bp = 1100`); err != nil {
-		t.Fatal(err)
-	}
-	r := e.do(t, "POST", "/admin/v1/packs", tok, packBody("Starter", 500, 300000))
+	// 500 V at $0.003667 nets $1.83 after Korapay's 2% only at $1.88 or more.
+	r := e.do(t, "POST", "/admin/v1/packs", tok, packBody("Starter", 500, 150))
 	if r.status != 201 {
 		t.Fatalf("create = %d %v", r.status, r.body)
 	}
 	pack, _ := r.body["pack"].(map[string]any)
-	ws, _ := r.body["warnings"].([]any)
-	if pack["id"] == nil || len(ws) != 1 || ws[0].(map[string]any)["method"] != "korapay" || ws[0].(map[string]any)["pack_id"] != pack["id"] {
-		t.Fatalf("create body = %v", r.body)
+	prices, _ := pack["prices"].(map[string]any)
+	if pack["id"] == nil || pack["usd_cents"] != float64(150) || prices["USD"] != float64(150) {
+		t.Fatalf("pack = %v", pack)
+	}
+	fs, _ := r.body["floors"].([]any)
+	var usd map[string]any
+	for _, f := range fs {
+		if m := f.(map[string]any); m["currency"] == "USD" && m["method"] == "korapay" && m["pack_id"] == pack["id"] {
+			usd = m
+		}
+	}
+	if usd == nil || usd["floor_minor"] != float64(188) || usd["below"] != true {
+		t.Fatalf("floors = %v", fs)
 	}
 	if e.auditCount(t, "pack.create") != 1 {
 		t.Fatal("not audited")
 	}
 	l := e.do(t, "GET", "/admin/v1/packs", tok, nil)
-	if list, _ := l.body["packs"].([]any); l.status != 200 || len(list) != 1 {
+	if list, _ := l.body["packs"].([]any); l.status != 200 || len(list) != 1 || l.body["floors"] == nil {
 		t.Fatalf("list = %d %v", l.status, l.body)
+	}
+}
+
+func TestAdminSavePackFixedPrices(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE currencies SET rate_e4 = 1_550_000_000 WHERE code = 'NGN'`); err != nil {
+		t.Fatal(err)
+	}
+	b := packBody("Starter", 1000, 400)
+	b["fixed"] = map[string]int64{"NGN": 600000}
+	r := e.do(t, "POST", "/admin/v1/packs", tok, b)
+	pack, _ := r.body["pack"].(map[string]any)
+	fixed, _ := pack["fixed"].(map[string]any)
+	prices, _ := pack["prices"].(map[string]any)
+	if r.status != 201 || fixed["NGN"] != float64(600000) || prices["NGN"] != float64(600000) || prices["USD"] != float64(400) ||
+		pack["korapay_kobo"] != float64(600000) {
+		t.Fatalf("create = %d %v", r.status, r.body)
+	}
+	// Clearing the fixed price brings back the converted one.
+	delete(b, "fixed")
+	r = e.do(t, "PUT", "/admin/v1/packs/"+itoa(int64(pack["id"].(float64))), tok, b)
+	pack, _ = r.body["pack"].(map[string]any)
+	prices, _ = pack["prices"].(map[string]any)
+	if r.status != 200 || len(pack["fixed"].(map[string]any)) != 0 || prices["NGN"] != float64(655000) {
+		t.Fatalf("update = %d %v", r.status, r.body)
 	}
 }
 
@@ -40,25 +72,28 @@ func TestAdminPackValidation(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
 	bad := []map[string]any{
-		packBody("Odd", 500, 15050),
-		packBody("Tiny", 500, 9900),
-		packBody("", 500, 300000),
-		packBody("Zero", 0, 300000),
+		packBody("Free", 500, 0),
+		packBody("", 500, 300),
+		packBody("Zero", 0, 300),
 	}
-	playOnly := packBody("PlayOnly", 500, 300000)
+	playOnly := packBody("PlayOnly", 500, 300)
 	playOnly["play_product_id"] = "pack_500"
-	bad = append(bad, playOnly)
+	yen := packBody("Yen", 500, 300)
+	yen["fixed"] = map[string]int64{"JPY": 500}
+	naira := packBody("Old app", 500, 300)
+	naira["korapay_kobo"] = 300000
+	bad = append(bad, playOnly, yen, naira)
 	for _, b := range bad {
 		if r := e.do(t, "POST", "/admin/v1/packs", tok, b); r.status != 400 || errCode(r) != "bad_request" {
 			t.Errorf("%v: %d %v", b, r.status, r.body)
 		}
 	}
-	p1 := packBody("A", 500, 300000)
+	p1 := packBody("A", 500, 300)
 	p1["play_product_id"], p1["play_kobo"] = "pack_500", 350000
 	if r := e.do(t, "POST", "/admin/v1/packs", tok, p1); r.status != 201 {
 		t.Fatalf("play pack: %d %v", r.status, r.body)
 	}
-	p2 := packBody("B", 600, 360000)
+	p2 := packBody("B", 600, 360)
 	p2["play_product_id"], p2["play_kobo"] = "pack_500", 400000
 	if r := e.do(t, "POST", "/admin/v1/packs", tok, p2); r.status != 400 {
 		t.Fatalf("duplicate play product: %d %v", r.status, r.body)
@@ -68,9 +103,9 @@ func TestAdminPackValidation(t *testing.T) {
 func TestAdminDeactivatePackHidesFromPublic(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
-	r := e.do(t, "POST", "/admin/v1/packs", tok, packBody("Starter", 500, 300000))
+	r := e.do(t, "POST", "/admin/v1/packs", tok, packBody("Starter", 500, 300))
 	id := r.body["pack"].(map[string]any)["id"].(float64)
-	off := packBody("Starter", 500, 300000)
+	off := packBody("Starter", 500, 300)
 	off["active"] = false
 	if r := e.do(t, "PUT", "/admin/v1/packs/"+itoa(int64(id)), tok, off); r.status != 200 {
 		t.Fatalf("update = %d %v", r.status, r.body)
@@ -89,8 +124,8 @@ func TestAdminDeactivatePackHidesFromPublic(t *testing.T) {
 func TestAdminReorderPacks(t *testing.T) {
 	e := setupAdmin(t)
 	tok := e.login(t)
-	a := int64(e.do(t, "POST", "/admin/v1/packs", tok, packBody("A", 500, 300000)).body["pack"].(map[string]any)["id"].(float64))
-	b := int64(e.do(t, "POST", "/admin/v1/packs", tok, packBody("B", 2000, 1000000)).body["pack"].(map[string]any)["id"].(float64))
+	a := int64(e.do(t, "POST", "/admin/v1/packs", tok, packBody("A", 500, 300)).body["pack"].(map[string]any)["id"].(float64))
+	b := int64(e.do(t, "POST", "/admin/v1/packs", tok, packBody("B", 2000, 1000)).body["pack"].(map[string]any)["id"].(float64))
 	if r := e.do(t, "PUT", "/admin/v1/packs/order", tok, map[string]any{"ids": []int64{b, a}}); r.status != 200 {
 		t.Fatalf("reorder = %d %v", r.status, r.body)
 	}
