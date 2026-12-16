@@ -18,7 +18,11 @@ const (
 
 // Rebuild recomputes all listings from offers in one transaction.
 func (s *Store) Rebuild(ctx context.Context) error {
-	return db.WithTx(ctx, s.DB, func(tx pgx.Tx) error { return rebuildTx(ctx, tx) })
+	if err := db.WithTx(ctx, s.DB, func(tx pgx.Tx) error { return rebuildTx(ctx, tx) }); err != nil {
+		return err
+	}
+	s.clearExport()
+	return nil
 }
 
 type offerRow struct {

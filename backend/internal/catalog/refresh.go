@@ -143,6 +143,7 @@ func (s *Store) Refresh(ctx context.Context, src PriceSource) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	s.clearExport()
 	return n, nil
 }
 

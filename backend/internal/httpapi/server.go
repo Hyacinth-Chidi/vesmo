@@ -86,6 +86,9 @@ func New(d Deps) http.Handler {
 
 	mux.HandleFunc("GET /v1/catalog/services", a.services)
 	mux.HandleFunc("GET /v1/catalog/services/{slug}/countries", a.countries)
+	mux.HandleFunc("GET /v1/catalog/countries/{slug}/services", a.countryServices)
+	mux.HandleFunc("GET /v1/catalog/export", a.catalogExport)
+	mux.HandleFunc("GET /v1/web-config", a.webConfig)
 
 	mux.HandleFunc("GET /v1/packs", a.packs)
 	mux.HandleFunc("GET /v1/logos/{slug}", a.logo)

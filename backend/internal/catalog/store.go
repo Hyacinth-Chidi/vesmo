@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -17,7 +19,13 @@ import (
 // ErrNotListed means there is no listing for the (product, country) pair.
 var ErrNotListed = errors.New("catalog: not listed")
 
-type Store struct{ DB *pgxpool.Pool }
+type Store struct {
+	DB *pgxpool.Pool
+
+	exportMu   sync.Mutex // guards the cached website export
+	exportJSON []byte
+	exportAt   time.Time
+}
 
 type ServiceItem struct {
 	Slug, Name   string

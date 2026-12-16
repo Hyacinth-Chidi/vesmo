@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -139,9 +138,15 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 	osvc := &orders.Service{DB: pool, Catalog: store, FiveSim: client, Notify: pusher,
 		Alert: alerter, Now: time.Now, Log: log}
 	asvc := &auth.Service{
-		DB:        pool,
-		Mail:      mailer,
-		Google:    auth.GoogleIDTokenVerifier{AudiencesFunc: googleClientIDs(sec)},
+		DB:   pool,
+		Mail: mailer,
+		Google: auth.GoogleIDTokenVerifier{AudiencesFunc: auth.Audiences(
+			func(ctx context.Context) (string, error) { return sec.Get(ctx, secrets.GoogleClientIDs) },
+			func(ctx context.Context) (string, error) {
+				var id string
+				err := pool.QueryRow(ctx, `SELECT google_web_client_id FROM settings WHERE id = 1`).Scan(&id)
+				return id, err
+			})},
 		JWTSecret: []byte(cfg.JWTSecret),
 		Now:       time.Now,
 		Log:       log,
@@ -217,23 +222,3 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 }
 
 func isNotSet(err error) bool { return errors.Is(err, secrets.ErrNotSet) }
-
-// googleClientIDs reads the admin-managed Google OAuth client IDs per call.
-func googleClientIDs(sec *secrets.Store) func(context.Context) ([]string, error) {
-	return func(ctx context.Context) ([]string, error) {
-		v, err := sec.Get(ctx, secrets.GoogleClientIDs)
-		if errors.Is(err, secrets.ErrNotSet) {
-			return nil, nil
-		}
-		if err != nil {
-			return nil, err
-		}
-		var ids []string
-		for _, id := range strings.Split(v, ",") {
-			if id = strings.TrimSpace(id); id != "" {
-				ids = append(ids, id)
-			}
-		}
-		return ids, nil
-	}
-}
