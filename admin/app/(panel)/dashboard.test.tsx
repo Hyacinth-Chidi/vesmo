@@ -64,6 +64,8 @@ describe("dashboard", () => {
     const spend = within(figure("5SIM spend"));
     expect(spend.getByText("$2,083.00")).toBeInTheDocument();
     expect(spend.getByText("≈ ₦3.1m")).toBeInTheDocument();
+    // Every figure has a caption, so the three line up along their bottoms.
+    expect(spend.getByText("Paid to 5SIM for numbers")).toBeInTheDocument();
     const bal = within(figure("Customer balances"));
     expect(bal.getByText("$123.00")).toBeInTheDocument();
     expect(bal.getByText("≈ ₦185k")).toBeInTheDocument();

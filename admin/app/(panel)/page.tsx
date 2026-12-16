@@ -120,7 +120,7 @@ function DashboardView() {
               )}
             </section>
             <Figure label="Customer top-ups" usd4={data.topups_usd4} ngnRateE4={data.ngn_rate_e4} caption="Customers' money until they spend it" />
-            <Figure label="5SIM spend" usd4={data.spend_usd4} ngnRateE4={data.ngn_rate_e4} />
+            <Figure label="5SIM spend" usd4={data.spend_usd4} ngnRateE4={data.ngn_rate_e4} caption="Paid to 5SIM for numbers" />
             <Figure label="Customer balances" usd4={data.balances_usd4} ngnRateE4={data.ngn_rate_e4} caption="vCredits not spent yet" />
           </div>
 
