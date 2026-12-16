@@ -3,29 +3,35 @@
 import { useState, type FormEvent } from "react";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatCredits, formatKobo, parseDecimal, toInput } from "@/lib/money";
-import type { Pack, PackWarning, Settings } from "@/lib/types";
+import { floorCents, formatCredits, formatIn, parseDecimal, parseMinor, styleFor, toInput } from "@/lib/money";
+import type { Currencies, CurrencyRow, Floor, Pack, Settings } from "@/lib/types";
 import { Badge, Button, Card, ErrorBanner, Field, PageHeader } from "@/components/ui";
 import { ListSkeleton } from "@/components/Skeleton";
 
-type Form = { id: number; name: string; credits: string; korapay: string; badge: string; active: boolean; play: boolean; playId: string; playPrice: string; sort: number };
+type Form = {
+  id: number; name: string; credits: string; usd: string; usdTouched: boolean; fixed: Record<string, string>;
+  prices: Record<string, number>; badge: string; active: boolean; play: boolean; playId: string; playPrice: string; sort: number;
+};
 
-const blank: Form = { id: 0, name: "", credits: "", korapay: "", badge: "", active: true, play: false, playId: "", playPrice: "", sort: 0 };
+const blank: Form = {
+  id: 0, name: "", credits: "", usd: "", usdTouched: false, fixed: {}, prices: {}, badge: "", active: true,
+  play: false, playId: "", playPrice: "", sort: 0,
+};
 
 function toForm(p: Pack): Form {
   return {
-    id: p.id, name: p.name, credits: String(p.credits), korapay: toInput(p.korapay_kobo, 2), badge: p.badge, active: p.active,
+    id: p.id, name: p.name, credits: String(p.credits), usd: toInput(p.usd_cents, 2), usdTouched: true,
+    fixed: Object.fromEntries(Object.entries(p.fixed).map(([code, v]) => [code, toInput(v, styleFor(code).digits)])),
+    prices: p.prices, badge: p.badge, active: p.active,
     play: p.play_product_id !== null, playId: p.play_product_id ?? "", playPrice: p.play_kobo == null ? "" : toInput(p.play_kobo, 2), sort: p.sort,
   };
 }
 
-/** Whole naira → kobo, or an error message. */
-function wholeNaira(s: string): number | string {
-  const v = parseDecimal(s, 2);
-  if (v === null) return "Enter a price in naira";
-  if (v % 100n !== 0n) return "Use whole naira (no kobo)";
-  if (v < 10000n) return "At least ₦100";
-  return Number(v);
+/** What a pack must cost in dollars to cover Korapay's and Google's fees on it, in cents. */
+type FloorFn = (credits: number) => number | null;
+
+function korapayFloor(s?: Settings): FloorFn {
+  return (credits) => (s ? floorCents(credits, s.credit_value_usd6, s.korapay_fee_bp + s.google_external_fee_bp) : null);
 }
 
 function validate(f: Form): { body?: Record<string, unknown>; errors: Record<string, string> } {
@@ -33,8 +39,15 @@ function validate(f: Form): { body?: Record<string, unknown>; errors: Record<str
   if (!f.name.trim()) errors.name = "Enter a name";
   const credits = parseDecimal(f.credits, 0);
   if (credits === null || credits <= 0n) errors.credits = "Whole credits, more than 0";
-  const korapay = wholeNaira(f.korapay);
-  if (typeof korapay === "string") errors.korapay = korapay;
+  const usd = parseMinor(f.usd, 2);
+  if (!usd) errors.usd = "Enter a price in US dollars, like 4.99";
+  const fixed: Record<string, number> = {};
+  for (const [code, raw] of Object.entries(f.fixed)) {
+    if (raw.trim() === "") continue;
+    const v = parseMinor(raw, styleFor(code).digits);
+    if (!v) errors[`fixed-${code}`] = "Enter a price above 0, or leave it empty";
+    else fixed[code] = v;
+  }
   let playKobo: number | null = null;
   if (f.play) {
     if (!f.playId.trim()) errors.playId = "Enter the Play product ID";
@@ -46,19 +59,29 @@ function validate(f: Form): { body?: Record<string, unknown>; errors: Record<str
   return {
     errors,
     body: {
-      name: f.name.trim(), credits: Number(credits), korapay_kobo: korapay, badge: f.badge.trim(), sort: f.sort, active: f.active,
+      name: f.name.trim(), credits: Number(credits), usd_cents: usd, fixed, badge: f.badge.trim(), sort: f.sort, active: f.active,
       play_product_id: f.play ? f.playId.trim() : null, play_kobo: f.play ? playKobo : null,
     },
   };
 }
 
-function PackForm({ initial, onDone, onCancel }: { initial: Form; onDone: () => void; onCancel: () => void }) {
+function PackForm({ initial, currencies, floor, onDone, onCancel }:
+  { initial: Form; currencies: CurrencyRow[]; floor: FloorFn; onDone: () => void; onCancel: () => void }) {
   const [f, setF] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiErr, setApiErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k: keyof Form) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
     setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  // A new pack's price follows its fee floor until the owner types a price.
+  const setCredits = (e: { target: { value: string } }) => setF((x) => {
+    if (x.usdTouched) return { ...x, credits: e.target.value };
+    const c = parseDecimal(e.target.value, 0);
+    const fc = c !== null && c > 0n && c <= BigInt(Number.MAX_SAFE_INTEGER) ? floor(Number(c)) : null;
+    return { ...x, credits: e.target.value, usd: fc === null ? "" : toInput(fc, 2) };
+  });
+  const credits = Number(parseDecimal(f.credits, 0) ?? 0n);
+  const fc = credits > 0 ? floor(credits) : null;
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -82,10 +105,18 @@ function PackForm({ initial, onDone, onCancel }: { initial: Form; onDone: () => 
       <h2 className="mb-3 font-semibold">{f.id ? `Edit ${initial.name}` : "New pack"}</h2>
       <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
         <Field label="Name" error={errors.name}><input className="input" value={f.name} onChange={set("name")} /></Field>
-        <Field label="Credits" error={errors.credits}><input className="input" inputMode="numeric" value={f.credits} onChange={set("credits")} /></Field>
-        <Field label="Korapay price (₦)" hint="Whole naira, ₦100 or more" error={errors.korapay}>
-          <input className="input" inputMode="numeric" value={f.korapay} onChange={set("korapay")} />
+        <Field label="Credits" error={errors.credits}><input className="input" inputMode="numeric" value={f.credits} onChange={setCredits} /></Field>
+        <Field label="Price ($)" hint={fc !== null ? `Covers fees from ${formatIn(fc, "USD")}` : "What customers pay in US dollars"} error={errors.usd}>
+          <input className="input" inputMode="decimal" value={f.usd}
+            onChange={(e) => setF((x) => ({ ...x, usd: e.target.value, usdTouched: true }))} />
         </Field>
+        {currencies.map((c) => (
+          <Field key={c.code} label={`Fixed price (${c.symbol})`} error={errors[`fixed-${c.code}`]}
+            hint={f.prices[c.code] != null ? `Customers pay ${formatIn(f.prices[c.code], c.code)}` : "Empty: worked out from the dollar price"}>
+            <input className="input" inputMode="decimal" placeholder="Automatic" value={f.fixed[c.code] ?? ""}
+              onChange={(e) => setF((x) => ({ ...x, fixed: { ...x.fixed, [c.code]: e.target.value } }))} />
+          </Field>
+        ))}
         <Field label="Badge" hint='Optional, e.g. "Best value"'><input className="input" maxLength={30} value={f.badge} onChange={set("badge")} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.active} onChange={set("active")} />On sale</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.play} onChange={set("play")} />Also sell on Google Play</label>
@@ -109,15 +140,24 @@ function PackForm({ initial, onDone, onCancel }: { initial: Form; onDone: () => 
   );
 }
 
-function warningText(w: PackWarning, creditValue?: number) {
-  const net = formatKobo(Math.floor(w.net_kobo_per_credit_x100 / 100));
-  const where = w.method === "play" ? "Google Play price" : "Korapay price";
-  return `${where} nets ${net} per credit after fees — below your credit value of ${creditValue == null ? "?" : formatKobo(creditValue)}.`;
+function warningText(f: Floor) {
+  const where = f.method === "play" ? "Google Play price" : "Korapay price";
+  return `${where} in ${f.currency} is below its fee floor: ${formatIn(f.price_minor, f.currency)} is under ${formatIn(f.floor_minor, f.currency)}.`;
+}
+
+/** "$4.99 · KSh 680.00 · ₦7,900.00": the dollar price, then what customers pay elsewhere. */
+function priceList(p: Pack): string {
+  const others = Object.keys(p.prices).filter((c) => c !== "USD").sort();
+  return [formatIn(p.usd_cents, "USD"), ...others.map((c) => formatIn(p.prices[c], c))].join(" · ");
 }
 
 export default function PacksPage() {
-  const { data, error, loading, reload } = useApi<{ packs: Pack[]; warnings: PackWarning[] }>("/packs");
+  const { data, error, loading, reload } = useApi<{ packs: Pack[]; floors: Floor[] }>("/packs");
   const settings = useApi<Settings>("/settings");
+  const cur = useApi<Currencies>("/currencies");
+  // Fixed prices are typed per enabled currency; the dollar price is the "Price ($)" field.
+  const local = (cur.data?.currencies ?? []).filter((c) => c.enabled && c.code !== "USD");
+  const floor = korapayFloor(settings.data);
   const [editing, setEditing] = useState<Form | null>(null);
   const [order, setOrder] = useState<Pack[] | null>(null);
   const [orderMsg, setOrderMsg] = useState("");
@@ -149,13 +189,14 @@ export default function PacksPage() {
       <PageHeader title="Credit packs" actions={!editing && <Button variant="primary" onClick={() => setEditing(blank)}>New pack</Button>} />
       <ErrorBanner error={error} onRetry={reload} />
       {editing && (
-        <PackForm key={editing.id || "new"} initial={editing} onCancel={() => setEditing(null)}
+        <PackForm key={editing.id || "new"} initial={editing} currencies={local} floor={floor} onCancel={() => setEditing(null)}
           onDone={() => { setEditing(null); setOrder(null); reload(); }} />
       )}
       {!data && loading ? <ListSkeleton rows={4} /> : (
         <ul className="space-y-2">
           {packs.map((p, i) => {
-            const ws = (data?.warnings ?? []).filter((w) => w.pack_id === p.id);
+            const below = (data?.floors ?? []).filter((x) => x.pack_id === p.id && x.below);
+            const fc = floor(p.credits);
             return (
               <li key={p.id} className={`rounded-xl bg-[var(--card)] p-4 ring-1 ring-[var(--line)] ${p.active ? "" : "opacity-60"}`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -169,11 +210,12 @@ export default function PacksPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm">
-                  {formatCredits(p.credits)} · Korapay {formatKobo(p.korapay_kobo)}
-                  {p.play_kobo != null && ` · Google Play ${formatKobo(p.play_kobo)} (${p.play_product_id})`}
+                  {formatCredits(p.credits)} · {priceList(p)}
+                  {p.play_kobo != null && ` · Google Play ${formatIn(p.play_kobo, "NGN")} (${p.play_product_id})`}
                 </p>
-                {ws.map((w) => (
-                  <p key={w.method} className="mt-1 text-sm text-[var(--amber)]">{warningText(w, settings.data?.credit_value_kobo)}</p>
+                {fc !== null && <p className="mt-0.5 text-xs text-[var(--muted)]">Covers fees from {formatIn(fc, "USD")}</p>}
+                {below.map((x) => (
+                  <p key={`${x.method}-${x.currency}`} className="mt-1 text-sm text-[var(--amber)]">{warningText(x)}</p>
                 ))}
               </li>
             );

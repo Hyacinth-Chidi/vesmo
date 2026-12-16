@@ -5,7 +5,7 @@ import type { SecretItem, Settings } from "./types";
 const settings = (over: Partial<Settings> = {}): Settings => ({
   public_api_url: "", owner_alert_email: "", play_package_name: "", rtdn_audience: "", rtdn_service_account: "",
   korapay_fee_bp: 200, google_external_fee_bp: 1100, play_fee_bp: 1500,
-  max_active_orders: 3, cancel_limit_per_hour: 5, low_balance_usd4: 500000, updated_at: "2026-12-09T09:00:00Z", warnings: [],
+  max_active_orders: 3, cancel_limit_per_hour: 5, low_balance_usd4: 500000, updated_at: "2026-12-09T09:00:00Z",
   ...over,
 } as Settings);
 

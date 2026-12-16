@@ -63,6 +63,29 @@ export function formatMinor(minor: number, { symbol, digits }: MoneyStyle): stri
   return fixed(minor, digits, spaced ? `${symbol} ` : symbol);
 }
 
+/** How each currency is written, as the backend writes it. */
+const STYLES: Record<string, MoneyStyle> = {
+  NGN: { symbol: "₦", digits: 2 }, KES: { symbol: "KSh", digits: 2 }, GHS: { symbol: "GH₵", digits: 2 },
+  ZAR: { symbol: "R", digits: 2 }, XOF: { symbol: "CFA", digits: 0 }, XAF: { symbol: "FCFA", digits: 0 },
+  EGP: { symbol: "E£", digits: 2 }, TZS: { symbol: "TSh", digits: 2 }, USD: { symbol: "$", digits: 2 },
+};
+
+export const styleFor = (code: string): MoneyStyle => STYLES[code] ?? { symbol: code, digits: 2 };
+
+/** formatIn(68000, "KES") → "KSh 680.00": minor units of the currency with that code. */
+export const formatIn = (minor: number, code: string) => formatMinor(minor, styleFor(code));
+
+/**
+ * The lowest dollar price, in cents, at which a pack still nets its vCredits'
+ * worth after a fee: ceil(credits × value ÷ (1 − fee)), as the backend works it out.
+ */
+export function floorCents(credits: number, valueUSD6: number, feeBP: number): number | null {
+  const keep = 10000 - feeBP;
+  if (keep <= 0 || credits <= 0) return null;
+  const k = BigInt(keep);
+  return Number((BigInt(credits) * BigInt(valueUSD6) + k - 1n) / k);
+}
+
 /** A rough naira figure for a USD4 amount: "≈ ₦1.9m", "≈ ₦640k", "≈ ₦980"; "" without a naira rate. */
 export function formatNGNApprox(usd4: number, ngnRateE4: number): string {
   if (ngnRateE4 <= 0) return "";

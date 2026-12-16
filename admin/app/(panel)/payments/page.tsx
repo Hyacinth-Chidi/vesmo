@@ -3,7 +3,7 @@
 import { Suspense, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePaged } from "@/lib/hooks";
-import { formatDate, formatKobo } from "@/lib/money";
+import { formatDate, formatIn, formatUSD4Money } from "@/lib/money";
 import { VAmount } from "@/components/VCoin";
 import { withQuery } from "@/lib/url";
 import type { PaymentRow } from "@/lib/types";
@@ -76,7 +76,8 @@ function PaymentsView() {
             { header: "Customer", cell: (p) => p.email },
             { header: "Provider", cell: (p) => providerName(p.provider) },
             { header: "Status", cell: (p) => <Badge tone={statusTone(p.status)}>{p.status}</Badge> },
-            { header: "Paid", cell: (p) => (p.paid_kobo != null ? formatKobo(p.paid_kobo) : "—") },
+            { header: "Paid", cell: (p) => (p.paid_kobo != null ? formatIn(p.paid_kobo, p.currency) : "—") },
+            { header: "In dollars", cell: (p) => (p.paid_usd4 != null ? formatUSD4Money(p.paid_usd4) : "—") },
             { header: "vCredits", cell: (p) => (p.credits_granted != null ? <VAmount value={p.credits_granted} /> : "—") },
             { header: "Created", cell: (p) => formatDate(p.created_at) },
           ]}

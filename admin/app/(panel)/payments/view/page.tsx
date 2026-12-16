@@ -5,7 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatCredits, formatDate, formatKobo } from "@/lib/money";
+import { formatCredits, formatDate, formatIn, formatUSD4Money } from "@/lib/money";
 import type { PaymentRow } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
 import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, PageHeader, statusTone } from "@/components/ui";
@@ -36,6 +36,7 @@ function PaymentViewInner() {
   }
 
   const fees = p.provider_fee_kobo + p.google_fee_kobo;
+  const money = (minor: number) => formatIn(minor, p.currency);
   const granted = p.credits_granted ?? 0;
   return (
     <>
@@ -70,11 +71,17 @@ function PaymentViewInner() {
         <Card>
           <h2 className="mb-2 font-semibold">Money</h2>
           <dl>
-            <DetailRow label="Expected">{formatKobo(p.expected_kobo)}</DetailRow>
-            <DetailRow label="Paid">{p.paid_kobo != null ? formatKobo(p.paid_kobo) : "—"}</DetailRow>
-            <DetailRow label={p.provider === "play" ? "Play fee" : "Korapay fee"}>{formatKobo(p.provider_fee_kobo)}</DetailRow>
-            <DetailRow label="Google fee">{formatKobo(p.google_fee_kobo)}</DetailRow>
-            <DetailRow label="You receive">{p.paid_kobo != null ? <b>{formatKobo(p.paid_kobo - fees)}</b> : "—"}</DetailRow>
+            <DetailRow label="Expected">{money(p.expected_kobo)}</DetailRow>
+            <DetailRow label="Paid">{p.paid_kobo != null ? money(p.paid_kobo) : "—"}</DetailRow>
+            <DetailRow label={p.provider === "play" ? "Play fee" : "Korapay fee"}>{money(p.provider_fee_kobo)}</DetailRow>
+            <DetailRow label="Google fee">{money(p.google_fee_kobo)}</DetailRow>
+            <DetailRow label="You receive">{p.paid_kobo != null ? <b>{money(p.paid_kobo - fees)}</b> : "—"}</DetailRow>
+            {p.paid_usd4 != null && (
+              <>
+                <DetailRow label="Paid in dollars">{formatUSD4Money(p.paid_usd4)}</DetailRow>
+                <DetailRow label="You receive in dollars"><b>{formatUSD4Money(p.paid_usd4 - (p.fees_usd4 ?? 0))}</b></DetailRow>
+              </>
+            )}
           </dl>
           {p.provider === "korapay" && p.has_billing_choice_token && (
             <>

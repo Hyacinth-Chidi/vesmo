@@ -44,8 +44,10 @@ export type OrderDetail = OrderRow & {
 
 export type PaymentRow = {
   id: number; public_id: string; reference: string; user_id: number; email: string;
-  provider: "korapay" | "play"; status: string; pack_credits: number; expected_kobo: number;
-  paid_kobo: number | null; provider_fee_kobo: number; google_fee_kobo: number; credits_granted: number | null;
+  provider: "korapay" | "play"; status: string; pack_credits: number;
+  /** The *_kobo amounts are in this currency's minor unit; the *_usd4 values are set once settled. */
+  currency: string; expected_kobo: number; paid_kobo: number | null; provider_fee_kobo: number; google_fee_kobo: number;
+  paid_usd4: number | null; fees_usd4: number | null; credits_granted: number | null;
   provider_ref: string | null; has_billing_choice_token: boolean; google_reported_at: string | null;
   google_report_error: string | null; google_refund_reported_at: string | null; note: string;
   created_at: string; settled_at: string | null;
@@ -58,12 +60,11 @@ export type UserRow = {
 
 export type UserDetail = UserRow & { ledger: LedgerEntry[]; orders: OrderRow[]; payments: PaymentRow[] };
 
+/** usd_cents is the base price; fixed the owner's fixed prices and prices what customers pay today, by currency code. */
 export type Pack = {
-  id: number; name: string; credits: number; korapay_kobo: number; play_product_id: string | null;
-  play_kobo: number | null; badge: string; sort: number; active: boolean;
+  id: number; name: string; credits: number; usd_cents: number; fixed: Record<string, number>; prices: Record<string, number>;
+  korapay_kobo: number; play_product_id: string | null; play_kobo: number | null; badge: string; sort: number; active: boolean;
 };
-
-export type PackWarning = { pack_id: number; method: "korapay" | "play"; net_kobo_per_credit_x100: number };
 
 /** A pack's lowest price that still covers a payment method's fees, in one currency. */
 export type Floor = { pack_id: number; method: "korapay" | "play"; currency: string; floor_minor: number; price_minor: number; below: boolean };
@@ -73,7 +74,7 @@ export type Settings = {
   min_success_rate_bp: number; max_active_orders: number; cancel_limit_per_hour: number; low_balance_usd4: number;
   public_api_url: string; play_package_name: string; rtdn_audience: string; rtdn_service_account: string;
   owner_alert_email: string; korapay_fee_bp: number; google_external_fee_bp: number; play_fee_bp: number;
-  updated_at: string; configured: boolean; warnings: PackWarning[]; floors: Floor[]; warning_credits_bought_cheaper?: number;
+  updated_at: string; configured: boolean; floors: Floor[]; warning_credits_bought_cheaper?: number;
 };
 
 /** A currency customers can pay in. rate_e4: minor units per $1 × 10⁴. */

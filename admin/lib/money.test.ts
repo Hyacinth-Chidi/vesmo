@@ -100,3 +100,22 @@ describe("money in any currency", () => {
     expect(parseUSD6("0.0035481")).toBeNull();
   });
 });
+
+describe("currency styles and fee floors", () => {
+  it("writes an amount in a currency by its code", async () => {
+    const { formatIn } = await import("./money");
+    expect(formatIn(68000, "KES")).toBe("KSh 680.00");
+    expect(formatIn(3150, "XOF")).toBe("CFA 3,150");
+    expect(formatIn(790000, "NGN")).toBe("₦7,900.00");
+    expect(formatIn(1234, "QQQ")).toBe("QQQ 12.34");
+  });
+
+  it("works out the dollar price that covers a fee, rounded up to the cent", async () => {
+    const { floorCents } = await import("./money");
+    expect(floorCents(1000, 3548, 200)).toBe(363);
+    expect(floorCents(2000, 3548, 200)).toBe(725);
+    expect(floorCents(1000, 9800, 200)).toBe(1000);
+    expect(floorCents(0, 3548, 200)).toBeNull();
+    expect(floorCents(1000, 3548, 10000)).toBeNull();
+  });
+});

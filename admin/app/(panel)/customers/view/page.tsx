@@ -5,7 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatCredits, formatDate, formatKobo } from "@/lib/money";
+import { formatCredits, formatDate, formatIn } from "@/lib/money";
 import { VAmount } from "@/components/VCoin";
 import type { UserDetail } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
@@ -117,7 +117,7 @@ function CustomerViewInner() {
               {u.payments.map((p) => (
                 <li key={p.id} className="flex gap-2">
                   <Link href={`/payments/view?id=${p.id}`} className="min-w-0 flex-1 text-[var(--accent)] hover:underline [overflow-wrap:anywhere]">{p.reference}</Link>
-                  <span>{p.paid_kobo != null ? formatKobo(p.paid_kobo) : formatKobo(p.expected_kobo)}</span>
+                  <span>{formatIn(p.paid_kobo ?? p.expected_kobo, p.currency)}</span>
                   <Badge tone={statusTone(p.status)}>{p.status}</Badge>
                 </li>
               ))}

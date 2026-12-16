@@ -12,7 +12,8 @@ const signIn = () => setSession({ token: "t", expiresAt: new Date(Date.now() + 3
 
 const pay = (over: Partial<PaymentRow> = {}): PaymentRow => ({
   id: 4, public_id: "p-4", reference: "VSM0123456789ABCDEF01", user_id: 9, email: "c@x.com", provider: "korapay",
-  status: "succeeded", pack_credits: 500, expected_kobo: 300000, paid_kobo: 300000, provider_fee_kobo: 4500,
+  status: "succeeded", pack_credits: 500, currency: "NGN", expected_kobo: 300000, paid_kobo: 300000, provider_fee_kobo: 4500,
+  paid_usd4: 20000, fees_usd4: 2500,
   google_fee_kobo: 33000, credits_granted: 500, provider_ref: "KPY-1", has_billing_choice_token: true,
   google_reported_at: null, google_report_error: null, google_refund_reported_at: null, note: "",
   created_at: "2026-12-09T10:00:00Z", settled_at: "2026-12-09T10:01:00Z", ...over,
@@ -36,6 +37,37 @@ describe("payments list", () => {
     render(<PaymentsPage />);
     expect(await screen.findByText("1 Korapay purchase not yet reported to Google")).toBeInTheDocument();
     expect(m.calls[0].query.get("unreported")).toBe("1");
+  });
+});
+
+describe("payments in other currencies", () => {
+  const kes = pay({ currency: "KES", expected_kobo: 68000, paid_kobo: 68000, provider_fee_kobo: 1360, google_fee_kobo: 7480,
+    paid_usd4: 50000, fees_usd4: 6100 });
+
+  it("lists the amount in its currency and in dollars", async () => {
+    signIn();
+    mockFetch({ "GET /admin/v1/payments": { body: { payments: [kes] } } });
+    render(<PaymentsPage />);
+    expect((await screen.findAllByText("KSh 680.00")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("$5.00").length).toBeGreaterThan(0);
+  });
+
+  it("shows an older payment without a dollar value", async () => {
+    signIn();
+    mockFetch({ "GET /admin/v1/payments": { body: { payments: [pay({ paid_usd4: null, fees_usd4: null })] } } });
+    render(<PaymentsPage />);
+    expect((await screen.findAllByText("₦3,000.00")).length).toBeGreaterThan(0);
+  });
+
+  it("details the money in its currency and in dollars", async () => {
+    signIn();
+    navState.search = "id=4";
+    mockFetch({ "GET /admin/v1/payments/4": { body: kes } });
+    render(<PaymentView />);
+    expect((await screen.findAllByText("KSh 680.00")).length).toBe(2);
+    expect(screen.getByText("KSh 591.60")).toBeInTheDocument();
+    expect(screen.getByText("$5.00")).toBeInTheDocument();
+    expect(screen.getByText("$4.39")).toBeInTheDocument();
   });
 });
 
