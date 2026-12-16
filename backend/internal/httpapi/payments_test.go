@@ -49,8 +49,16 @@ func setupPayments(t *testing.T, play ...payments.Play) *payEnv {
 	if _, err := e.pool.Exec(ctx, `UPDATE settings SET public_api_url='https://api.example'`); err != nil {
 		t.Fatal(err)
 	}
+	// Naira at ₦1,500 per dollar, and a pack priced the way the switch-over
+	// left existing packs: a fixed naira price.
+	if _, err := e.pool.Exec(ctx, `UPDATE currencies SET pinned_rate_e4=1500000000 WHERE code='NGN'`); err != nil {
+		t.Fatal(err)
+	}
 	var pack int64
 	if err := e.pool.QueryRow(ctx, `INSERT INTO packs (name, credits, korapay_kobo) VALUES ('Starter', 500, 300000) RETURNING id`).Scan(&pack); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO pack_prices (pack_id, currency, fixed_minor) VALUES ($1, 'NGN', 300000)`, pack); err != nil {
 		t.Fatal(err)
 	}
 	return &payEnv{env: e, kora: kora, sec: sec, pack: pack}
