@@ -137,3 +137,27 @@ export function siteIndex(): Promise<SiteIndex> {
   memo ??= loadCatalog().then((c) => buildIndex(c));
   return memo;
 }
+
+/** What every signed-in page gets from the build: the buy panel's lists and display names for order slugs. */
+export type FrameBuild = {
+  popular: AppRow[];
+  countries: CountryRow[];
+  names: Record<string, string>; // app API slug → display name
+};
+
+/** How many popular apps the buy panel lists before anyone searches. */
+const POPULAR = 12;
+
+export function frameBuildFrom(index: SiteIndex): FrameBuild {
+  const rows: AppRow[] = index.apps.map((a) => ({ apiSlug: a.apiSlug, slug: a.slug, name: a.name, rank: a.rank, credits: a.from, stock: a.stock }));
+  const ranked = rows.filter((a) => a.rank !== null);
+  return {
+    popular: (ranked.length > 0 ? ranked : rows).slice(0, POPULAR),
+    countries: index.countries.map((c) => ({ apiSlug: c.apiSlug, slug: c.slug, name: c.name, iso: c.iso, prefix: c.prefix, credits: c.from, stock: c.stock })),
+    names: Object.fromEntries(index.apps.map((a) => [a.apiSlug, a.name])),
+  };
+}
+
+export async function frameBuild(): Promise<FrameBuild> {
+  return frameBuildFrom(await siteIndex());
+}

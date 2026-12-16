@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { ToastHost } from "@/components/Toast";
+import SheetHost from "@/components/sheets/SheetHost";
 import { HINT_SCRIPT } from "@/lib/client";
+import { SessionProvider } from "@/lib/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -19,7 +22,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: HINT_SCRIPT }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <SessionProvider>
+          {children}
+          <SheetHost />
+          <ToastHost />
+        </SessionProvider>
+      </body>
     </html>
   );
 }
