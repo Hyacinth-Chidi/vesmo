@@ -1,12 +1,12 @@
 import CountryFlag from "@/components/CountryFlag";
-import { formatCode } from "@/lib/orders";
+import { formatCode } from "@/lib/orderFormat";
 
 /**
  * The brushed-silver SIM card: the number while it waits, the code once it
  * arrives. Cut corner top right, chip with the split V, as on the mockups.
  */
 export function SimCard({
-  phone, service, code, countdown, tilt, country, compact,
+  phone, service, code, countdown, tilt, country, compact, caption, status = "Waiting for the code",
 }: {
   phone: string;
   service: string;
@@ -15,6 +15,10 @@ export function SimCard({
   tilt?: boolean;
   country?: { name: string; iso: string };
   compact?: boolean;
+  /** Above the code instead of "Your {service} code", e.g. "Code arrived". */
+  caption?: string;
+  /** Bottom line while there is no code. */
+  status?: string;
 }) {
   const cls = ["simcard", tilt ? "tilt" : "", compact ? "compact" : ""].filter(Boolean).join(" ");
   return (
@@ -26,10 +30,11 @@ export function SimCard({
       </div>
       {code ? (
         <>
+          {caption && <div className="simcard-cap">{caption}</div>}
           <div className="simcard-no num code">{formatCode(code)}</div>
-          <div className="simcard-meta">Your {service} code</div>
+          {!caption && <div className="simcard-meta">Your {service} code</div>}
           <div className="simcard-st">
-            <span>{phone}</span>
+            <span>{caption ? `${service}, ${phone}` : phone}</span>
           </div>
         </>
       ) : (
@@ -45,7 +50,7 @@ export function SimCard({
             )}
           </div>
           <div className="simcard-st">
-            <span>Waiting for the code</span>
+            <span>{status}</span>
             {countdown && <span className="num">{countdown}</span>}
           </div>
         </>

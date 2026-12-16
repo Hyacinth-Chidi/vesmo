@@ -1,85 +1,51 @@
-import SiteNav from "@/components/SiteNav";
+import type { Metadata } from "next";
 import SiteFooter from "@/components/SiteFooter";
-import Hero from "@/components/Hero";
-import VCoin from "@/components/VCoin";
-import AppLogo from "@/components/AppLogo";
-import Flag from "@/components/Flag";
-import PricesSection from "@/components/PricesSection";
+import { SiteHeader } from "@/components/SiteHeader";
+import { DeskHero } from "@/components/landing/DeskHero";
+import { Faq } from "@/components/landing/Faq";
+import { HomeShell } from "@/components/landing/HomeShell";
+import { HowItWorks } from "@/components/landing/HowItWorks";
+import { PacksSection } from "@/components/landing/PacksSection";
+import { AppLinks, CountryLinks } from "@/components/landing/PhoneLanding";
+import { BuyPanel } from "@/components/shop/BuyPanel";
+import { frameBuildFrom, siteIndex } from "@/lib/catalog";
 
-const faq = [
-  { q: "Can I use the number again later?", a: "No. Each number is for one sign-up and works for a short time, usually 15 to 20 minutes. When you need another code, buy a new number." },
-  { q: "What if the app says the number is already used?", a: "Before a code arrives, tap “Number already used” on the number screen. Your vCredits come back straight away." },
-  { q: "How do I pay?", a: "Open the Wallet tab and buy a vCredit pack through Korapay, by card, bank transfer or mobile money depending on your country. Prices are in your local currency where Korapay supports it, otherwise in US dollars." },
-  { q: "Can I get my vCredits back as cash?", a: "No. vCredits are for buying numbers in Vesmo and can't be exchanged for money. If a code doesn't arrive, the vCredits for that number come back automatically." },
-  { q: "How do I delete my account?", a: "In the app, open Account and tap Delete account. The Delete account page explains what we erase and what the law makes us keep." },
-];
+export const metadata: Metadata = {
+  title: { absolute: "Virtual numbers for SMS verification | Vesmo" },
+  description:
+    "Receive SMS online with a virtual phone number. Verify WhatsApp, Telegram, Google and other apps, pay in your own currency, and get your vCredits back if no code comes.",
+  alternates: { canonical: "/" },
+};
 
-export default function Home() {
+/** How many app and country links the landing page lists. */
+const APP_LINKS = 12;
+const COUNTRY_LINKS = 24;
+
+export default async function Home() {
+  const index = await siteIndex();
+  const build = frameBuildFrom(index);
+  const whatsapp = index.apps.find((a) => a.apiSlug === "whatsapp") ?? index.apps[0];
+  const topCountries = [...index.countries].sort((a, b) => b.stock - a.stock || a.name.localeCompare(b.name)).slice(0, COUNTRY_LINKS);
+
   return (
-    <>
-      <SiteNav />
-      <main>
-        <Hero />
-
-        <section id="how" className="sec wrap">
-          <h2>Three taps to a code</h2>
-          <p className="sub">No SIM to buy, no number to give away. The number is yours until the code arrives.</p>
-          <div className="steps">
-            <article className="step">
-              <span className="k num">1</span>
-              <h3>Pick the app</h3>
-              <p>Search any app or website that sends a code by SMS.</p>
-              <div className="mini">
-                <div className="mrow"><AppLogo slug="whatsapp" name="WhatsApp" /><span className="x">WhatsApp<small>134 countries</small></span><span className="p"><VCoin />40</span></div>
-                <div className="mrow"><AppLogo slug="telegram" name="Telegram" /><span className="x">Telegram<small>121 countries</small></span><span className="p"><VCoin />37</span></div>
-              </div>
-            </article>
-            <article className="step">
-              <span className="k num">2</span>
-              <h3>Choose a country</h3>
-              <p>See each country&apos;s price and how often its codes arrive.</p>
-              <div className="mini">
-                <div className="mrow"><Flag iso="gb" /><span className="x">United Kingdom<small>+44, 41% success</small></span><span className="p"><VCoin />302</span></div>
-                <div className="mrow"><Flag iso="ng" /><span className="x">Nigeria<small>+234, 33% success</small></span><span className="p"><VCoin />96</span></div>
-              </div>
-            </article>
-            <article className="step">
-              <span className="k num">3</span>
-              <h3>Copy the code</h3>
-              <p>It lands on the number screen. Copy it into the app and you&apos;re in.</p>
-              <div className="mini mini-code">
-                <small>Code from WhatsApp</small>
-                <span className="num">482 913</span>
-              </div>
-            </article>
+    <HomeShell build={build}>
+      <SiteHeader variant="landing" />
+      <main className="home wrap">
+        <DeskHero totals={index.totals} />
+        <section id="buy" className="hs" aria-labelledby="hs-title">
+          <h2 id="hs-title" className="hs-title">Get a virtual number for any app</h2>
+          <p className="hs-sub">Search the app you need to verify, then pick a country.</p>
+          <div className="hs-panel">
+            <BuyPanel popular={build.popular} countries={build.countries} />
           </div>
         </section>
-
-        <PricesSection />
-
-        <section className="sec wrap two">
-          <div>
-            <h2>Fair by design</h2>
-            <ul className="promise">
-              <li><b>No code, no charge</b><span>If the code doesn&apos;t come before time runs out, your vCredits go straight back.</span></li>
-              <li><b>See the price first</b><span>The exact price is on screen before you buy. It never changes after.</span></li>
-              <li><b>Your own number stays private</b><span>Apps see the Vesmo number, not yours.</span></li>
-            </ul>
-          </div>
-          <div id="questions">
-            <h2>Questions</h2>
-            <div className="faq">
-              {faq.map((f) => (
-                <details key={f.q}>
-                  <summary>{f.q}</summary>
-                  <p>{f.a}</p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
+        <HowItWorks />
+        <AppLinks apps={index.apps.slice(0, APP_LINKS)} />
+        <CountryLinks countries={topCountries} />
+        <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
+        <Faq />
       </main>
       <SiteFooter />
-    </>
+    </HomeShell>
   );
 }

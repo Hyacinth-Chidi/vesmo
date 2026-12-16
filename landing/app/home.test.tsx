@@ -1,24 +1,113 @@
-import { describe, expect, it } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import Home from "./page";
-import { metadata } from "./layout";
+import Home, { metadata } from "./page";
+import RootLayout from "./layout";
 import PlayButton from "@/components/PlayButton";
+import { homeFigures, homeLead } from "@/components/landing/copy";
+import { HINT_SCRIPT, setAccessToken, setHint } from "@/lib/client";
+import { SessionProvider } from "@/lib/session";
 import { mockFetch } from "@/test/mockFetch";
 
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push, prefetch: vi.fn() }) }));
+
+const packs = { currency: { code: "NGN", symbol: "₦", digits: 2 }, packs: [
+  { id: 1, name: "Starter", credits: 500, badge: "", price_minor: 300000 },
+] };
+const me = { id: "u1", email: "ada@example.com", name: "Ada Obi", email_verified: true, balance: 1250, support_unread: 0 };
+
+async function renderHome() {
+  return render(<SessionProvider>{await Home()}</SessionProvider>);
+}
+
+beforeEach(() => {
+  push.mockReset();
+  setAccessToken(null);
+  localStorage.clear();
+  sessionStorage.clear();
+  delete document.documentElement.dataset.session;
+  window.history.replaceState(null, "", "/");
+});
+
 describe("home", () => {
-  it("says what Vesmo does and how it works", () => {
-    mockFetch({});
-    render(<Home />);
-    expect(screen.getByRole("heading", { level: 1, name: /^A number for every app that needs to text\s+you\.$/ })).toBeInTheDocument();
-    for (const step of ["Pick the app", "Choose a country", "Copy the code"]) {
-      expect(screen.getByRole("heading", { name: step })).toBeInTheDocument();
-    }
-    expect(screen.getByText("No code, no charge")).toBeInTheDocument();
+  it("one H1, the keyword headline", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const h1s = screen.getAllByRole("heading", { level: 1 });
+    expect(h1s).toHaveLength(1);
+    expect(h1s[0]).toHaveTextContent("Virtual numbers for SMS verification");
   });
 
-  it("links the legal pages and support in the footer", () => {
-    mockFetch({});
-    render(<Home />);
+  it("the lead and figures come from the catalog", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    // The fixture has 5 countries, 6 apps and 2,356,089 numbers in stock.
+    expect(screen.getByText(
+      "Receive SMS online with a virtual phone number from 5 countries. Verify WhatsApp, Telegram, Google and 3 other apps in seconds.",
+    )).toBeInTheDocument();
+    const figs = screen.getByRole("list", { name: "Vesmo in numbers" });
+    expect(within(figs).getByText("5")).toBeInTheDocument();
+    expect(within(figs).getByText("countries")).toBeInTheDocument();
+    expect(within(figs).getByText("6")).toBeInTheDocument();
+    expect(within(figs).getByText("apps and websites")).toBeInTheDocument();
+    expect(within(figs).getByText("2.4M")).toBeInTheDocument();
+    expect(within(figs).getByText("numbers in stock")).toBeInTheDocument();
+    expect(screen.queryByText(/minutes? to receive/)).toBeNull();
+  });
+
+  it("rounds the lead and figures down for a full catalog", () => {
+    const totals = { countries: 152, apps: 1234, stock: 2_412_000 };
+    expect(homeLead(totals)).toBe(
+      "Receive SMS online with a virtual phone number from 150+ countries. Verify WhatsApp, Telegram, Google and 1,200 other apps in seconds.",
+    );
+    expect(homeFigures(totals)).toEqual([
+      { value: "150+", label: "countries" },
+      { value: "1,200+", label: "apps and websites" },
+      { value: "2.4M", label: "numbers in stock" },
+    ]);
+  });
+
+  it("phone sections appear in order with their headings", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const headings = screen.getAllByRole("heading").map((h) => h.textContent);
+    const order = [
+      "Virtual numbers for SMS verification",
+      "Get a virtual number for any app",
+      "How to receive SMS online",
+      "Virtual numbers for popular apps",
+      "Virtual phone numbers by country",
+      "Top up once, spend on any app",
+      "Questions about virtual SMS",
+    ];
+    const at = order.map((h) => headings.indexOf(h));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(screen.getByRole("link", { name: "Get a virtual number" })).toHaveAttribute("href", "#buy");
+    expect(screen.getByText("No code, no charge. Refunds are automatic.")).toBeInTheDocument();
+    for (const step of ["Choose the app and a country", "Use your virtual number", "Read the SMS code here"]) {
+      expect(screen.getByRole("heading", { name: step })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("link", { name: /WhatsApp virtual number/ })).toHaveAttribute("href", "/virtual-number/whatsapp/");
+    expect(screen.getByRole("link", { name: /United Kingdom number/ })).toHaveAttribute("href", "/virtual-number/united-kingdom/");
+  });
+
+  it("the header offers How it works, Prices, Sign in and Create account", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const header = screen.getByRole("banner");
+    const brand = within(header).getByRole("link", { name: "Vesmo home" });
+    expect(brand.querySelector("svg rect")).not.toBeNull(); // the chip frame of the mark
+    expect(within(header).getByRole("link", { name: "How it works" })).toHaveAttribute("href", "#how");
+    expect(within(header).getByRole("link", { name: "Prices" })).toHaveAttribute("href", "#prices");
+    within(header).getByRole("button", { name: "Sign in" }).click();
+    expect(new URLSearchParams(window.location.search).get("sheet")).toBe("sign-in");
+  });
+
+  it("signed out: footer with Terms, Privacy, Delete account and support", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
     const footer = screen.getByRole("contentinfo");
     expect(within(footer).getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms/");
     expect(within(footer).getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy/");
@@ -26,36 +115,43 @@ describe("home", () => {
     expect(within(footer).getByRole("link", { name: "support@techfamz.com" })).toHaveAttribute("href", "mailto:support@techfamz.com");
   });
 
-  it("shows the Vesmo mark in the header", () => {
-    mockFetch({});
-    render(<Home />);
-    const brand = screen.getByRole("link", { name: "Vesmo home" });
-    const paths = [...brand.querySelectorAll("svg path")].map((p) => p.getAttribute("d"));
-    expect(paths).toEqual(["M31 14H58.5Q60.5 14 62 15.5L76.5 30Q78 31.5 78 33.5V77Q78 86 69 86H31Q22 86 22 77V23Q22 14 31 14Z", "M34.79 46.04H43.29L47.71 57.6L49.75 65.08L51.79 57.6L56.21 46.04H59.95L64.71 50.8L54.17 69.84H45.33Z"]);
-    expect(brand.querySelector("svg rect")).not.toBeNull(); // the chip frame
+  it("signed in: the numbers view and no footer", async () => {
+    setHint(true);
+    mockFetch({
+      "POST /v1/auth/refresh": { body: { access_token: "t1", access_expires_at: "2026-12-16T12:00:00Z" } },
+      "GET /v1/me": { body: me },
+      "GET /v1/orders": { body: { orders: [] } },
+      "GET /v1/packs": { body: packs },
+    });
+    await renderHome();
+    expect(await screen.findByRole("heading", { name: "Your numbers" })).toBeInTheDocument();
+    expect(screen.queryByRole("contentinfo")).toBeNull();
+    expect(screen.queryByRole("heading", { level: 1, name: "Virtual numbers for SMS verification" })).toBeNull();
+    expect(screen.getByText("1,250")).toBeInTheDocument();
   });
 
-  it("answers questions in expandable items", () => {
-    mockFetch({});
-    render(<Home />);
-    expect(screen.getByText("Can I get my vCredits back as cash?").closest("details")).not.toBeNull();
+  it("answers questions about virtual SMS in expandable items, honestly", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    for (const q of ["What is a virtual phone number?", "Can I use a virtual number for WhatsApp?", "What if the SMS code never arrives?", "Can I get my vCredits back as cash?"]) {
+      expect(screen.getByText(q).closest("details")).not.toBeNull();
+    }
+    expect(screen.getByText(/sometimes block/)).toBeInTheDocument();
     expect(screen.queryByText(/as naira/)).toBeNull();
+    expect(screen.queryByText(/usually within a minute/)).toBeNull();
   });
 
-  it("describes Vesmo to search engines without tying it to one currency", () => {
+  it("metadata: title, description, canonical /", () => {
+    expect(metadata.title).toEqual({ absolute: "Virtual numbers for SMS verification | Vesmo" });
     expect(metadata.description).toBe(
-      "Get SMS verification codes for WhatsApp, Telegram and 1,600 more apps. Pay in your own currency; if no code comes, your vCredits come back.");
+      "Receive SMS online with a virtual phone number. Verify WhatsApp, Telegram, Google and other apps, pay in your own currency, and get your vCredits back if no code comes.",
+    );
+    expect(metadata.alternates?.canonical).toBe("/");
   });
 
-  it("speaks to customers in every country, not only Nigeria", () => {
-    mockFetch({});
-    render(<Home />);
-    expect(screen.getByText("Local")).toBeInTheDocument();
-    expect(screen.getByText("pay in your currency")).toBeInTheDocument();
-    expect(screen.queryByText("pay in naira")).toBeNull();
-    expect(screen.getByText(
-      "Open the Wallet tab and buy a vCredit pack through Korapay, by card, bank transfer or mobile money depending on your country. " +
-      "Prices are in your local currency where Korapay supports it, otherwise in US dollars.")).toBeInTheDocument();
+  it("the layout includes the hint script", () => {
+    const html = renderToStaticMarkup(RootLayout({ children: null }));
+    expect(html).toContain(HINT_SCRIPT);
   });
 });
 
