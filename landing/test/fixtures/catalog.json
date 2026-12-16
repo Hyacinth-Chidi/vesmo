@@ -1,0 +1,32 @@
+{
+  "generated_at": "2026-12-16T06:00:00Z",
+  "services": [
+    { "slug": "whatsapp", "name": "WhatsApp", "popular_rank": 1 },
+    { "slug": "telegram", "name": "Telegram", "popular_rank": 2 },
+    { "slug": "google", "name": "Google", "popular_rank": 3 },
+    { "slug": "reunionradio", "name": "Réunion Radio", "popular_rank": null },
+    { "slug": "twitter", "name": "X (Twitter)", "popular_rank": null },
+    { "slug": "airbnb", "name": "Airbnb", "popular_rank": null }
+  ],
+  "countries": [
+    { "slug": "england", "name": "United Kingdom", "iso": "gb", "prefix": "+44" },
+    { "slug": "nigeria", "name": "Nigeria", "iso": "ng", "prefix": "+234" },
+    { "slug": "usa", "name": "United States", "iso": "us", "prefix": "+1" },
+    { "slug": "reunion", "name": "Réunion", "iso": "re", "prefix": "+262" },
+    { "slug": "cotedivoire", "name": "Côte d'Ivoire", "iso": "ci", "prefix": "+225" }
+  ],
+  "listings": [
+    { "service": "whatsapp", "country": "england", "credits": 450, "stock": 120 },
+    { "service": "whatsapp", "country": "nigeria", "credits": 99, "stock": 2299967 },
+    { "service": "whatsapp", "country": "usa", "credits": 302, "stock": 49453 },
+    { "service": "whatsapp", "country": "cotedivoire", "credits": 210, "stock": 80 },
+    { "service": "telegram", "country": "nigeria", "credits": 120, "stock": 5000 },
+    { "service": "telegram", "country": "england", "credits": 380, "stock": 40 },
+    { "service": "telegram", "country": "reunion", "credits": 260, "stock": 12 },
+    { "service": "google", "country": "usa", "credits": 150, "stock": 900 },
+    { "service": "google", "country": "england", "credits": 175, "stock": 300 },
+    { "service": "reunionradio", "country": "reunion", "credits": 50, "stock": 7 },
+    { "service": "twitter", "country": "usa", "credits": 90, "stock": 150 },
+    { "service": "airbnb", "country": "nigeria", "credits": 140, "stock": 60 }
+  ]
+}
