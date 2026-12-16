@@ -23,6 +23,7 @@ import (
 	"vesmo/internal/auth"
 	"vesmo/internal/catalog"
 	"vesmo/internal/config"
+	"vesmo/internal/currency"
 	"vesmo/internal/db"
 	"vesmo/internal/fivesim"
 	"vesmo/internal/httpapi"
@@ -186,6 +187,8 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 	}
 	start("catalog refresher", (&catalog.Refresher{Store: store, Src: client, Every: cfg.CatalogRefresh, Log: log}).Run)
 	start("order poller", (&orders.Poller{Svc: osvc, Every: cfg.PollInterval, Log: log}).Run)
+	start("exchange rates", (&currency.RateUpdater{DB: pool, Feed: currency.ERAPIFeed{URL: "https://open.er-api.com/v6/latest/USD"},
+		Every: cfg.CurrencyRefresh, Alert: alerter.Alert, Log: log}).Run)
 	start("payments worker", (&payments.Worker{Svc: psvc, Log: log}).Run)
 	recon := &orders.Reconciler{Svc: osvc, Log: log}
 	start("reconciler", func(ctx context.Context) error {

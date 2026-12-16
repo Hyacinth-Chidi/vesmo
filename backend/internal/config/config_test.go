@@ -23,7 +23,8 @@ func TestDefaults(t *testing.T) {
 	}
 	if c.HTTPAddr != "127.0.0.1:8080" || c.FiveSimBaseURL != "https://5sim.net/v1" || c.FiveSimRPS != 20 ||
 		c.CatalogRefresh != 10*time.Minute || c.PollInterval != 4*time.Second || c.RecoverEvery != time.Minute ||
-		c.ReconcileEvery != 15*time.Minute || c.BalanceCheckEvery != 5*time.Minute || c.LedgerCheckEvery != 24*time.Hour {
+		c.ReconcileEvery != 15*time.Minute || c.BalanceCheckEvery != 5*time.Minute || c.LedgerCheckEvery != 24*time.Hour ||
+		c.CurrencyRefresh != 24*time.Hour {
 		t.Fatalf("defaults %+v", c)
 	}
 	if err := c.RequireServe(); err != nil {
@@ -65,6 +66,7 @@ func TestRejectsBadValues(t *testing.T) {
 		{"CATALOG_REFRESH", "0s"},
 		{"POLL_INTERVAL", "-4s"},
 		{"RECONCILE_EVERY", "soon"},
+		{"CURRENCY_REFRESH", "0s"},
 	} {
 		m := valid()
 		m[tc.key] = tc.val

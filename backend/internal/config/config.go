@@ -28,6 +28,7 @@ type Config struct {
 	ReconcileEvery    time.Duration
 	BalanceCheckEvery time.Duration
 	LedgerCheckEvery  time.Duration
+	CurrencyRefresh   time.Duration
 }
 
 const minJWTSecret = 32
@@ -64,6 +65,7 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		{"RECONCILE_EVERY", "15m", &c.ReconcileEvery},
 		{"BALANCE_CHECK_EVERY", "5m", &c.BalanceCheckEvery},
 		{"LEDGER_CHECK_EVERY", "24h", &c.LedgerCheckEvery},
+		{"CURRENCY_REFRESH", "24h", &c.CurrencyRefresh},
 	} {
 		v, err := time.ParseDuration(or(getenv(d.env), d.def))
 		if err != nil || v <= 0 {
