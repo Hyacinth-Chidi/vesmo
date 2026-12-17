@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
-import SiteFooter from "@/components/SiteFooter";
+import SiteFooter, { footerPopular } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
+import { AndroidApp } from "@/components/landing/AndroidApp";
+import { ClosingCta } from "@/components/landing/ClosingCta";
 import { DeskHero } from "@/components/landing/DeskHero";
 import { Faq } from "@/components/landing/Faq";
 import { HomeShell } from "@/components/landing/HomeShell";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { PacksSection } from "@/components/landing/PacksSection";
+import { TrustStrip } from "@/components/landing/TrustStrip";
+import { UseCases } from "@/components/landing/UseCases";
+import { WhyVesmo } from "@/components/landing/WhyVesmo";
 import { AppLinks, CountryLinks } from "@/components/landing/PhoneLanding";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { BuyPanel } from "@/components/shop/BuyPanel";
-import { frameBuildFrom, siteIndex } from "@/lib/catalog";
+import { frameBuildFrom, siteIndex, topApps } from "@/lib/catalog";
 import { organizationLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -42,13 +47,18 @@ export default async function Home() {
           </div>
         </section>
         <HowItWorks />
-        <AppLinks apps={index.apps.slice(0, APP_LINKS)} />
+        <WhyVesmo totals={index.totals} />
+        <UseCases />
+        <AppLinks apps={topApps(index.apps, APP_LINKS)} />
         <CountryLinks countries={topCountries} />
         <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
+        <TrustStrip />
+        <AndroidApp />
         <Faq />
+        <ClosingCta />
         <JsonLd data={organizationLd()} />
       </main>
-      <SiteFooter />
+      <SiteFooter popular={footerPopular(build)} />
     </HomeShell>
   );
 }

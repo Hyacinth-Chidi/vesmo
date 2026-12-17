@@ -138,6 +138,13 @@ export function siteIndex(): Promise<SiteIndex> {
   return memo;
 }
 
+/** The apps a page lists first: popular apps in rank order, then the ones with the most numbers. */
+export function topApps(apps: AppPage[], n: number): AppPage[] {
+  const ranked = apps.filter((a) => a.rank !== null);
+  const rest = apps.filter((a) => a.rank === null).sort((x, y) => y.stock - x.stock || x.name.localeCompare(y.name));
+  return [...ranked, ...rest].slice(0, n);
+}
+
 /** What every signed-in page gets from the build: the buy panel's lists and display names for order slugs. */
 export type FrameBuild = {
   popular: AppRow[];

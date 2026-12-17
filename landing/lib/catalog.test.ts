@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import fixture from "@/test/fixtures/catalog.json";
-import { buildIndex, loadCatalog, slugify, type CatalogExport } from "@/lib/catalog";
+import { buildIndex, loadCatalog, slugify, topApps, type CatalogExport } from "@/lib/catalog";
 
 const catalog = fixture as CatalogExport;
 
@@ -91,5 +91,17 @@ describe("loadCatalog", () => {
     vi.stubEnv("VESMO_CATALOG_FILE", "");
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ services: [] }), { status: 200 })));
     await expect(loadCatalog()).rejects.toThrow(/catalog: /);
+  });
+});
+
+describe("topApps", () => {
+  const index = buildIndex(catalog);
+
+  it("lists popular apps first, then the ones with the most numbers", () => {
+    expect(topApps(index.apps, 5).map((a) => a.apiSlug)).toEqual(["whatsapp", "telegram", "google", "twitter", "airbnb"]);
+  });
+
+  it("stops at the limit", () => {
+    expect(topApps(index.apps, 2).map((a) => a.apiSlug)).toEqual(["whatsapp", "telegram"]);
   });
 });

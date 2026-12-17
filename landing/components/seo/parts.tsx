@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import AppLogo from "@/components/AppLogo";
 import CountryFlag from "@/components/CountryFlag";
-import SiteFooter from "@/components/SiteFooter";
+import SiteFooter, { footerPopular } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { BuyPanel } from "@/components/shop/BuyPanel";
 import { vc } from "@/lib/api";
@@ -38,7 +38,7 @@ export function SeoPage(p: {
           {p.children}
         </div>
       </main>
-      <SiteFooter />
+      <SiteFooter popular={footerPopular(p.build)} />
     </>
   );
 }

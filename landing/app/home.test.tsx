@@ -6,6 +6,8 @@ import RootLayout from "./layout";
 import PlayButton from "@/components/PlayButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import { homeFigures, homeLead } from "@/components/landing/copy";
+import { AndroidApp } from "@/components/landing/AndroidApp";
+import { WhyVesmo } from "@/components/landing/WhyVesmo";
 import { HINT_SCRIPT, setAccessToken, setHint } from "@/lib/client";
 import { SessionProvider } from "@/lib/session";
 import { mockFetch } from "@/test/mockFetch";
@@ -77,21 +79,26 @@ describe("home", () => {
       "Virtual numbers for SMS verification",
       "Get a virtual number for any app",
       "How to receive SMS online",
+      "Verify any app. Keep your own number.",
+      "What people use Vesmo for",
       "Virtual numbers for popular apps",
       "Virtual phone numbers by country",
       "Top up once, spend on any app",
       "Questions about virtual SMS",
+      "Get your first virtual number",
     ];
     const at = order.map((h) => headings.indexOf(h));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     expect(screen.getByRole("link", { name: "Get a virtual number" })).toHaveAttribute("href", "#buy");
-    expect(screen.getByText("No code, no charge. Refunds are automatic.")).toBeInTheDocument();
+    const hero = screen.getByRole("region", { name: "Virtual numbers for SMS verification" });
+    expect(within(hero).getByText("No code, no charge. Refunds are automatic.")).toBeInTheDocument();
     for (const step of ["Choose the app and a country", "Use your virtual number", "Read the SMS code here"]) {
       expect(screen.getByRole("heading", { name: step })).toBeInTheDocument();
     }
-    expect(screen.getByRole("link", { name: /WhatsApp virtual number/ })).toHaveAttribute("href", "/virtual-number/whatsapp/");
-    expect(screen.getByRole("link", { name: /United Kingdom number/ })).toHaveAttribute("href", "/virtual-number/united-kingdom/");
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("link", { name: /WhatsApp virtual number/ })).toHaveAttribute("href", "/virtual-number/whatsapp/");
+    expect(within(main).getByRole("link", { name: /United Kingdom number/ })).toHaveAttribute("href", "/virtual-number/united-kingdom/");
     // A V price stays on one line in the phone lists.
     const apps = screen.getByRole("link", { name: /WhatsApp virtual number/ });
     expect(apps.textContent).toMatch(/from V\u00a0\d/);
@@ -108,6 +115,75 @@ describe("home", () => {
     expect(await within(whatsapp).findByText("≈ ₦594")).toBeInTheDocument();
     expect(await screen.findByText("₦3,000")).toBeInTheDocument();
     expect(m.calls.filter((c) => c.path === "/v1/packs")).toHaveLength(1);
+  });
+
+  it("why Vesmo: six benefits, with the catalog's own figures", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const why = screen.getByRole("region", { name: "Verify any app. Keep your own number." });
+    const titles = within(why).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    expect(titles).toEqual([
+      "Refunds are automatic",
+      "Your own number stays private",
+      "5 countries, 6 apps",
+      "Pay in your own money",
+      "One balance for every app",
+      "Works in your browser",
+    ]);
+    expect(within(why).getByText("No code before the timer ends? Your vCredits come back on their own.")).toBeInTheDocument();
+  });
+
+  it("what people use Vesmo for: four uses", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const uses = screen.getByRole("region", { name: "What people use Vesmo for" });
+    expect(within(uses).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "Sign up without your personal number",
+      "Run a second account",
+      "Test your own app's sign-up",
+      "Sell online privately",
+    ]);
+  });
+
+  it("a trust strip: Korapay, refunds, local prices and the support email", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const strip = screen.getByRole("region", { name: "Payments and support" });
+    for (const t of ["Payments by Korapay", "No code, no charge", "Prices in your currency"]) {
+      expect(within(strip).getByText(t)).toBeInTheDocument();
+    }
+    expect(within(strip).getByRole("link", { name: /support@techfamz\.com/ })).toHaveAttribute("href", "mailto:support@techfamz.com");
+  });
+
+  it("no Android section until the Play Store listing exists", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    expect(screen.queryByRole("heading", { name: "Vesmo on your phone" })).toBeNull();
+  });
+
+  it("ends with a call to action: create an account or see prices", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const cta = screen.getByRole("region", { name: "Get your first virtual number" });
+    expect(within(cta).getByRole("button", { name: "Create account" })).toBeInTheDocument();
+    expect(within(cta).getByRole("link", { name: "See prices" })).toHaveAttribute("href", "#prices");
+    expect(within(cta).getByText("No code, no charge. Refunds are automatic.")).toBeInTheDocument();
+  });
+
+  it("the footer has columns: Vesmo, Popular apps, Legal and Support", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const footer = screen.getByRole("contentinfo");
+    const vesmo = within(footer).getByRole("navigation", { name: "Vesmo" });
+    expect(within(vesmo).getByRole("link", { name: "Buy a number" })).toHaveAttribute("href", "/#buy");
+    expect(within(vesmo).getByRole("link", { name: "How it works" })).toHaveAttribute("href", "/#how");
+    expect(within(vesmo).getByRole("link", { name: "Prices" })).toHaveAttribute("href", "/#prices");
+    expect(within(vesmo).getByRole("link", { name: "Questions" })).toHaveAttribute("href", "/#questions");
+    const popular = within(footer).getByRole("navigation", { name: "Popular" });
+    expect(within(popular).getByRole("link", { name: "WhatsApp number" })).toHaveAttribute("href", "/virtual-number/whatsapp/");
+    expect(within(popular).getAllByRole("link").length).toBeLessThanOrEqual(4);
+    expect(within(footer).getByRole("navigation", { name: "Legal" })).toBeInTheDocument();
+    expect(within(footer).getByRole("navigation", { name: "Support" })).toBeInTheDocument();
   });
 
   it("the header offers How it works, Prices, Sign in and Create account", async () => {
@@ -200,5 +276,25 @@ describe("play button", () => {
     render(<PlayButton url="https://play.google.com/store/apps/details?id=com.techfamz.vesmo" />);
     expect(screen.getByRole("link", { name: /Get it on Google Play/ })).toHaveAttribute(
       "href", "https://play.google.com/store/apps/details?id=com.techfamz.vesmo");
+  });
+});
+
+describe("landing sections that depend on the Play Store listing", () => {
+  it("the Android section shows once the listing exists", () => {
+    render(<AndroidApp url="https://play.google.com/store/apps/details?id=com.techfamz.vesmo" />);
+    expect(screen.getByRole("heading", { name: "Vesmo on your phone" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Get it on Google Play/ })).toBeInTheDocument();
+    expect(screen.getByText("A notification when your code arrives")).toBeInTheDocument();
+  });
+
+  it("the Android section is empty without the listing", () => {
+    const { container } = render(<AndroidApp url={undefined} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("why Vesmo names Android only once the app is on Google Play", () => {
+    render(<WhyVesmo totals={{ countries: 152, apps: 1234, stock: 1 }} playUrl="https://play.google.com/x" />);
+    expect(screen.getByRole("heading", { name: "On the web and on Android" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "150+ countries, 1,200+ apps" })).toBeInTheDocument();
   });
 });
