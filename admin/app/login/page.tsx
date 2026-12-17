@@ -2,6 +2,7 @@
 
 import { Suspense, useState, type FormEvent } from "react";
 import VesmoMark from "@/components/VesmoMark";
+import { PasswordInput } from "@/components/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, ApiError, safeNext } from "@/lib/api";
 import { setSession } from "@/lib/session";
@@ -66,7 +67,7 @@ function LoginForm() {
             </label>
             <label className="block text-sm font-medium">
               Password
-              <input className="input mt-1" type="password" autoComplete="current-password" required value={password}
+              <PasswordInput className="input mt-1" autoComplete="current-password" required value={password}
                 onChange={(e) => setPassword(e.target.value)} />
             </label>
           </>

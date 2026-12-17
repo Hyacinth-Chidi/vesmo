@@ -14,7 +14,7 @@ import ConfirmAction from "@/components/ConfirmAction";
 import CurrenciesSection from "@/components/CurrenciesSection";
 import SettingsSection from "@/components/SettingsSection";
 import TwoStepSection from "@/components/TwoStepSection";
-import { Button, ErrorBanner, PageHeader } from "@/components/ui";
+import { Button, ErrorBanner, PageHeader, PasswordInput } from "@/components/ui";
 
 const SECRET_LABELS: Record<string, string> = {
   "fivesim-api-key": "5SIM API key",
@@ -124,7 +124,7 @@ function SecretRow({ item, onChange }: { item: SecretItem; onChange: () => void 
         <div className="mt-2 space-y-2">
           {isJSON
             ? <textarea rows={6} {...inputProps} placeholder="Paste the whole JSON key file" onChange={(e) => setValue(e.target.value)} />
-            : <input type="password" {...inputProps} onChange={(e) => setValue(e.target.value)} />}
+            : <PasswordInput {...inputProps} onChange={(e) => setValue(e.target.value)} />}
           <div className="flex gap-2">
             <Button variant="primary" busy={busy} disabled={!value.trim()} aria-label={`Save ${label}`} onClick={save}>Save</Button>
             <Button onClick={() => { setEditing(false); setValue(""); }}>Cancel</Button>

@@ -1,6 +1,7 @@
 "use client";
 
-import { cloneElement, useId, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { cloneElement, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { ApiError } from "@/lib/api";
 
 type Variant = "primary" | "secondary" | "danger";
@@ -42,6 +43,20 @@ const toneClass: Record<Tone, string> = {
   grey: "bg-[#1e1e1e] text-[var(--grey)] ring-[#2a2a2a]",
   blue: "bg-[#10213a] text-[var(--blue)] ring-[#1d3a5c]",
 };
+
+/** A password or secret input with an eye button that shows what was typed. */
+export function PasswordInput({ className = "", ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="relative block">
+      <input {...rest} type={shown ? "text" : "password"} className={`${className} pr-11`} />
+      <button type="button" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown((v) => !v)}
+        className="absolute inset-y-0 right-1 my-auto grid h-9 w-9 place-items-center rounded-lg text-[var(--muted)] hover:text-[var(--text)]">
+        {shown ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+      </button>
+    </span>
+  );
+}
 
 export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   return <span data-tone={tone} className={`inline-block rounded-full px-2 py-0.5 text-xs font-medium ring-1 ${toneClass[tone]}`}>{children}</span>;

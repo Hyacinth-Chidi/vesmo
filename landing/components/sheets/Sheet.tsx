@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 
 /** The panel every sign-in sheet sits in: slides up on phones, centred on desktop. */
 export function Sheet({ title, intro, onClose, children }: { title: string; intro?: ReactNode; onClose: () => void; children: ReactNode }) {
@@ -49,23 +49,58 @@ type FieldProps = {
 
 export function Field({ label, value, onChange, type = "text", autoComplete, hint, inputMode, maxLength, autoFocus }: FieldProps) {
   const id = useId();
+  const [shown, setShown] = useState(false);
+  const secret = type === "password";
+  const input = (
+    <input
+      id={id}
+      type={secret && shown ? "text" : type}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      autoComplete={autoComplete}
+      inputMode={inputMode}
+      maxLength={maxLength}
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      autoFocus={autoFocus}
+      required
+    />
+  );
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        maxLength={maxLength}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        autoFocus={autoFocus}
-        required
-      />
+      {secret ? (
+        <div className="field-pw">
+          {input}
+          <button type="button" className="field-eye" aria-label={shown ? "Hide password" : "Show password"} onClick={() => setShown((v) => !v)}>
+            <EyeIcon off={shown} />
+          </button>
+        </div>
+      ) : (
+        input
+      )}
       {hint && <small id={`${id}-hint`}>{hint}</small>}
     </div>
+  );
+}
+
+/** An open eye (show the password) or a struck-through one (hide it). */
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {off ? (
+        <>
+          <path d="M10.7 5.1A10.7 10.7 0 0 1 21.9 11.7a1 1 0 0 1 0 .7 10.7 10.7 0 0 1-1.4 2.5" />
+          <path d="M14.1 14.2a3 3 0 0 1-4.2-4.2" />
+          <path d="M17.5 17.5A10.8 10.8 0 0 1 2.1 12.3a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 4.4-5.1" />
+          <path d="M2 2l20 20" />
+        </>
+      ) : (
+        <>
+          <path d="M2.1 12.3a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 19.8 0 1 1 0 0 1 0 .7 10.8 10.8 0 0 1-19.8 0" />
+          <circle cx="12" cy="12" r="3" />
+        </>
+      )}
+    </svg>
   );
 }
 
