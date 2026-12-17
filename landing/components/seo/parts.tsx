@@ -5,7 +5,7 @@ import CountryFlag from "@/components/CountryFlag";
 import SiteFooter from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { BuyPanel } from "@/components/shop/BuyPanel";
-import { digits } from "@/lib/api";
+import { vc } from "@/lib/api";
 import type { AppPage, CountryPage, FrameBuild } from "@/lib/catalog";
 import { faqLd } from "@/lib/seo";
 import { Breadcrumbs } from "./Breadcrumbs";
@@ -97,7 +97,7 @@ export function AlsoPopular({ pages }: { pages: (AppPage | CountryPage)[] }) {
               {p.kind === "app" ? <AppLogo slug={p.apiSlug} name={p.name} size={30} /> : <CountryFlag iso={p.iso} size={26} />}
               <span className="nm">
                 {p.name} virtual number
-                <small>from V {digits(p.from)}</small>
+                <small>from {vc(p.from)}</small>
               </span>
             </Link>
           </li>

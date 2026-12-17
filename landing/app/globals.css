@@ -366,7 +366,7 @@ button.pill:disabled, button.ghost:disabled { opacity: .5; cursor: default; }
 .nv-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; }
 .nv-row.focus { background: var(--raised); }
 .nv-row .nm { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 550; }
-.nv-row .sub { display: block; margin-top: 1px; font-size: 12px; color: var(--muted); font-weight: 450; }
+.nv-row .sub { display: block; margin: 1px 0 0; line-height: 1.4; font-size: 12px; color: var(--muted); font-weight: 450; }
 .nv-code { font-size: 16px; letter-spacing: 2px; }
 .nv-none { font-size: 13px; color: var(--muted); }
 .nv-tag { margin-left: 14px; padding: 3px 10px; border-radius: 10px; font-size: 12px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
@@ -380,7 +380,7 @@ button.pill:disabled, button.ghost:disabled { opacity: .5; cursor: default; }
 .wv-sec h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
 .wv-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .wv-cur { color: var(--muted); font-size: 13.5px; }
-.wv-packs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
+.wv-packs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
 .wv-pack { position: relative; display: grid; gap: 6px; align-content: start; padding: 18px 16px; border-radius: 20px; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: box-shadow .2s ease, background-color .2s ease; }
 .wv-pack:hover { background: var(--panel); }
 .wv-pack.on { background: var(--raised); box-shadow: inset 0 0 0 2px #e8e8e8; }
@@ -390,7 +390,7 @@ button.pill:disabled, button.ghost:disabled { opacity: .5; cursor: default; }
 .wv-price { font-size: 16px; color: #cfcfcf; }
 .wv-sk { height: 92px; border-radius: 20px; }
 .wv-paybar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
-.wv-pay { height: 48px; padding: 0 28px; border-radius: 24px; font-size: 15.5px; }
+.wv-pay { height: 48px; padding: 0 28px; border-radius: 24px; font-size: 15.5px; justify-content: center; }
 .wv-pay[disabled] { opacity: .6; cursor: progress; }
 .wv-paybar p { margin: 0; color: var(--muted); font-size: 13.5px; }
 .wv-msg { display: grid; gap: 10px; justify-items: start; }
@@ -401,13 +401,13 @@ button.pill:disabled, button.ghost:disabled { opacity: .5; cursor: default; }
 .wv-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .wv-row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; }
 .wv-row .nm { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 550; }
-.wv-row .sub { display: block; margin-top: 1px; font-size: 12px; color: var(--muted); font-weight: 450; }
+.wv-row .sub { display: block; margin: 1px 0 0; line-height: 1.4; font-size: 12px; color: var(--muted); font-weight: 450; }
 .wv-amt { font-size: 15px; font-weight: 650; color: var(--muted); white-space: nowrap; }
 .wv-amt.in { color: var(--text); }
 @media (max-width: 899px) {
   .wv { gap: 28px; }
   .wv-num { font-size: 38px; }
-  .wv-packs { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .wv-packs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wv-pay { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .wv-pack { transition: none; } }
@@ -422,7 +422,7 @@ button.pill:disabled, button.ghost:disabled { opacity: .5; cursor: default; }
 .sv-row:hover { background: var(--panel); }
 .sv-row.on { background: var(--raised); }
 .sv-row .nm { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; }
-.sv-row .sub { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); font-weight: 450; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-row .sub { display: block; margin: 2px 0 0; line-height: 1.4; font-size: 12.5px; color: var(--muted); font-weight: 450; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sv-meta { display: grid; justify-items: end; gap: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .sv-meta small { font-size: 11.5px; }
 .sv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }

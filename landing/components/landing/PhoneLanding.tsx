@@ -1,7 +1,7 @@
 import Link from "next/link";
 import AppLogo from "@/components/AppLogo";
 import CountryFlag from "@/components/CountryFlag";
-import { digits } from "@/lib/api";
+import { digits, vc } from "@/lib/api";
 import type { AppPage, CountryPage } from "@/lib/catalog";
 
 /** "Virtual numbers for popular apps": links to each app's page, with live "from" prices as of the build. */
@@ -17,7 +17,7 @@ export function AppLinks({ apps }: { apps: AppPage[] }) {
               <span className="nm">
                 {a.name} virtual number
                 <small>
-                  from V {digits(a.from)} in {digits(a.countries.length)} {a.countries.length === 1 ? "country" : "countries"}
+                  from {vc(a.from)} in {digits(a.countries.length)} {a.countries.length === 1 ? "country" : "countries"}
                 </small>
               </span>
             </Link>
@@ -40,7 +40,7 @@ export function CountryLinks({ countries }: { countries: CountryPage[] }) {
               <CountryFlag iso={c.iso} size={28} />
               <span className="nm">
                 {c.name} number
-                <small>from V {digits(c.from)}</small>
+                <small>from {vc(c.from)}</small>
               </span>
             </Link>
           </li>

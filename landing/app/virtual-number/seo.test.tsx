@@ -5,6 +5,9 @@ import Page, { dynamicParams, generateMetadata, generateStaticParams } from "./[
 import sitemap from "../sitemap";
 import robots from "../robots";
 import Home from "../page";
+import { metadata as privacyMeta } from "../privacy/page";
+import { metadata as termsMeta } from "../terms/page";
+import { metadata as deleteMeta } from "../delete-account/page";
 import { APP_CONTENT } from "@/content/apps";
 import { siteIndex } from "@/lib/catalog";
 import { SHORT_NAMES } from "@/lib/seo";
@@ -106,6 +109,14 @@ describe("app and country pages", () => {
     expect(SHORT_NAMES["United Kingdom"]).toBe("UK");
   });
 
+  it("a V price never breaks across lines in page text", async () => {
+    await renderPage("united-kingdom");
+    // Raw textContent: jest-dom's text matchers turn non-breaking spaces into plain ones.
+    expect(screen.getByRole("main").textContent).toMatch(/on Vesmo, from V\u00a0175\./);
+    const also = screen.getByRole("navigation", { name: "Also popular" });
+    expect(within(also).getAllByText(/^from V\u00a0\d/, { normalizer: (t) => t })).not.toHaveLength(0);
+  });
+
   it("metadata has the title pattern and a canonical with a trailing slash", async () => {
     const app = await generateMetadata(params("whatsapp"));
     expect(app.title).toEqual({ absolute: "WhatsApp virtual number for SMS verification | Vesmo" });
@@ -145,12 +156,8 @@ describe("app and country pages", () => {
     expect(blocks.find((b) => b["@type"] === "Organization")).toMatchObject({ name: "Vesmo", url: "https://vesmo.techfamz.com/" });
   });
 
-  it("the legal pages have a canonical address", async () => {
-    const pages = {
-      "/privacy/": (await import("../privacy/page")).metadata,
-      "/terms/": (await import("../terms/page")).metadata,
-      "/delete-account/": (await import("../delete-account/page")).metadata,
-    };
+  it("the legal pages have a canonical address", () => {
+    const pages = { "/privacy/": privacyMeta, "/terms/": termsMeta, "/delete-account/": deleteMeta };
     for (const [path, meta] of Object.entries(pages)) expect(meta.alternates?.canonical, path).toBe(path);
   });
 
@@ -172,10 +179,12 @@ describe("app and country pages", () => {
   });
 
   it("no page text promises delivery times", async () => {
+    const home = renderToStaticMarkup(<SessionProvider>{await Home()}</SessionProvider>);
+    expect(home, "home").not.toMatch(/within a minute|seconds to receive|in seconds|instantly/i);
     const index = await siteIndex();
     for (const p of [...index.apps, ...index.countries]) {
       const html = renderToStaticMarkup(<SessionProvider>{await Page(params(p.slug))}</SessionProvider>);
-      expect(html, p.slug).not.toMatch(/within a minute|seconds to receive/i);
+      expect(html, p.slug).not.toMatch(/within a minute|seconds to receive|in seconds|instantly/i);
     }
     for (const c of Object.values(APP_CONTENT)) {
       const text = [...c.intro, ...c.faq.flatMap((f) => [f.q, f.a])].join(" ");

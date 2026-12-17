@@ -45,7 +45,7 @@ describe("home", () => {
     await renderHome();
     // The fixture has 5 countries, 6 apps and 2,356,089 numbers in stock.
     expect(screen.getByText(
-      "Receive SMS online with a virtual phone number from 5 countries. Verify WhatsApp, Telegram, Google and 3 other apps in seconds.",
+      "Receive SMS online with a virtual phone number from 5 countries. Verify WhatsApp, Telegram, Google and 3 other apps without giving out your own number.",
     )).toBeInTheDocument();
     const figs = screen.getByRole("list", { name: "Vesmo in numbers" });
     expect(within(figs).getByText("5")).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe("home", () => {
   it("rounds the lead and figures down for a full catalog", () => {
     const totals = { countries: 152, apps: 1234, stock: 2_412_000 };
     expect(homeLead(totals)).toBe(
-      "Receive SMS online with a virtual phone number from 150+ countries. Verify WhatsApp, Telegram, Google and 1,200 other apps in seconds.",
+      "Receive SMS online with a virtual phone number from 150+ countries. Verify WhatsApp, Telegram, Google and 1,200 other apps without giving out your own number.",
     );
     expect(homeFigures(totals)).toEqual([
       { value: "150+", label: "countries" },
@@ -92,6 +92,11 @@ describe("home", () => {
     }
     expect(screen.getByRole("link", { name: /WhatsApp virtual number/ })).toHaveAttribute("href", "/virtual-number/whatsapp/");
     expect(screen.getByRole("link", { name: /United Kingdom number/ })).toHaveAttribute("href", "/virtual-number/united-kingdom/");
+    // A V price stays on one line in the phone lists.
+    const apps = screen.getByRole("link", { name: /WhatsApp virtual number/ });
+    expect(apps.textContent).toMatch(/from V\u00a0\d/);
+    const uk = screen.getByRole("link", { name: /United Kingdom number/ });
+    expect(uk.textContent).toMatch(/from V\u00a0\d/);
   });
 
   it("the header offers How it works, Prices, Sign in and Create account", async () => {

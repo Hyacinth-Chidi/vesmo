@@ -16,7 +16,7 @@ export function homeLead(t: Totals): string {
     others >= 1
       ? `WhatsApp, Telegram, Google and ${others >= 100 ? en.format(Math.floor(others / 100) * 100) : en.format(others)} other apps`
       : "WhatsApp, Telegram and Google";
-  return `Receive SMS online with a virtual phone number from ${countries} countries. Verify ${apps} in seconds.`;
+  return `Receive SMS online with a virtual phone number from ${countries} countries. Verify ${apps} without giving out your own number.`;
 }
 
 /** The three figures under the lead. No delivery times: Vesmo doesn't measure them yet. */

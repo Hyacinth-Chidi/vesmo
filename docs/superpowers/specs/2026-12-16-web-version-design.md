@@ -1,6 +1,6 @@
 # Vesmo on the web: design
 
-Date: 2026-12-16. Status: draft for the owner's approval.
+Date: 2026-12-16. Status: approved by the owner on 2026-12-16; built on branch web-version (2026-12-17).
 
 ## Why
 

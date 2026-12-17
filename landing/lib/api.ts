@@ -55,3 +55,5 @@ export async function searchServices(q: string): Promise<Service[] | null> {
 const group = new Intl.NumberFormat("en-NG");
 /** 1240 → "1,240". */
 export const digits = (n: number) => group.format(n);
+/** A vCredit amount for running text: "V" and the number never wrap apart. */
+export const vc = (n: number) => `V\u00a0${digits(n)}`;
