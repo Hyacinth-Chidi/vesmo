@@ -118,11 +118,44 @@ func TestRegisterLoginRefresh(t *testing.T) {
 	if t2.RefreshToken == tok.RefreshToken || t2.RefreshToken == "" {
 		t.Fatal("refresh token not rotated")
 	}
+	// A rotated token used again after the grace window looks like theft:
+	// every session ends, the new one included.
+	*e.now = e.now.Add(reuseGrace + time.Second)
 	if _, err := e.svc.Refresh(ctx, tok.RefreshToken); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("reuse err = %v", err)
 	}
 	if _, err := e.svc.Refresh(ctx, t2.RefreshToken); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("new token after reuse err = %v", err)
+	}
+}
+
+// A renewal whose answer never arrived, or two renewals racing, presents the
+// old token again within seconds. That request fails, but the session that
+// did rotate keeps working, so one lost answer can't sign out every device.
+func TestReuseRightAfterRotationKeepsTheNewSession(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	tok, err := e.svc.Register(ctx, "a@x.com", "password1", "", ClientWeb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := e.svc.Login(ctx, "a@x.com", "password1", ClientApp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t2, err := e.svc.Refresh(ctx, tok.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*e.now = e.now.Add(reuseGrace - time.Second)
+	if _, err := e.svc.Refresh(ctx, tok.RefreshToken); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("reuse inside the grace window: err = %v, want ErrInvalidToken", err)
+	}
+	if _, err := e.svc.Refresh(ctx, t2.RefreshToken); err != nil {
+		t.Fatalf("the rotated session was ended: %v", err)
+	}
+	if _, err := e.svc.Refresh(ctx, other.RefreshToken); err != nil {
+		t.Fatalf("another device was signed out: %v", err)
 	}
 }
 
@@ -511,27 +544,34 @@ func TestConcurrentRefreshOnlyOneWins(t *testing.T) {
 	tok, _ := e.svc.Register(ctx, "a@x.com", "password1", "", ClientApp)
 	var wg sync.WaitGroup
 	errs := make([]error, 2)
+	got := make([]Tokens, 2)
 	start := make(chan struct{})
 	for i := range errs {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			<-start
-			_, errs[i] = e.svc.Refresh(ctx, tok.RefreshToken)
+			got[i], errs[i] = e.svc.Refresh(ctx, tok.RefreshToken)
 		}()
 	}
 	close(start)
 	wg.Wait()
 	ok := 0
-	for _, err := range errs {
+	var winner Tokens
+	for i, err := range errs {
 		if err == nil {
 			ok++
+			winner = got[i]
 		} else if !errors.Is(err, ErrInvalidToken) {
 			t.Fatalf("unexpected err %v", err)
 		}
 	}
 	if ok != 1 {
 		t.Fatalf("successes = %d, errs = %v", ok, errs)
+	}
+	// The loser must not end the winner's session.
+	if _, err := e.svc.Refresh(ctx, winner.RefreshToken); err != nil {
+		t.Fatalf("winner's session was ended by the losing refresh: %v", err)
 	}
 }
 

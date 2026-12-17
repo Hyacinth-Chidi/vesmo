@@ -18,6 +18,11 @@ import (
 
 const (
 	accessTTL = 15 * time.Minute
+
+	// reuseGrace is how soon after a rotation the old refresh token may turn
+	// up again without counting as theft: a renewal whose answer was lost,
+	// or two renewals racing. That request still fails; nothing else ends.
+	reuseGrace = 30 * time.Second
 )
 
 // Client is who holds a refresh token: the app or the website.
@@ -156,8 +161,10 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Tokens, err
 		if revoked != nil {
 			// A token that was already rotated is being replayed: likely
 			// theft, so revoke every session (committed despite the error).
-			// A token revoked by logout or a password reset is just dead.
-			if replacedBy != nil {
+			// Within reuseGrace of the rotation it's far more likely a lost
+			// answer or a race, so only this request fails. A token revoked
+			// by logout or a password reset is just dead.
+			if replacedBy != nil && s.Now().Sub(*revoked) >= reuseGrace {
 				if err := s.revokeAll(ctx, tx, userID); err != nil {
 					return err
 				}
