@@ -7,6 +7,14 @@ afterEach(() => {
 });
 
 describe("toasts", () => {
+  it("a toast doesn't outlive the page that showed it", () => {
+    const first = render(<ToastHost />);
+    act(() => toast("Code copied", "success"));
+    first.unmount();
+    render(<ToastHost />);
+    expect(screen.getByRole("status")).toHaveTextContent(/^$/);
+  });
+
   it("a new toast replaces the old one; success shows the black-and-white tick", () => {
     render(<ToastHost />);
     act(() => toast("Something went wrong.", "error"));

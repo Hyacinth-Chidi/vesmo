@@ -52,6 +52,14 @@ export function ToastHost() {
   const t = useSyncExternalStore(subscribe, () => current, () => null);
   const startY = useRef<number | null>(null);
 
+  // A toast belongs to the page that showed it: when the host goes, so does it.
+  useEffect(
+    () => () => {
+      current = null;
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!t) return;
     const h = setTimeout(() => dismiss(t.id), 3000);

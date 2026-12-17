@@ -43,3 +43,21 @@ export function formatMinor(minor: number, c: MoneyStyle): string {
   const spaced = [...c.symbol].length > 1 || /[A-Za-z]/.test(c.symbol);
   return `${minor < 0 ? "-" : ""}${c.symbol}${spaced ? " " : ""}${num}`;
 }
+
+/** How each currency Vesmo collects is written; matches the backend's currencies table. */
+export const CURRENCIES: Record<string, MoneyStyle> = {
+  NGN: { symbol: "₦", digits: 2 },
+  KES: { symbol: "KSh", digits: 2 },
+  GHS: { symbol: "GH₵", digits: 2 },
+  ZAR: { symbol: "R", digits: 2 },
+  XOF: { symbol: "CFA", digits: 0 },
+  XAF: { symbol: "FCFA", digits: 0 },
+  EGP: { symbol: "E£", digits: 2 },
+  TZS: { symbol: "TSh", digits: 2 },
+  USD: { symbol: "$", digits: 2 },
+};
+
+/** An amount paid in a currency given by its code: (68000, "KES") → "KSh 680". */
+export function formatPaid(minor: number, code: string): string {
+  return formatMinor(minor, CURRENCIES[code] ?? { symbol: code, digits: 2 });
+}
