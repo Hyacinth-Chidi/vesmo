@@ -987,3 +987,110 @@ The owner sees these in the hand-off.
   - Expected: all green.
 - [ ] **Step 5: Commit**
   - `git commit -m "landing: match the approved mockups"`
+
+---
+
+## Build record (added after the build, 2026-12-17)
+
+Every decision made while building this plan, in the order it was made, each with what it costs if wrong. The final review was a self-review by the builder, because the owner asked for no subagents.
+
+### Decisions made during the build
+
+- Korapay checkout switched from redirect to Checkout Standard pop-up — owner's request 2026-12-16 (expected a dialog) — cost if wrong: Task 4/12 rework back to redirect
+- **Task 2:** App sign-in tab blurb now mentions the website — the tab now holds the website's Google ID — cost if wrong: wording only
+- **Task 3:** cookie Max-Age is the session length (Client.RefreshTTL), not time-until-expiry — every renewal restarts the window, and time-until gave 2591999 — cost if wrong: cookie outlives the token by under a second
+- **Task 4:** a pop-up start with no public key also raises the 'payments-unconfigured' alert — same pattern as the missing API URL and secret key — cost if wrong: one extra alert email a day at most
+- **Task 5:** the web-config and export handlers live in web_config.go (no change to catalog.go) — keeps website-only endpoints together — cost if wrong: file placement only
+- **Task 5:** Audiences propagates a failure reading the web client ID (Google sign-in then answers unavailable) rather than ignoring it — a database error shouldn't silently drop the website's audience — cost if wrong: Google sign-in unavailable during a DB outage, which would fail anyway
+- **Task 6:** VESMO_CATALOG_FILE in vitest.setup resolves from process.cwd() — import.meta.url is not a file: URL under jsdom — cost if wrong: tests must run from landing/ (npm test does)
+- **Task 6:** apps or countries with no listing in the export get no page and don't count in totals — matches the spec's 'nothing in stock, no page' — cost if wrong: none
+- **Task 7:** added logout() and NETWORK_MESSAGE to lib/client.ts (signOut uses logout; it must not trigger a refresh on 401) — cost if wrong: none, additive
+- **Task 7:** a network failure on the mount refresh shows signed out but keeps the hint, so the next visit retries — not specified; clearing it would sign people out whenever they're offline — cost if wrong: an offline visitor briefly sees signed-out buttons
+- **Task 7:** <html suppressHydrationWarning> — the head script sets data-session before hydration on purpose — cost if wrong: none (only silences the html element's own attribute warning)
+- **Task 8:** SheetHost reads ?sheet through useSyncExternalStore over location (popstate + an event fired by openSheet/closeSheet), not useSearchParams — same behaviour, needs no Suspense, testable without mocking the router; Next's router stays in sync because replaceState keeps history.state — cost if wrong: a sheet opened by a Next <Link> href with ?sheet wouldn't show until the next event
+- **Task 8:** added publicPost and messageOf to lib/client.ts — sign-in endpoints must not trigger a refresh on 401 (that's a wrong password, not an expired session) — cost if wrong: none
+- **Task 8:** next= is followed only for same-site paths (/…, not //… or /\…), via router.push — prevents an open redirect from a crafted link — cost if wrong: none
+- **Task 8:** VerifyEmailSheet sends signed-out visitors to the sign-in sheet; extra copy not in the brief: 'Email verified.' toast, 'We sent a new code.' toast, 'Back to sign in' and 'Use a different email' links — cost if wrong: wording only
+- **Task 9:** flags come from the flag-icons package (7.8.0, MIT, exact pin), copied into public/flags by a predev/prebuild script and git-ignored — the design calls for bundled round flags and the app already uses this set; no network fetch at runtime — cost if wrong: one devDependency and a copy step to remove.
+- **Task 9:** useBuy takes an optional onPriceChange(buy) so the panel can show the new price on the row after a price_changed answer — the plan only said "toast the new price"; showing it on the row keeps "Tap Buy again" honest — cost if wrong: none.
+- **Task 9:** a 401 during a buy holds the pending buy and opens sign-in instead of only toasting — a session that expired mid-visit should not lose the purchase — cost if wrong: none.
+- **Task 9:** pressing Buy while the session is still loading holds the buy and resumes once the session settles (signed in → buy; signed out → sign-in sheet) — avoids a sign-in sheet flashing for a signed-in customer on a fresh page — cost if wrong: a short wait before the buy goes through.
+- **Task 10:** the Order type uses the backend's SMS fields (sender, text, code, received_at), not the brief's {code, text, at} — smsJSON in backend/internal/httpapi/orders.go is the contract — cost if wrong: none.
+- **Task 10:** order statuses are upper case (CREATED, ACTIVE, COMPLETED, REFUNDED, FAILED); polling runs while ACTIVE or CREATED; FAILED shows as "Refunded" because markFailed refunds it — the brief's lower-case "active" would never match — cost if wrong: none.
+- **Task 10:** "Code didn't work" opens a new support conversation linked to the number (/support/?new=1&order=<id>), as the app's "Report a problem" does, instead of POST /problem — the backend only accepts /problem on COMPLETED orders, and a number showing its code is still ACTIVE. Task 13 must read ?new=1&order= — cost if wrong: one extra step for the customer.
+- **Task 10:** AppFrame's build is FrameBuild {popular, countries, names} from frameBuildFrom/frameBuild in lib/catalog.ts; popular is up to 12 ranked apps; names maps every app's API slug to its display name (orders carry slugs only), with the app's prettyName fallback — cost if wrong: ~30 KB of names per signed-in page.
+- **Task 10:** SessionProvider, SheetHost and ToastHost are mounted in the root layout now, not in Task 11 — /numbers/ is the first page that needs them — cost if wrong: none; Task 11 skips that step.
+- **Task 10:** usePolledOrder(id, initial?) also returns replace(order) — the card shows an action's answer at once and the first poll waits one interval when the list already gave the order — cost if wrong: none.
+- **Task 10:** "Cancel and refund" and "Number already used" ask an inline confirm first ("Yes, cancel" / "Yes, refund me" / "Keep it"), as the app does — cost if wrong: one extra click.
+- **Task 10:** Sign out from the avatar menu goes home with the toast "You're signed out." and no sign-in sheet; a session that ends by itself still opens the sheet — cost if wrong: none.
+- **Task 10:** Earlier shows the first page GET /v1/orders returns, with no "Show more" — the list answer carries no cursor to page with — cost if wrong: very old numbers aren't listed on the web.
+- **Task 10:** while signed out, the frame shows "Sign in to see this page." with a Sign in button behind the sheet, so closing the sheet doesn't leave a bare skeleton — cost if wrong: none.
+- **Task 11:** the homepage is one tree that CSS arranges two ways (desktop grid: panel left, hero and packs right; phones: a scrolling landing page in the design's order) — two trees would mean two H1s and every heading twice, which the "one H1" test and the SEO rules forbid. DeskHero is the shared hero (desk-only and phone-only pieces inside it); PhoneLanding holds AppLinks and CountryLinks; HomeShell swaps in the app frame for customers; SheetButton opens a sheet from server-rendered markup — cost if wrong: none.
+- **Task 11:** the lead and figures stay exact below 10 countries or 100 apps, and drop "and N other apps" when there are none — the brief's formula prints "0+ countries" for a young catalog; with today's live catalog the output is exactly the brief's — cost if wrong: none.
+- **Task 11:** figures read "150+" countries, "1,200+" apps and websites, and compact stock ("2.4M") — cost if wrong: wording only.
+- **Task 11:** homepage description "Receive SMS online with a virtual phone number. Verify WhatsApp, Telegram, Google and other apps, pay in your own currency, and get your vCredits back if no code comes." — the brief named no wording — cost if wrong: wording only.
+- **Task 11:** on phones "Get a virtual number" scrolls to the buy panel (#buy) and Create account sits in the header's menu; on desktop the hero shows Create account (and the Play button once its URL is set) — follows the two approved mockups — cost if wrong: none.
+- **Task 11:** the packs show "Prices in {currency name}" (Intl.DisplayNames, e.g. "Nigerian Naira") — cost if wrong: wording only.
+- **Task 11:** the landing lists 12 app links (popular first) and the 24 countries with the most stock — cost if wrong: a different set of links.
+- **Task 11:** step 3 says "If no code comes before the number expires, your vCredits come back" instead of the mockup's "No code in 20 minutes…" — the design forbids delivery-time claims Vesmo doesn't measure — cost if wrong: none.
+- **Task 11:** the FAQ gains "What is a virtual phone number?", "Can I use a virtual number for WhatsApp?" (says some apps sometimes block virtual numbers) and "What if the SMS code never arrives?", keeps the old answers rewritten with the keywords, and ends with the support address — cost if wrong: wording only.
+- **Task 11:** the old hero and section styles are removed (their .code and .from rules leaked into the new SIM card and buy panel) and .wrap widens from 1180 to 1320 px site-wide so header, content and footer line up — cost if wrong: legal pages are slightly wider (their text column keeps its 680 px limit).
+- **Task 11:** AppLogo and CountryFlag check on mount whether their image already failed before React loaded, and show the letter tile — server-rendered lists otherwise showed the browser's broken-image icon (seen in the screenshots) — cost if wrong: none.
+- **Task 11:** the order type and formatting moved to lib/orderFormat.ts (lib/orders.ts re-exports them) so the server-rendered hero can use SimCard; SimCard gained caption and status props — cost if wrong: none.
+- **Task 12:** Korapay's script is https://korablobstorage.blob.core.windows.net/modal-bucket/korapay-collections.min.js and `amount` is in whole units (docs charge ₦22,000 as 22000; the backend's hosted checkout converts the same way), so the pop-up gets amount_minor / 10^digits — checked on developers.korapay.com/docs/checkout-standard (Context7 has no Korapay entry) — cost if wrong: a wrong charge amount, which the server's amount check would catch.
+- **Task 12:** a failed card only counts when the pop-up closes, because the customer can try again inside Korapay's pop-up; a success settles at once — cost if wrong: the failure toast waits until the pop-up closes.
+- **Task 12:** Korapay's onPending (a bank transfer it is still waiting on) takes the success path, so the server check answers "still processing" — the brief's three outcomes have no pending — cost if wrong: none.
+- **Task 12:** if Korapay's script can't load, the wallet toasts "Couldn't open Korapay's checkout. Check your connection and try again." and the next Pay tries the script again — cost if wrong: wording only.
+- **Task 12:** "worth about" is rounded down to whole units (₦7,500, not ₦7,500.40) — cost if wrong: precision only.
+- **Task 12:** the pack with a badge starts selected (the mockup's "Best value"), else the first — cost if wrong: one extra click.
+- **Task 12:** refund reasons come from the order, because the backend stores no reason for automatic refunds: a code arrived → "Refund, code didn't work", none → "Refund, no code came" (a cancelled number also reads "no code came"); history names come from GET /v1/orders — cost if wrong: a cancel isn't told apart from an expiry.
+- **Task 12:** the history leaves out the mockup's "Download statement" — neither the design nor the brief describes one — cost if wrong: a later small addition.
+- **Task 12:** a 401 during Pay shows no toast (the frame already opens sign-in), and currency_unavailable reloads the packs and toasts the server's message — cost if wrong: none.
+- **Task 12:** ToastHost clears the showing toast when it unmounts (test "a toast doesn't outlive the page that showed it") — a toast left from one test was found by the next; a toast with no host to show it shouldn't reappear later either — cost if wrong: none.
+- **Task 12:** added CURRENCIES and formatPaid to lib/currency.ts, matching the backend's currencies table, so history shows each top-up in the currency it was paid in — cost if wrong: a new currency needs adding there too.
+- **Task 13:** /support/ and /account/ both sit under the Account tab on phones — the design reaches Support from Account — cost if wrong: one prop.
+- **Task 13:** support uses the app's words: topics "A number or code", "Payment or vCredits", "My account", "Something else"; statuses open "Waiting for us", answered "Replied", closed "Closed"; messages from author "support" are Vesmo's dark bubbles — cost if wrong: wording only.
+- **Task 13:** ?id= opens a conversation and ?new=1&order= the new-message form; each move is pushed to history so the phone's Back returns to the list — cost if wrong: none.
+- **Task 13:** opening a conversation refreshes the list and the profile so its unread mark and the menu badge clear — cost if wrong: one extra request.
+- **Task 13:** the linked-number list shows the 20 most recent orders; an ?order= not among them shows as "This number" — cost if wrong: an older number can't be picked by name.
+- **Task 13:** delete sends the typed value as both password and email, because accounts made with Google have no password and the backend confirms those with the email; the field's hint says so — cost if wrong: none (the server still checks).
+- **Task 13:** a 409 active_orders on delete shows the server's message and a "See my numbers" link, as the app does — cost if wrong: none.
+- **Task 13:** unverified accounts show a "Verify your email" button (opens the code sheet) where the tick would be — cost if wrong: none.
+- **Task 13:** AppFrame provides useLeave(message) used by the avatar menu, the Sign out row and delete ("Your account is deleted."), so leaving never triggers the lapsed-session sign-in sheet — cost if wrong: none.
+- **Task 13:** the reset-password sheet starts with the signed-in email filled in — cost if wrong: none.
+- **Task 13:** the country toast names the currency the server really prices in (from GET /v1/packs), so a currency that's switched off reads "Prices now in US Dollar"; no currency → "Top-ups aren't available in that country yet."; a failed read → "Country for prices saved." — cost if wrong: wording only.
+- **Task 13:** Terms and Privacy are separate rows (the brief) rather than the mockup's single "Terms and privacy" — cost if wrong: one row.
+- **Task 13:** currencyName moved to lib/currency.ts and is shared by the homepage packs, the wallet and the account — cost if wrong: none.
+- **Task 14:** the landing header's links point at "/#how", "/#prices", "/#questions" (Next Link) so they work from every landing page, and a signed-in customer sees one "My numbers" link to "/" instead of Sign in and Create account — cost if wrong: none.
+- **Task 14:** BuyPanel's open prop gains an optional name, so the panel opens on apps that aren't in the popular list (e.g. Airbnb) with their real name — cost if wrong: none.
+- **Task 14:** "Cheapest countries for {App}" and "Apps that work with {Short} numbers" (Buy pills) are phone-only; desktop uses the buy panel's live list beside them, and the built HTML holds both for search engines — cost if wrong: desktop shows one list instead of two.
+- **Task 14:** phone lists show 6 countries / 12 apps, then a "See all N" button — cost if wrong: none.
+- **Task 14:** country pages show the country code, the cheapest price and numbers in stock as their figures, have no steps section (the brief names none), and use a four-question template FAQ — cost if wrong: copy only.
+- **Task 14:** "Also popular" lists other apps in index order (popular first) on app pages and other countries by stock on country pages — cost if wrong: none.
+- **Task 14:** the build check caught the Privacy, Terms and Delete account pages with no <h1> or canonical in their HTML (their text loads in the browser); each now shows a fixed headline from the first paint that the saved title replaces, and has a canonical address — cost if wrong: none.
+- **Task 14:** JSON-LD escapes "<" as \u003c so data can never close its script tag; checkBuild also reports sitemap entries with no page and a missing sitemap — cost if wrong: none.
+- **Task 14:** APP_CONTENT covers whatsapp, telegram, google, facebook, instagram, tiktok, openai, twitter, discord, microsoft, amazon, snapchat, linkedin, uber, paypal, viber, wechat, tinder, apple, signal — drafted for owner review; no delivery-time or "instant" claims, says when an app sometimes refuses virtual numbers, and warns that numbers are one-time — cost if wrong: copy edits.
+- **Task 15:** the website's /v1/ block is `location ^~ /v1/` (not plain `location /v1/`) so no regex location (e.g. \.html$) can ever take an API path — cost if wrong: none.
+- **Task 15:** Korapay's script needs more than script-src and frame-src: read from the script itself, it calls api.korapay.com from the page (connect-src), loads a font and an icon from korablobstorage (font-src, img-src), and frames checkout.korapay.com, or test-checkout.korapay.com with test keys; all are in the CSP and recorded in lib/korapay.ts — cost if wrong: a blocked pop-up, which the screenshot/real-payment test would show.
+- **Task 15:** the signed-in pages' no-store location repeats every security header (nginx drops server headers in a location with its own add_header) and sits before the .html location, because nginx uses the first matching regex and /wallet/ is served as /wallet/index.html; config_test checks the order — cost if wrong: none.
+- **Task 15:** the runbook replaces the installed landing site with the new file and re-adds HTTPS with `certbot install --nginx --cert-name vesmo.techfamz.com -d vesmo.techfamz.com --redirect` (checked against certbot's docs via Context7), with a backup to restore if nginx -t fails — cost if wrong: the owner restores the backup.
+- **Task 15:** the privacy cookie sentence goes in "What we collect" as a "Cookies" bullet; cookie name and 30-day lifetime confirmed in internal/httpapi/web_session.go and internal/auth/tokens.go — cost if wrong: none.
+- **Task 15:** scripts/serve.mjs (local preview only) now proxies all /v1/ methods with headers and bodies and answers 404 for /v1/webhooks/ and /admin/, like nginx; it has no test (a dev tool) — cost if wrong: local preview only.
+- **Task 16:** homepage lead said "in seconds" — removed as a delivery-time claim (spec forbids them until measured); tests changed first and watched failing — cost if wrong: one word of copy.
+- **Task 16:** wallet packs sit 4 across on desktop, 2x2 on phone, matching the mockup instead of the auto-fit grid that orphaned the 4th pack — cost if wrong: CSS only.
+- **Task 16:** Edge's simulated-time screenshots stuck on skeletons about half the time while real-time loads rendered 12/12; screenshots are taken in real time over the debugging port instead — the site was not at fault — cost if wrong: none to the product.
+- **Task 16:** the hero's global .sub rule (30px bottom margin) leaked into Your numbers, wallet and support rows; row .sub rules now set their own margin and line-height — verified by measuring the row and by screenshot, not a unit test (jsdom has no layout) — cost if wrong: CSS only.
+- **Task 16:** "V" and its number are joined by a non-breaking space in running text (country lead, phone landing lists, Also popular) via vc(); buttons and meta descriptions keep a plain space — test "a V price never breaks across lines" RED→GREEN (re-checked RED against raw textContent because jest-dom turns nbsp into spaces) — cost if wrong: none.
+- **Task 16:** the phone Pay button label is centred — CSS only.
+
+### Fixed in the final review
+
+- brand names shown as capitalised slugs ("Linkedin", "Paypal", "Wechat") in public page titles — re-graded Important because these pages are indexed by Google — TestServiceNamesKeepBrandCasing RED→GREEN, backend suite 23/23 packages.
+
+### Small issues left for later
+
+- phone numbers show unspaced (+447700900123) on Your numbers and the SIM card.
+- a refresh request that hangs holds the cross-tab lock, so other tabs wait for it to time out.
+- if a refresh response is lost after the server rotated the cookie, the next refresh looks like reuse and signs the account out everywhere (same rule the app already has).
+- three backend files (catalog_test.go, final_review_test.go, popular.go) aren't gofmt-clean; untouched by this branch.
+- signing out while the server can't be reached leaves the (unusable-without-the-hint) cookie until it expires.
