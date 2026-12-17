@@ -7,7 +7,7 @@ import { toast } from "@/components/Toast";
 import { digits } from "@/lib/api";
 import { api, messageOf } from "@/lib/client";
 import { useNames } from "@/lib/frameData";
-import { codeOf, formatCode, isLive, phoneOf, useCountdown, usePolledOrder, type Order } from "@/lib/orders";
+import { codeOf, formatCode, formatPhone, isLive, phoneOf, useCountdown, usePolledOrder, type Order } from "@/lib/orders";
 import { useSession } from "@/lib/session";
 
 type List = { orders: Order[] };
@@ -135,7 +135,7 @@ function ActiveOrder({ initial, focused, onSettled }: { initial: Order; focused:
   const sms = o.sms[o.sms.length - 1];
   return (
     <div className={`nv-active${focused ? " focus" : ""}`} ref={ref}>
-      <SimCard phone={phoneOf(o)} service={service} code={code} countdown={countdown} country={country} />
+      <SimCard phone={formatPhone(phoneOf(o))} service={service} code={code} countdown={countdown} country={country} />
       <div className="nv-side">
         {code ? (
           <>
@@ -205,7 +205,7 @@ function EarlierRow({ o, focused }: { o: Order; focused: boolean }) {
       <AppLogo slug={o.service} name={service} size={32} />
       <span className="nm">
         {service}
-        <span className="sub">{phoneOf(o)}</span>
+        <span className="sub">{formatPhone(phoneOf(o))}</span>
       </span>
       {code ? <span className="num nv-code">{formatCode(code)}</span> : o.status !== "COMPLETED" && <span className="nv-none">No code came</span>}
       <span className="nv-tag">{tag}</span>

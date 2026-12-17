@@ -9,7 +9,7 @@ import { toast } from "@/components/Toast";
 import type { FrameBuild } from "@/lib/catalog";
 import { api } from "@/lib/client";
 import { FrameDataProvider, useNames } from "@/lib/frameData";
-import { codeOf, isLive, phoneOf, useCountdown, type Order } from "@/lib/orders";
+import { codeOf, formatPhone, isLive, phoneOf, useCountdown, type Order } from "@/lib/orders";
 import { openSheet } from "@/lib/sheets";
 import { useSession } from "@/lib/session";
 import { PhoneTabBar, type Tab } from "./PhoneTabBar";
@@ -112,7 +112,7 @@ function ActiveStrip() {
   if (!o) return null;
   return (
     <Link href={`/numbers/?id=${encodeURIComponent(o.id)}`} className="af-strip">
-      <SimCard compact phone={phoneOf(o)} service={names.service(o.service)} code={codeOf(o)} countdown={countdown} />
+      <SimCard compact phone={formatPhone(phoneOf(o))} service={names.service(o.service)} code={codeOf(o)} countdown={countdown} />
     </Link>
   );
 }

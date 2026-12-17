@@ -1087,10 +1087,10 @@ Every decision made while building this plan, in the order it was made, each wit
 
 - brand names shown as capitalised slugs ("Linkedin", "Paypal", "Wechat") in public page titles — re-graded Important because these pages are indexed by Google — TestServiceNamesKeepBrandCasing RED→GREEN, backend suite 23/23 packages.
 
-### Small issues left for later
+### Small issues found in the final review, all since handled (2026-12-17)
 
-- phone numbers show unspaced (+447700900123) on Your numbers and the SIM card.
-- a refresh request that hangs holds the cross-tab lock, so other tabs wait for it to time out.
-- if a refresh response is lost after the server rotated the cookie, the next refresh looks like reuse and signs the account out everywhere (same rule the app already has).
-- three backend files (catalog_test.go, final_review_test.go, popular.go) aren't gofmt-clean; untouched by this branch.
-- signing out while the server can't be reached leaves the (unusable-without-the-hint) cookie until it expires.
+- Phone numbers showed unspaced (+447700900123): now spaced the way the app shows them (+44 7700 900123); "Copy number" still copies the plain digits.
+- A refresh that hung held the cross-tab lock: a refresh now gives up after 15 seconds and counts as a network failure.
+- A lost refresh answer made the next refresh look like theft and signed the account out everywhere: a reuse within 30 seconds of the rotation now fails on its own (backend, deployed 2026-12-17 as bb919e1). Two refreshes racing had the same effect and are fixed by the same rule.
+- Signing out while the server couldn't be reached left the cookie valid: the site now remembers it and ends the cookie on the next visit, unless the customer has signed in again.
+- Three backend files looked unformatted: a false alarm from Windows line endings; the committed files are gofmt-clean.

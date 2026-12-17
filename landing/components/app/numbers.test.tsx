@@ -73,7 +73,7 @@ describe("NumbersView", () => {
     renderSignedIn(<NumbersView />);
 
     const card = await screen.findByRole("group", { name: /Telegram number/ });
-    expect(within(card).getByText("+447700900412")).toBeInTheDocument();
+    expect(within(card).getByText("+44 7700 900412")).toBeInTheDocument();
     expect(within(card).getByText("Waiting for the code")).toBeInTheDocument();
     expect(screen.getByText("Use this number in Telegram. The code appears here the moment it arrives.")).toBeInTheDocument();
 
@@ -109,7 +109,7 @@ describe("NumbersView", () => {
     await waitFor(() => expect(screen.queryByRole("group", { name: /Telegram number/ })).not.toBeInTheDocument());
     expect(m.last("POST /v1/orders/o1/cancel")).toBeDefined();
     expect(await screen.findByText("Number cancelled. V 120 are back in your balance.")).toBeInTheDocument();
-    const row = screen.getByText("+447700900412").closest("li") as HTMLElement;
+    const row = screen.getByText("+44 7700 900412").closest("li") as HTMLElement;
     expect(within(row).getByText("Refunded")).toBeInTheDocument();
   });
 
@@ -128,11 +128,11 @@ describe("NumbersView", () => {
     });
     renderSignedIn(<NumbersView />);
 
-    const done = (await screen.findByText("+2348035550192")).closest("li") as HTMLElement;
+    const done = (await screen.findByText("+234 8035 550192")).closest("li") as HTMLElement;
     expect(within(done).getByText("WhatsApp")).toBeInTheDocument();
     expect(within(done).getByText("551 204")).toBeInTheDocument();
     expect(within(done).getByText("Done")).toBeInTheDocument();
-    const failed = screen.getByText("+14155550144").closest("li") as HTMLElement;
+    const failed = screen.getByText("+1 415 555 0144").closest("li") as HTMLElement;
     expect(within(failed).getByText("No code came")).toBeInTheDocument();
     expect(within(failed).getByText("Refunded")).toBeInTheDocument();
     expect(screen.getByText(/No active numbers/)).toBeInTheDocument();

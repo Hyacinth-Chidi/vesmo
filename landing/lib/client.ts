@@ -27,6 +27,8 @@ export const HINT_SCRIPT =
   'try{if(localStorage.getItem("vesmo.signedIn")==="1")document.documentElement.dataset.session="1"}catch(e){}';
 
 const HINT_KEY = "vesmo.signedIn";
+/** Set when signing out couldn't reach the server, so the next visit ends the cookie there. */
+const SIGN_OUT_KEY = "vesmo.signOutPending";
 let accessToken: string | null = null;
 let inflight: Promise<SignedIn | null> | null = null;
 const listeners = new Set<() => void>();
@@ -45,8 +47,11 @@ export function hasHint(): boolean {
 
 export function setHint(on: boolean): void {
   try {
-    if (on) localStorage.setItem(HINT_KEY, "1");
-    else localStorage.removeItem(HINT_KEY);
+    if (on) {
+      localStorage.setItem(HINT_KEY, "1");
+      // A new session: a sign-out still waiting must not end it.
+      localStorage.removeItem(SIGN_OUT_KEY);
+    } else localStorage.removeItem(HINT_KEY);
   } catch {
     // Private mode: the hint is only a speed-up.
   }
@@ -86,12 +91,25 @@ async function errorFrom(res: Response): Promise<ApiError> {
 
 const webHeaders = { "X-Vesmo-Client": "web", "Content-Type": "application/json" };
 
+/** A refresh that hasn't answered by then counts as a network failure, so it can't hold the cross-tab lock forever. */
+const REFRESH_TIMEOUT_MS = 15_000;
+
 async function doRefresh(): Promise<SignedIn | null> {
   let res: Response;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), REFRESH_TIMEOUT_MS);
   try {
-    res = await fetch("/v1/auth/refresh", { method: "POST", credentials: "same-origin", headers: webHeaders, body: "{}" });
+    res = await fetch("/v1/auth/refresh", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: webHeaders,
+      body: "{}",
+      signal: abort.signal,
+    });
   } catch {
     throw new ApiError(0, "network", NETWORK_MESSAGE);
+  } finally {
+    clearTimeout(timer);
   }
   if (res.status === 401 || res.status === 403) {
     endSession();
@@ -123,12 +141,41 @@ export function refreshSession(): Promise<SignedIn | null> {
 
 /** Ends the session on the server and here. Never throws. */
 export async function logout(): Promise<void> {
-  try {
-    await fetch("/v1/auth/logout", { method: "POST", credentials: "same-origin", headers: webHeaders, body: "{}" });
-  } catch {
-    // Signed out here anyway; the cookie expires on its own.
-  }
+  const ended = await postLogout();
   endSession();
+  if (!ended) {
+    try {
+      localStorage.setItem(SIGN_OUT_KEY, "1");
+    } catch {
+      // Private mode: the cookie expires on its own.
+    }
+  }
+}
+
+/** True once the server has ended the cookie, or it was no longer valid. */
+async function postLogout(): Promise<boolean> {
+  try {
+    const res = await fetch("/v1/auth/logout", { method: "POST", credentials: "same-origin", headers: webHeaders, body: "{}" });
+    return res.ok || res.status === 401 || res.status === 403;
+  } catch {
+    return false;
+  }
+}
+
+/** Finishes a sign-out that couldn't reach the server last time. Never throws. */
+export async function finishPendingSignOut(): Promise<void> {
+  let pending = false;
+  try {
+    pending = localStorage.getItem(SIGN_OUT_KEY) === "1";
+  } catch {
+    return;
+  }
+  if (!pending || !(await postLogout())) return;
+  try {
+    localStorage.removeItem(SIGN_OUT_KEY);
+  } catch {
+    // Nothing to do.
+  }
 }
 
 /**

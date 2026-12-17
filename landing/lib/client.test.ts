@@ -56,6 +56,32 @@ describe("refreshSession", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
     await expect(refreshSession()).rejects.toMatchObject({ status: 0 });
   });
+
+  it("a refresh that hangs gives up after 15 seconds, so other tabs aren't kept waiting", async () => {
+    vi.useFakeTimers();
+    try {
+      setHint(true);
+      // Never answers; only an abort ends it.
+      const hang = vi.fn(
+        (_: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+          }),
+      );
+      vi.stubGlobal("fetch", hang);
+      const first = refreshSession();
+      const settled = expect(first).rejects.toMatchObject({ status: 0, code: "network" });
+      await vi.advanceTimersByTimeAsync(15_000);
+      await settled;
+      expect(hasHint()).toBe(true);
+
+      // The lock is free again: the next refresh makes its own request.
+      mockFetch({ "POST /v1/auth/refresh": signedIn("t2") });
+      await expect(refreshSession()).resolves.toMatchObject({ access_token: "t2" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("api", () => {

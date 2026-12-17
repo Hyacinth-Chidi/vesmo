@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { mockFetch } from "@/test/mockFetch";
 import { hasHint, setAccessToken, setHint } from "@/lib/client";
@@ -67,5 +67,49 @@ describe("SessionProvider", () => {
     expect(logout.headers.get("X-Vesmo-Client")).toBe("web");
     expect(hasHint()).toBe(false);
     expect(document.documentElement.dataset.session).toBeUndefined();
+  });
+
+  it("signing out offline tells the server on the next visit, once", async () => {
+    mockFetch({
+      "POST /v1/auth/refresh": { body: { access_token: "t1", access_expires_at: "2026-12-16T12:00:00Z" } },
+      "GET /v1/me": { body: me },
+    });
+    const first = render(<SessionProvider eager><Probe /></SessionProvider>);
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    await act(async () => screen.getByRole("button", { name: "Sign out" }).click());
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("signedOut"));
+    first.unmount();
+
+    // Back online, on the next page load: the cookie is ended on the server.
+    const m = mockFetch({ "POST /v1/auth/logout": { status: 204 } });
+    const second = render(<SessionProvider><Probe /></SessionProvider>);
+    await waitFor(() => expect(m.last("POST /v1/auth/logout")).toBeDefined());
+    expect(screen.getByTestId("status")).toHaveTextContent("signedOut");
+    second.unmount();
+
+    render(<SessionProvider><Probe /></SessionProvider>);
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("signedOut"));
+    expect(m.calls.filter((c) => c.path === "/v1/auth/logout")).toHaveLength(1);
+  });
+
+  it("signing in again cancels a sign-out still waiting to reach the server", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    setHint(true);
+    const first = render(<SessionProvider><Probe /></SessionProvider>);
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("signedOut"));
+    await act(async () => screen.getByRole("button", { name: "Sign out" }).click());
+    first.unmount();
+
+    // A new sign-in sets a new cookie; the old sign-out must not end it.
+    setHint(true);
+    const m = mockFetch({
+      "POST /v1/auth/refresh": { body: { access_token: "t2", access_expires_at: "2026-12-16T12:00:00Z" } },
+      "GET /v1/me": { body: me },
+      "POST /v1/auth/logout": { status: 204 },
+    });
+    render(<SessionProvider><Probe /></SessionProvider>);
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("signedIn"));
+    expect(m.last("POST /v1/auth/logout")).toBeUndefined();
   });
 });

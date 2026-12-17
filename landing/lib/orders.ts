@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client";
 import { isLive, type Order } from "./orderFormat";
 
-export { codeOf, formatCode, isLive, phoneOf, type Order, type Sms } from "./orderFormat";
+export { codeOf, formatCode, formatPhone, isLive, phoneOf, type Order, type Sms } from "./orderFormat";
 
 const VISIBLE_MS = 3000;
 const HIDDEN_MS = 15000;
