@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSession } from "@/lib/session";
 import { toast } from "@/components/Toast";
 import { messageOf, publicPost } from "@/lib/client";
 import { openSheet } from "@/lib/sheets";
@@ -8,7 +9,8 @@ import { Field, Sheet, SheetError } from "./Sheet";
 
 export default function ResetPasswordSheet({ onClose }: { onClose: () => void }) {
   const [step, setStep] = useState<"email" | "code">("email");
-  const [email, setEmail] = useState("");
+  const { me } = useSession();
+  const [email, setEmail] = useState(me?.email ?? "");
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);

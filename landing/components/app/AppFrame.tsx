@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SimCard } from "@/components/SimCard";
 import { BuyPanel } from "@/components/shop/BuyPanel";
 import { toast } from "@/components/Toast";
@@ -24,6 +24,14 @@ function subscribe(cb: () => void) {
 const isPhoneNow = () => (typeof window.matchMedia === "function" ? window.matchMedia(PHONE).matches : false);
 function useIsPhone() {
   return useSyncExternalStore(subscribe, isPhoneNow, () => false);
+}
+
+/** Signs out and goes home with a toast, without the sign-in sheet a lapsed session gets. */
+const Leave = createContext<(message?: string) => Promise<void>>(async () => {});
+
+/** The frame's way out: sign out, toast `message` (default "You're signed out."), go home. */
+export function useLeave() {
+  return useContext(Leave);
 }
 
 /** Where to come back to after signing in: this page, without any sheet in the address. */
@@ -50,34 +58,39 @@ export function AppFrame({ children, tab, build }: { children: ReactNode; tab: T
     if (status === "signedOut" && !leaving.current) openSheet("sign-in", here());
   }, [status]);
 
-  const leave = useCallback(async () => {
-    leaving.current = true;
-    await signOut();
-    toast("You're signed out.", "info");
-    router.push("/");
-  }, [signOut, router]);
+  const leave = useCallback(
+    async (message = "You're signed out.") => {
+      leaving.current = true;
+      await signOut();
+      toast(message, "info");
+      router.push("/");
+    },
+    [signOut, router],
+  );
 
   if (status !== "signedIn" || !me) return <FrameSkeleton signedOut={status === "signedOut"} />;
 
   return (
     <FrameDataProvider value={build}>
-      <div className="af" data-tab={tab}>
-        <SignedInHeader me={me} onSignOut={() => void leave()} />
-        {phone && tab === "services" ? (
-          <main className="af-phone">
-            <ActiveStrip />
-            <BuyPanel popular={build.popular} countries={build.countries} />
-          </main>
-        ) : (
-          <div className="af-grid">
-            <aside className="af-panel">
+      <Leave.Provider value={leave}>
+        <div className="af" data-tab={tab}>
+          <SignedInHeader me={me} onSignOut={() => void leave()} />
+          {phone && tab === "services" ? (
+            <main className="af-phone">
+              <ActiveStrip />
               <BuyPanel popular={build.popular} countries={build.countries} />
-            </aside>
-            <main className="af-main">{children}</main>
-          </div>
-        )}
-        <PhoneTabBar tab={tab} />
-      </div>
+            </main>
+          ) : (
+            <div className="af-grid">
+              <aside className="af-panel">
+                <BuyPanel popular={build.popular} countries={build.countries} />
+              </aside>
+              <main className="af-main">{children}</main>
+            </div>
+          )}
+          <PhoneTabBar tab={tab} />
+        </div>
+      </Leave.Provider>
     </FrameDataProvider>
   );
 }

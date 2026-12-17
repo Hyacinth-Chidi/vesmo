@@ -7,7 +7,7 @@ import VCoin from "@/components/VCoin";
 import { toast } from "@/components/Toast";
 import { digits, getPacks, type Pack, type PackList } from "@/lib/api";
 import { api, ApiError, messageOf } from "@/lib/client";
-import { formatMinor, formatPaid } from "@/lib/currency";
+import { currencyName, formatMinor, formatPaid } from "@/lib/currency";
 import { useNames } from "@/lib/frameData";
 import { openKorapay, type Outcome, type Popup } from "@/lib/korapay";
 import { codeOf, type Order } from "@/lib/orderFormat";
@@ -28,14 +28,6 @@ type Entry = {
 
 const FAILED = "The payment didn't go through.";
 const PROCESSING = "Your payment is still processing. Your vCredits arrive as soon as Korapay confirms.";
-
-function currencyName(code: string): string {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
 
 /** The pack that starts selected: the one with a badge, else the first. */
 function startPack(packs: Pack[]): number | null {

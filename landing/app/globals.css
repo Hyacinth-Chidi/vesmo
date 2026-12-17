@@ -411,6 +411,77 @@ button.pill:disabled, button.ghost:disabled { opacity: .5; cursor: default; }
   .wv-pay { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .wv-pack { transition: none; } }
+
+/* Support */
+.sv { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 28px; align-items: start; }
+.sv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.sv-head h1 { margin: 0; font-size: 22px; font-weight: 750; letter-spacing: -.3px; }
+.sv-head .pill { height: 38px; padding: 0 16px; border-radius: 19px; font-size: 13.5px; }
+.sv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sv-row { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; color: var(--text); text-decoration: none; }
+.sv-row:hover { background: var(--panel); }
+.sv-row.on { background: var(--raised); }
+.sv-row .nm { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; }
+.sv-row .sub { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); font-weight: 450; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv-meta { display: grid; justify-items: end; gap: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.sv-meta small { font-size: 11.5px; }
+.sv-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text); }
+.sv-pick { margin: 40px 0 0; color: var(--muted); font-size: 15px; }
+.sv-back { display: none; align-items: center; gap: 6px; justify-self: start; padding: 6px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+.sv-convo, .sv-new { display: grid; gap: 14px; }
+.sv-chead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sv-chead h2, .sv-new h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+.sv-status { font-size: 12.5px; color: var(--muted); }
+.sv-order { margin: -6px 0 0; font-size: 13.5px; color: var(--muted); }
+.sv-msgs { list-style: none; margin: 0; padding: 4px 0; display: grid; gap: 12px; max-height: 56vh; overflow-y: auto; }
+.sv-msg { display: grid; gap: 4px; max-width: 78%; }
+.sv-msg p { margin: 0; padding: 12px 14px; border-radius: 18px; font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sv-msg[data-author="you"] { justify-self: end; justify-items: end; }
+.sv-msg[data-author="you"] p { background: #f2f2f2; color: #111; border-bottom-right-radius: 6px; }
+.sv-msg[data-author="vesmo"] p { background: var(--raised); color: var(--text); border-bottom-left-radius: 6px; }
+.sv-at { font-size: 11.5px; color: var(--muted); }
+.sv-reply { display: flex; align-items: flex-end; gap: 10px; }
+.sv-reply textarea, .sv-field textarea, .sv-field select { width: 100%; padding: 12px 14px; border: 0; border-radius: 16px; background: var(--panel); color: var(--text); font: inherit; font-size: 14.5px; box-shadow: inset 0 0 0 1px var(--line); resize: vertical; }
+.sv-reply textarea:focus-visible, .sv-field textarea:focus-visible, .sv-field select:focus-visible { outline: 2px solid #e8e8e8; outline-offset: 2px; }
+.sv-reply .pill { height: 44px; padding: 0 20px; border-radius: 22px; }
+.sv-topics { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; border: 0; }
+.sv-topics legend { margin-bottom: 8px; padding: 0; font-size: 13.5px; color: var(--muted); }
+.sv-topic { padding: 8px 14px; border-radius: 18px; font-size: 13.5px; color: #cfcfcf; box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.sv-topic.on { background: var(--silver); color: #111; box-shadow: none; font-weight: 600; }
+.sv-topic:has(input:focus-visible) { outline: 2px solid #e8e8e8; outline-offset: 2px; }
+.sv-field { display: grid; gap: 8px; font-size: 13.5px; color: var(--muted); }
+.sv-error { margin: 0; color: #ff8a8a; font-size: 13.5px; }
+.sv-new > .pill { justify-self: start; height: 44px; padding: 0 24px; border-radius: 22px; }
+@media (max-width: 899px) {
+  .sv { grid-template-columns: minmax(0, 1fr); }
+  .sv[data-open="1"] .sv-side, .sv:not([data-open]) .sv-main { display: none; }
+  .sv-back { display: inline-flex; }
+  .sv-msgs { max-height: none; }
+  .sv-msg { max-width: 88%; }
+}
+
+/* Account */
+.acv { display: grid; gap: 26px; max-width: 620px; }
+.acv-card { display: flex; align-items: center; gap: 16px; }
+.acv-av { display: grid; place-items: center; width: 64px; height: 64px; flex: none; border-radius: 50%; background: var(--silver); color: #111; font-size: 22px; font-weight: 750; }
+.acv-who { min-width: 0; }
+.acv-name { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+.acv-mail { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 4px 0 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.acv-ok { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 600; }
+.acv-verify { padding: 4px 12px; border: 0; border-radius: 14px; background: var(--raised); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.acv-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.acv-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 14px 12px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 550; text-align: left; text-decoration: none; cursor: pointer; }
+button.acv-row:hover, a.acv-row:hover { background: var(--panel); }
+.acv-row small { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 450; color: var(--muted); }
+.acv-select { cursor: default; }
+.acv-select select { flex: none; max-width: 52%; padding: 9px 12px; border: 0; border-radius: 12px; background: var(--raised); color: var(--text); font: inherit; font-size: 14px; }
+.acv-select select:focus-visible { outline: 2px solid #e8e8e8; outline-offset: 2px; }
+.acv-chev { color: var(--muted); flex: none; }
+.acv-danger { color: #ff6b6b; }
+.acv-points { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: #cfcfcf; font-size: 14px; line-height: 1.5; }
+.acv-points .coin { vertical-align: -2px; }
+.acv-del { background: #e5484d; color: #fff; }
+.acv-see { color: var(--text); font-size: 14px; }
 .simcard-sk { width: 330px; height: 206px; border-radius: 20px; flex: none; }
 
 @media (max-width: 899px) {

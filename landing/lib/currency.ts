@@ -61,3 +61,12 @@ export const CURRENCIES: Record<string, MoneyStyle> = {
 export function formatPaid(minor: number, code: string): string {
   return formatMinor(minor, CURRENCIES[code] ?? { symbol: code, digits: 2 });
 }
+
+/** "KES" → "Kenyan Shilling"; the code itself when the browser can't name it. */
+export function currencyName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}

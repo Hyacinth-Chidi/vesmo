@@ -4,15 +4,7 @@ import { useEffect, useState } from "react";
 import { SheetButton } from "@/components/SheetButton";
 import VCoin from "@/components/VCoin";
 import { digits, getPacks, type PackList } from "@/lib/api";
-import { countryFromTimeZone, formatMinor, visitorTimeZone } from "@/lib/currency";
-
-function currencyName(code: string): string {
-  try {
-    return new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
-}
+import { countryFromTimeZone, currencyName, formatMinor, visitorTimeZone } from "@/lib/currency";
 
 /**
  * "Top up once, spend on any app": the live packs in the visitor's currency
