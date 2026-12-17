@@ -4,6 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import Home, { metadata } from "./page";
 import RootLayout from "./layout";
 import PlayButton from "@/components/PlayButton";
+import { SiteHeader } from "@/components/SiteHeader";
 import { homeFigures, homeLead } from "@/components/landing/copy";
 import { HINT_SCRIPT, setAccessToken, setHint } from "@/lib/client";
 import { SessionProvider } from "@/lib/session";
@@ -99,10 +100,27 @@ describe("home", () => {
     const header = screen.getByRole("banner");
     const brand = within(header).getByRole("link", { name: "Vesmo home" });
     expect(brand.querySelector("svg rect")).not.toBeNull(); // the chip frame of the mark
-    expect(within(header).getByRole("link", { name: "How it works" })).toHaveAttribute("href", "#how");
-    expect(within(header).getByRole("link", { name: "Prices" })).toHaveAttribute("href", "#prices");
+    expect(within(header).getByRole("link", { name: "How it works" })).toHaveAttribute("href", "/#how");
+    expect(within(header).getByRole("link", { name: "Prices" })).toHaveAttribute("href", "/#prices");
     within(header).getByRole("button", { name: "Sign in" }).click();
     expect(new URLSearchParams(window.location.search).get("sheet")).toBe("sign-in");
+  });
+
+  it("signed in on a page with the landing header: one link back to the shop instead of Sign in", async () => {
+    setHint(true);
+    mockFetch({
+      "POST /v1/auth/refresh": { body: { access_token: "t1", access_expires_at: "2026-12-16T12:00:00Z" } },
+      "GET /v1/me": { body: me },
+    });
+    render(
+      <SessionProvider>
+        <SiteHeader variant="landing" />
+      </SessionProvider>,
+    );
+    const header = screen.getByRole("banner");
+    expect(await within(header).findByRole("link", { name: "My numbers" })).toHaveAttribute("href", "/");
+    expect(within(header).queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(within(header).queryByRole("button", { name: "Create account" })).toBeNull();
   });
 
   it("signed out: footer with Terms, Privacy, Delete account and support", async () => {

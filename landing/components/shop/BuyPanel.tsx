@@ -15,8 +15,11 @@ type Live = { slug: string; name: string; iso?: string; credits: number; inStock
 const fold = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const price = (n: number) => `V ${digits(n)}`;
 
-function startView(open: { app?: string; country?: string } | undefined, popular: AppRow[], countries: CountryRow[]): View {
-  if (open?.app) return { kind: "app", slug: open.app, name: popular.find((a) => a.apiSlug === open.app)?.name ?? open.app };
+/** Where the panel opens: an app or a country by its API slug, with its display name when the caller knows it. */
+export type PanelOpen = { app?: string; country?: string; name?: string };
+
+function startView(open: PanelOpen | undefined, popular: AppRow[], countries: CountryRow[]): View {
+  if (open?.app) return { kind: "app", slug: open.app, name: open.name ?? popular.find((a) => a.apiSlug === open.app)?.name ?? open.app };
   if (open?.country) {
     const c = countries.find((k) => k.apiSlug === open.country);
     return { kind: "country", slug: open.country, name: c?.name ?? open.country, iso: c?.iso ?? "" };
@@ -28,7 +31,7 @@ function startView(open: { app?: string; country?: string } | undefined, popular
  * Search an app or country, pick one, see live prices, buy. The popular apps
  * and countries come from the build, so the panel shows them before any request.
  */
-export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; countries: CountryRow[]; open?: { app?: string; country?: string } }) {
+export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; countries: CountryRow[]; open?: PanelOpen }) {
   const [view, setView] = useState<View>(() => startView(open, popular, countries));
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"apps" | "countries">("apps");

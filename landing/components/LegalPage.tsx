@@ -26,9 +26,10 @@ const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", y
 /**
  * A legal page (terms, privacy, delete-account): the latest text the owner saved
  * in the admin panel, as Markdown. Raw HTML in the text shows as plain text and
- * unsafe links are dropped (react-markdown defaults).
+ * unsafe links are dropped (react-markdown defaults). `title` is the headline
+ * the built HTML holds; the saved title replaces it once the text loads.
  */
-export default function LegalPage({ doc }: { doc: "terms" | "privacy" | "delete-account" }) {
+export default function LegalPage({ doc, title }: { doc: "terms" | "privacy" | "delete-account"; title: string }) {
   const [state, setState] = useState<Doc | "failed" | null>(null);
 
   useEffect(() => {
@@ -42,11 +43,20 @@ export default function LegalPage({ doc }: { doc: "terms" | "privacy" | "delete-
     };
   }, [doc]);
 
-  if (state === null) return <div className="legal wrap" aria-busy="true" />;
+  if (state === null) {
+    return (
+      <div className="legal wrap" aria-busy="true">
+        <div className="doc">
+          <h1>{title}</h1>
+        </div>
+      </div>
+    );
+  }
   if (state === "failed") {
     return (
       <div className="legal wrap">
         <div className="doc">
+          <h1>{title}</h1>
           <p className="legal-fail">
             This page couldn&apos;t load. Please try again in a moment, or email{" "}
             <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.

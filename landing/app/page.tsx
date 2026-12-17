@@ -7,8 +7,10 @@ import { HomeShell } from "@/components/landing/HomeShell";
 import { HowItWorks } from "@/components/landing/HowItWorks";
 import { PacksSection } from "@/components/landing/PacksSection";
 import { AppLinks, CountryLinks } from "@/components/landing/PhoneLanding";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { BuyPanel } from "@/components/shop/BuyPanel";
 import { frameBuildFrom, siteIndex } from "@/lib/catalog";
+import { organizationLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: { absolute: "Virtual numbers for SMS verification | Vesmo" },
@@ -44,6 +46,7 @@ export default async function Home() {
         <CountryLinks countries={topCountries} />
         <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
         <Faq />
+        <JsonLd data={organizationLd()} />
       </main>
       <SiteFooter />
     </HomeShell>

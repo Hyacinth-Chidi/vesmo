@@ -6,7 +6,7 @@
     "predev": "node scripts/copy-flags.mjs",
     "dev": "next dev --port 3100",
     "prebuild": "node scripts/copy-flags.mjs",
-    "build": "next build",
+    "build": "next build && node scripts/check-build.mjs",
     "lint": "eslint",
     "test": "node scripts/vitest.mjs run",
     "typecheck": "tsc --noEmit"
