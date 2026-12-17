@@ -99,6 +99,17 @@ describe("home", () => {
     expect(uk.textContent).toMatch(/from V\u00a0\d/);
   });
 
+  it("the buy panel shows prices in the visitor's money, sharing one packs request with the prices section", async () => {
+    const m = mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    // WhatsApp from 99 credits at ₦3,000 per 500.
+    const panel = screen.getByRole("region", { name: "Buy a number" });
+    const whatsapp = within(panel).getByRole("button", { name: /WhatsApp/ });
+    expect(await within(whatsapp).findByText("≈ ₦594")).toBeInTheDocument();
+    expect(await screen.findByText("₦3,000")).toBeInTheDocument();
+    expect(m.calls.filter((c) => c.path === "/v1/packs")).toHaveLength(1);
+  });
+
   it("the header offers How it works, Prices, Sign in and Create account", async () => {
     mockFetch({ "GET /v1/packs": { body: packs } });
     await renderHome();

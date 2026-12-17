@@ -44,6 +44,25 @@ export function formatMinor(minor: number, c: MoneyStyle): string {
   return `${minor < 0 ? "-" : ""}${c.symbol}${spaced ? " " : ""}${num}`;
 }
 
+/** What a vCredit price is worth in the visitor's money, at the smallest pack's
+ *  rate (as the wallet does): "≈ ₦15". Whole units from ten up, cents below;
+ *  null without a currency or packs. */
+export function creditEquivalent(
+  list: { currency: MoneyStyle | null; packs: { credits: number; price_minor: number }[] } | null,
+): ((credits: number) => string) | null {
+  const currency = list?.currency;
+  if (!list || !currency || list.packs.length === 0) return null;
+  const small = list.packs.reduce((a, b) => (b.credits < a.credits ? b : a));
+  if (small.credits <= 0) return null;
+  const unit = 10 ** currency.digits;
+  return (credits) => {
+    const minor = (credits * small.price_minor) / small.credits;
+    if (minor < 0.5) return `< ${formatMinor(1, currency)}`;
+    const shown = minor >= 10 * unit ? Math.round(minor / unit) * unit : Math.round(minor);
+    return `≈ ${formatMinor(shown, currency)}`;
+  };
+}
+
 /** How each currency Vesmo collects is written; matches the backend's currencies table. */
 export const CURRENCIES: Record<string, MoneyStyle> = {
   NGN: { symbol: "₦", digits: 2 },

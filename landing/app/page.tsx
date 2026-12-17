@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 
 /** How many app and country links the landing page lists. */
 const APP_LINKS = 12;
-const COUNTRY_LINKS = 24;
+const COUNTRY_LINKS = 12;
 
 export default async function Home() {
   const index = await siteIndex();
@@ -38,7 +38,7 @@ export default async function Home() {
           <h2 id="hs-title" className="hs-title">Get a virtual number for any app</h2>
           <p className="hs-sub">Search the app you need to verify, then pick a country.</p>
           <div className="hs-panel">
-            <BuyPanel popular={build.popular} countries={build.countries} />
+            <BuyPanel popular={build.popular} countries={build.countries} localPrices />
           </div>
         </section>
         <HowItWorks />

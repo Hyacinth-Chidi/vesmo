@@ -19,9 +19,25 @@ async function get<T>(path: string): Promise<T | null> {
   }
 }
 
-/** Packs priced for a two-letter country ("ZZ" for US dollars). */
-export async function getPacks(country: string): Promise<PackList | null> {
-  return get<PackList>("/v1/packs?country=" + encodeURIComponent(country));
+const packsInFlight = new Map<string, Promise<PackList | null>>();
+
+/** Packs priced for a two-letter country ("ZZ" for US dollars). Callers asking
+ *  at the same moment (the homepage's buy panel and prices) share one request. */
+export function getPacks(country: string): Promise<PackList | null> {
+  let p = packsInFlight.get(country);
+  if (!p) {
+    p = get<PackList>("/v1/packs?country=" + encodeURIComponent(country)).finally(() => packsInFlight.delete(country));
+    packsInFlight.set(country, p);
+  }
+  return p;
+}
+
+/** An app in the build's full list (/apps.json): its API slug, name and lowest price. */
+export type ListedApp = { slug: string; name: string; from: number };
+
+/** Every app the site was built with, popular first. */
+export async function getAllApps(): Promise<ListedApp[] | null> {
+  return (await get<{ apps: ListedApp[] }>("/apps.json"))?.apps ?? null;
 }
 
 export async function getPopular(): Promise<Service[] | null> {

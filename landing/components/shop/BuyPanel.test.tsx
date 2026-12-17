@@ -44,6 +44,22 @@ function renderShop(strict = false) {
   return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
+function renderPanel(props: Partial<Parameters<typeof BuyPanel>[0]> = {}) {
+  return render(
+    <SessionProvider>
+      <BuyPanel popular={popular} countries={countries} {...props} />
+      <SheetHost />
+      <ToastHost />
+    </SessionProvider>,
+  );
+}
+
+/** Twelve countries, Land A to Land L, with more numbers in stock further down the alphabet. */
+const twelve: CountryRow[] = Array.from({ length: 12 }, (_, i) => ({
+  apiSlug: `land-${i}`, slug: `land-${i}`, name: `Land ${String.fromCharCode(65 + i)}`, iso: "", prefix: "+1", credits: 10 + i, stock: i * 100,
+}));
+const naira150 = { currency: { code: "NGN", symbol: "₦", digits: 2 }, packs: [{ id: 1, name: "Starter", credits: 150, badge: "", price_minor: 20000 }] };
+
 function rowOf(name: string) {
   return screen.getByText(name).closest("li") as HTMLElement;
 }
@@ -69,7 +85,8 @@ describe("BuyPanel", () => {
     expect(screen.getByRole("button", { name: /WhatsApp/ })).toHaveTextContent("V 99");
     expect(screen.getByRole("button", { name: /Telegram/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /United Kingdom/ })).toBeInTheDocument();
-    expect(screen.getByText("All 5")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View all apps" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View all 5 countries" })).toBeInTheDocument();
     expect(m.calls).toHaveLength(0);
   });
 
@@ -181,5 +198,73 @@ describe("BuyPanel", () => {
     await userEvent.click(within(rowOf("United States")).getByRole("button", { name: "Buy for V 302" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/wallet/"));
     expect(screen.getByText("Not enough vCredits")).toBeInTheDocument();
+  });
+  it("lists the eight countries with the most numbers; View all shows every country A to Z", async () => {
+    mockFetch({});
+    renderPanel({ countries: twelve });
+    const shown = screen.getAllByRole("button", { name: /^Land/ });
+    expect(shown).toHaveLength(8);
+    expect(shown[0]).toHaveAccessibleName(/Land L/);
+    expect(screen.queryByRole("button", { name: /Land D/ })).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "View all 12 countries" }));
+    expect(screen.getByRole("heading", { name: "All countries" })).toBeInTheDocument();
+    const all = screen.getAllByRole("button", { name: /^Land/ });
+    expect(all).toHaveLength(12);
+    expect(all[0]).toHaveAccessibleName(/Land A/);
+
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("heading", { name: "Buy a number" })).toBeInTheDocument();
+  });
+
+  it("searching still finds a country outside the top eight", async () => {
+    mockFetch({ "GET /v1/catalog/services": { body: { services: [] } } });
+    renderPanel({ countries: twelve });
+    await userEvent.type(screen.getByRole("searchbox"), "Land C");
+    expect(screen.getByRole("button", { name: /Land C/ })).toBeInTheDocument();
+  });
+
+  it("View all apps lists every app from the build file; search narrows it and a pick opens its countries", async () => {
+    const m = mockFetch({
+      "GET /apps.json": { body: { apps: [{ slug: "whatsapp", name: "WhatsApp", from: 99 }, { slug: "zoho", name: "Zoho", from: 40 }] } },
+      "GET /v1/catalog/services/zoho/countries": waCountries,
+    });
+    renderPanel();
+    await userEvent.click(screen.getByRole("button", { name: "View all apps" }));
+    expect(screen.getByRole("heading", { name: "All apps" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Zoho/ })).toHaveTextContent("V 40");
+    expect(screen.getByText("2 apps and websites")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole("searchbox"), "zo");
+    expect(screen.queryByRole("button", { name: /WhatsApp/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Zoho/ }));
+    expect(await screen.findByText("United States")).toBeInTheDocument();
+    expect(m.calls.filter((c) => c.path === "/apps.json")).toHaveLength(1);
+  });
+
+  it("All apps offers a retry when the list can't load", async () => {
+    mockFetch({});
+    renderPanel();
+    await userEvent.click(screen.getByRole("button", { name: "View all apps" }));
+    expect(await screen.findByText(/Couldn.t load the apps/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("with local prices, each vCredit price says what it's worth in the visitor's money", async () => {
+    mockFetch({ "GET /v1/packs": { body: naira150 }, "GET /v1/catalog/services/whatsapp/countries": waCountries });
+    renderPanel({ localPrices: true });
+    // 99 credits at ₦200 per 150.
+    expect(await within(screen.getByRole("button", { name: /WhatsApp/ })).findByText("≈ ₦132")).toBeInTheDocument();
+    await pickWhatsApp();
+    expect(within(rowOf("United States")).getByText("≈ ₦403")).toBeInTheDocument();
+    expect(within(rowOf("United States")).getByRole("button", { name: "Buy for V 302" })).toBeInTheDocument();
+  });
+
+  it("without local prices there's no equivalent and no packs request", async () => {
+    const m = mockFetch({ "GET /v1/packs": { body: naira150 } });
+    renderPanel();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText(/≈/)).toBeNull();
+    expect(m.calls.some((c) => c.path === "/v1/packs")).toBe(false);
   });
 });

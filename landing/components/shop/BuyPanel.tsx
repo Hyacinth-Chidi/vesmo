@@ -1,19 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import AppLogo from "@/components/AppLogo";
 import CountryFlag from "@/components/CountryFlag";
-import { digits, getCountriesFor, getServicesIn, searchServices, type Service } from "@/lib/api";
+import { digits, getAllApps, getCountriesFor, getPacks, getServicesIn, searchServices, type ListedApp, type PackList, type Service } from "@/lib/api";
+import { countryFromTimeZone, creditEquivalent, visitorTimeZone } from "@/lib/currency";
 import type { AppRow, CountryRow } from "@/lib/catalog";
 import { useBuy } from "./useBuy";
 
-type View = { kind: "home" } | { kind: "app"; slug: string; name: string } | { kind: "country"; slug: string; name: string; iso: string };
+type View =
+  | { kind: "home" }
+  | { kind: "all-apps" }
+  | { kind: "all-countries" }
+  | { kind: "app"; slug: string; name: string }
+  | { kind: "country"; slug: string; name: string; iso: string };
 /** A row of the live list: a country (app view) or an app (country view). */
 type Live = { slug: string; name: string; iso?: string; credits: number; inStock: boolean };
 
 /** Lower case without accents, for matching what people type. */
 const fold = (s: string) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const price = (n: number) => `V ${digits(n)}`;
+/** How many countries the panel lists before anyone searches or asks for all of them. */
+const TOP_COUNTRIES = 8;
+type Equivalent = ((credits: number) => string) | null;
 
 /** Where the panel opens: an app or a country by its API slug, with its display name when the caller knows it. */
 export type PanelOpen = { app?: string; country?: string; name?: string };
@@ -30,8 +39,9 @@ function startView(open: PanelOpen | undefined, popular: AppRow[], countries: Co
 /**
  * Search an app or country, pick one, see live prices, buy. The popular apps
  * and countries come from the build, so the panel shows them before any request.
+ * `localPrices` (the homepage) adds what each price is worth in the visitor's money.
  */
-export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; countries: CountryRow[]; open?: PanelOpen }) {
+export function BuyPanel({ popular, countries, open, localPrices = false }: { popular: AppRow[]; countries: CountryRow[]; open?: PanelOpen; localPrices?: boolean }) {
   const [view, setView] = useState<View>(() => startView(open, popular, countries));
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"apps" | "countries">("apps");
@@ -40,11 +50,39 @@ export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; coun
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [prices, setPrices] = useState<Record<string, number>>({});
+  const [allApps, setAllApps] = useState<ListedApp[] | null>(null);
+  const [allFailed, setAllFailed] = useState(false);
+  const [packs, setPacks] = useState<PackList | null>(null);
+  const eq = useMemo<Equivalent>(() => creditEquivalent(packs), [packs]);
   const { buy, busy } = useBuy((b) => setPrices((p) => ({ ...p, [`${b.service}/${b.country}`]: b.credits })));
+
+  // The visitor's packs, for "≈ ₦15" under each price.
+  useEffect(() => {
+    if (!localPrices) return;
+    let live = true;
+    void getPacks(countryFromTimeZone(visitorTimeZone())).then((p) => live && setPacks(p));
+    return () => {
+      live = false;
+    };
+  }, [localPrices]);
+
+  // Every app, from the file written at build time, the first time someone asks.
+  useEffect(() => {
+    if (view.kind !== "all-apps" || allApps !== null) return;
+    let live = true;
+    void getAllApps().then((r) => {
+      if (!live) return;
+      setAllApps(r);
+      setAllFailed(r === null);
+    });
+    return () => {
+      live = false;
+    };
+  }, [view.kind, allApps, attempt]);
 
   // The live list for the picked app or country.
   useEffect(() => {
-    if (view.kind === "home") return;
+    if (view.kind !== "app" && view.kind !== "country") return;
     let live = true;
     const load =
       view.kind === "app"
@@ -86,16 +124,65 @@ export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; coun
   const needle = fold(q.trim());
   const match = (name: string) => !needle || fold(name).includes(needle);
 
+  if (view.kind === "all-apps" || view.kind === "all-countries") {
+    const appsView = view.kind === "all-apps";
+    const items = appsView
+      ? (allApps ?? []).filter((a) => match(a.name)).map((a) => ({ key: a.slug, name: a.name, from: a.from, pick: (): View => ({ kind: "app", slug: a.slug, name: a.name }), mark: <AppLogo slug={a.slug} name={a.name} size={28} lazy /> }))
+      : [...countries].sort((a, b) => a.name.localeCompare(b.name)).filter((c) => match(c.name)).map((c) => ({ key: c.apiSlug, name: c.name, from: c.credits, pick: (): View => ({ kind: "country", slug: c.apiSlug, name: c.name, iso: c.iso }), mark: <CountryFlag iso={c.iso} /> }));
+    const loading = appsView && allApps === null && !allFailed;
+    const total = appsView ? allApps?.length ?? null : countries.length;
+    return (
+      <section className="bp" aria-label="Buy a number">
+        <div className="bp-head">
+          <BackButton onClick={() => go({ kind: "home" })} />
+          <div>
+            <h2 className="bp-title">{appsView ? "All apps" : "All countries"}</h2>
+            <p className="bp-sub">
+              {total === null ? "Pick an app" : `${digits(total)} ${appsView ? "apps and websites" : total === 1 ? "country" : "countries"}`}
+            </p>
+          </div>
+        </div>
+        <Search value={q} onChange={setQ} placeholder={appsView ? "Search an app" : "Search a country"} />
+        {loading && <Skeleton />}
+        {appsView && allFailed && (
+          <p className="bp-note">
+            Couldn&apos;t load the apps.{" "}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                setAllFailed(false);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Try again
+            </button>
+          </p>
+        )}
+        {!loading && !allFailed && items.length === 0 && <p className="bp-note">Nothing matches “{q.trim()}”.</p>}
+        {items.length > 0 && (
+          <ul className="bp-list">
+            {items.map((r) => (
+              <li key={r.key}>
+                <button type="button" className="bp-row" onClick={() => go(r.pick())}>
+                  {r.mark}
+                  <span className="nm">{r.name}</span>
+                  <PriceTag credits={r.from} from eq={eq} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  }
+
   if (view.kind !== "home") {
     const list = (rows ?? []).filter((r) => match(r.name));
     return (
       <section className="bp" aria-label="Buy a number">
         <div className="bp-head">
-          <button type="button" className="bp-back" aria-label="Back" onClick={() => go({ kind: "home" })}>
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
-              <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          <BackButton onClick={() => go({ kind: "home" })} />
           {view.kind === "app" ? <AppLogo slug={view.slug} name={view.name} size={30} /> : <CountryFlag iso={view.iso} size={28} />}
           <div>
             <h2 className="bp-title">{view.name}</h2>
@@ -123,6 +210,7 @@ export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; coun
                 <li key={r.slug} className="bp-row">
                   {view.kind === "app" ? <CountryFlag iso={r.iso ?? ""} /> : <AppLogo slug={r.slug} name={r.name} size={28} />}
                   <span className="nm">{r.name}</span>
+                  {r.inStock && eq && <small className="eq">{eq(credits)}</small>}
                   {r.inStock ? (
                     <button type="button" className="bp-buy num" disabled={busy} onClick={() => void buy({ service, country, credits })}>
                       Buy for {price(credits)}
@@ -145,7 +233,9 @@ export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; coun
   for (const s of found) {
     if (!apps.some((a) => a.slug === s.slug)) apps.push({ slug: s.slug, name: s.name, from: s.from_credits });
   }
-  const places = countries.filter((c) => match(c.name));
+  const places = needle
+    ? countries.filter((c) => match(c.name))
+    : [...countries].sort((a, b) => b.stock - a.stock || a.name.localeCompare(b.name)).slice(0, TOP_COUNTRIES);
 
   return (
     <section className="bp" aria-label="Buy a number" data-tab={tab}>
@@ -180,23 +270,22 @@ export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; coun
                 <button type="button" className="bp-row" onClick={() => go({ kind: "app", slug: a.slug, name: a.name })}>
                   <AppLogo slug={a.slug} name={a.name} size={28} />
                   <span className="nm">{a.name}</span>
-                  {a.from !== null && (
-                    <>
-                      <span className="from">from</span>
-                      <span className="pr num">{price(a.from)}</span>
-                    </>
-                  )}
+                  {a.from !== null && <PriceTag credits={a.from} from eq={eq} />}
                 </button>
               </li>
             ))}
           </ul>
         )}
+        {!needle && (
+          <button type="button" className="bp-more" onClick={() => go({ kind: "all-apps" })}>
+            View all apps
+          </button>
+        )}
       </div>
       <div className="bp-split" aria-hidden />
       <div className="bp-countries">
         <div className="bp-label">
-          <span>Countries</span>
-          <span>All {digits(countries.length)}</span>
+          <span>{needle ? "Countries" : "Popular countries"}</span>
         </div>
         {places.length === 0 ? (
           <p className="bp-note">No country matches “{q.trim()}”.</p>
@@ -207,15 +296,42 @@ export function BuyPanel({ popular, countries, open }: { popular: AppRow[]; coun
                 <button type="button" className="bp-row" onClick={() => go({ kind: "country", slug: c.apiSlug, name: c.name, iso: c.iso })}>
                   <CountryFlag iso={c.iso} />
                   <span className="nm">{c.name}</span>
-                  <span className="from">from</span>
-                  <span className="pr num">{price(c.credits)}</span>
+                  <PriceTag credits={c.credits} from eq={eq} />
                 </button>
               </li>
             ))}
           </ul>
         )}
+        {!needle && countries.length > 0 && (
+          <button type="button" className="bp-more" onClick={() => go({ kind: "all-countries" })}>
+            View all {digits(countries.length)} {countries.length === 1 ? "country" : "countries"}
+          </button>
+        )}
       </div>
     </section>
+  );
+}
+
+/** "from V 11", with "≈ ₦15" under it when the panel shows local prices. */
+function PriceTag({ credits, from = false, eq }: { credits: number; from?: boolean; eq: Equivalent }) {
+  return (
+    <span className="bp-price">
+      <span>
+        {from && <span className="from">from</span>}
+        <span className="pr num">{price(credits)}</span>
+      </span>
+      {eq && <small className="eq">{eq(credits)}</small>}
+    </span>
+  );
+}
+
+function BackButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="bp-back" aria-label="Back" onClick={onClick}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden>
+        <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
   );
 }
 
