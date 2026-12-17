@@ -6,6 +6,9 @@ on:
   push:
   pull_request:
     branches: [main]
+  schedule:
+    # Daily rebuild of the website, so its app and country pages carry current prices and stock.
+    - cron: "23 4 * * *"
   workflow_dispatch:
     inputs:
       part:
@@ -44,7 +47,7 @@ jobs:
           REF: ${{ github.ref }}
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if [[ "$REF" == refs/heads/main && ( "$EVENT" == push || "$EVENT" == workflow_dispatch ) ]]; then
+          if [[ "$REF" == refs/heads/main && ( "$EVENT" == push || "$EVENT" == workflow_dispatch || "$EVENT" == schedule ) ]]; then
             echo deploying=true >> "$GITHUB_OUTPUT"
           else
             echo deploying=false >> "$GITHUB_OUTPUT"
@@ -56,7 +59,9 @@ jobs:
           BEFORE: ${{ github.event.before }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          if [[ "$EVENT" == workflow_dispatch ]]; then
+          if [[ "$EVENT" == schedule ]]; then
+            printf 'backend=false\nadmin=false\nlanding=true\ndeploy_tools=false\n' > parts
+          elif [[ "$EVENT" == workflow_dispatch ]]; then
             for p in backend admin landing; do
               if [[ "$PART" == all || "$PART" == "$p" ]]; then echo "$p=true"; else echo "$p=false"; fi
             done > parts

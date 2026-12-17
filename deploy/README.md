@@ -108,6 +108,77 @@ the admin panel, and they're stored encrypted in the database.
 
   After a server reboot, the container starts by itself.
 
+## The website is the shop
+
+`vesmo.techfamz.com` is the shop as well as the landing page. Customers sign
+in, buy numbers, top up and talk to support there, so nginx sends every
+customer route under `/v1/` to the backend. Payment webhooks
+(`/v1/webhooks/`) and the admin API stay off this name.
+
+- **Daily rebuild.** At 04:23 UTC every day, GitHub rebuilds and deploys only
+  the website, so the app and country pages carry current prices and stock.
+  The buy panel always loads live prices; the server checks the price at
+  purchase, so an old price on a page is never charged.
+- **The build reads the live API** (`https://api.vesmo.techfamz.com/v1/catalog/export`).
+  If the API is down, the website build fails and the site that's live stays
+  as it is. The next run (or the "Deploy" button, part `landing`) rebuilds it.
+
+### First deploy of the web version (once)
+
+The website build needs `/v1/catalog/export`, which ships in the same
+release. Deploy in two pushes:
+
+1. Push the backend commit that adds the catalog export to `main`. Wait for
+   the run to go green, then check:
+
+   ```sh
+   curl -s https://api.vesmo.techfamz.com/v1/catalog/export | head -c 200
+   ```
+
+2. Push the rest. The website build now finds the export.
+
+If both go out in one push, the backend still deploys and the website build
+fails; press "Deploy" with part `landing` once the backend is live.
+
+### Apply the new nginx site on the server (once)
+
+`server-setup.sh` never overwrites an installed site, because certbot edits
+it. Replace it by hand, as root:
+
+```sh
+rm -rf /tmp/vesmo && git clone -b main https://github.com/Hyacinth-Chidi/vesmo /tmp/vesmo
+F=$(readlink -f /etc/nginx/sites-enabled/vesmo-landing.conf)
+cp "$F" /root/vesmo-landing.conf.bak
+cp /tmp/vesmo/deploy/nginx/vesmo-landing.conf "$F"
+certbot install --nginx --cert-name vesmo.techfamz.com -d vesmo.techfamz.com --redirect
+nginx -t && systemctl reload nginx
+```
+
+`certbot install` puts the existing certificate's HTTPS lines back; it
+doesn't request a new certificate. If `nginx -t` fails, put the old file
+back with `cp /root/vesmo-landing.conf.bak "$F" && systemctl reload nginx`.
+
+Then check that a customer route answers through the website and webhooks
+don't:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://vesmo.techfamz.com/v1/packs                 # 200
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://vesmo.techfamz.com/v1/webhooks/korapay  # 404
+```
+
+### Google sign-in on the website (once)
+
+1. Google Cloud console → APIs & Services → Credentials → Create credentials
+   → OAuth client ID → **Web application**.
+2. Authorized JavaScript origins: `https://vesmo.techfamz.com` and
+   `http://localhost:3100` (for local development). No redirect URIs are
+   needed.
+3. Copy the client ID into the admin panel: Settings → App sign-in →
+   **Google web client ID**. It isn't secret.
+4. Settings → App sign-in → **Website address** must be
+   `https://vesmo.techfamz.com`: website sign-ins only work from that
+   address.
+
 ## Rules for future changes
 
 - **Database migrations must work with the previous release too.** Add

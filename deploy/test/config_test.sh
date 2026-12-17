@@ -51,5 +51,39 @@ check oneArtifactLayout "! grep -qE 'artifacts/backend-image/|-site/site\\.tar\\
 check noDocsDeployLeft "[[ ! -e '$REPO/docs/deploy' ]]"
 check noDocsDeployLeft "has '$REPO/admin/README.md' 'deploy/nginx/vesmo-admin.conf'"
 
+# The website (vesmo.techfamz.com) is the shop too: every customer route goes
+# through it same-origin, but webhooks and the admin API stay off this name.
+L="$D/nginx/vesmo-landing.conf"
+csp() { grep -m1 -oE 'Content-Security-Policy "[^"]+"' "$L" | tr ';' '\n'; }
+allows() { csp | grep -E "^ *$1 " | grep -qF -- "$2"; }
+check landingProxiesAllCustomerRoutes "grep -A6 'location ^~ /v1/ {' '$L' | grep -qF 'proxy_pass http://127.0.0.1:$PORT;'"
+check landingProxiesAllCustomerRoutes "grep -A6 'location ^~ /v1/ {' '$L' | grep -qF 'client_max_body_size 64k;'"
+check landingProxiesAllCustomerRoutes "grep -A6 'location ^~ /v1/ {' '$L' | grep -qF 'proxy_read_timeout 30s;'"
+check landingProxiesAllCustomerRoutes "! grep -q 'limit_except' '$L'"
+check landingHidesWebhooksAndAdmin "has '$L' 'location ^~ /v1/webhooks/ { return 404; }'"
+check landingHidesWebhooksAndAdmin "has '$L' 'location ^~ /admin/ { return 404; }'"
+check landingCspAllowsGoogle "allows script-src https://accounts.google.com/gsi/client"
+check landingCspAllowsGoogle "allows style-src https://accounts.google.com/gsi/style"
+check landingCspAllowsGoogle "allows connect-src https://accounts.google.com/gsi/"
+check landingCspAllowsGoogle "allows frame-src https://accounts.google.com/gsi/"
+check landingCspAllowsKorapay "allows script-src https://korablobstorage.blob.core.windows.net"
+check landingCspAllowsKorapay "allows connect-src https://api.korapay.com"
+check landingCspAllowsKorapay "allows frame-src https://checkout.korapay.com"
+check landingCspAllowsKorapay "allows font-src https://korablobstorage.blob.core.windows.net"
+check landingCspAllowsKorapay "allows img-src https://korablobstorage.blob.core.windows.net"
+check landingCspAllowsKorapay "allows frame-ancestors \"'none'\""
+# A location with its own add_header drops the server's headers, so each one repeats them.
+check htmlLocationKeepsCsp "grep -A8 'location ~\* \\\.html\$ {' '$L' | grep -q 'Content-Security-Policy'"
+check htmlLocationKeepsCsp "[[ \$(grep -oE 'Content-Security-Policy \"[^\"]+\"' '$L' | sort -u | wc -l) -eq 1 ]]"
+check signedInPagesNoStore "grep -A9 'location ~ ^/(numbers|wallet|support|account)/ {' '$L' | grep -qF 'Cache-Control \"no-store\"'"
+check signedInPagesNoStore "grep -A9 'location ~ ^/(numbers|wallet|support|account)/ {' '$L' | grep -q 'Content-Security-Policy'"
+# The signed-in pages' location must come before the .html one: nginx uses the first regex that matches.
+check signedInPagesNoStore "[[ \$(grep -n 'location ~ ^/(numbers' '$L' | cut -d: -f1) -lt \$(grep -n 'location ~\* ' '$L' | cut -d: -f1) ]]"
+
+# The website's app and country pages carry build-time prices: rebuild them daily.
+check scheduleRebuildsLandingDaily "has '$W' '- cron: \"23 4 * * *\"'"
+check scheduleRebuildsLandingDaily "grep -A2 'EVENT\" == schedule' '$W' | grep -qF 'backend=false\\nadmin=false\\nlanding=true\\ndeploy_tools=false'"
+check scheduleRebuildsLandingDaily "has '$W' '\"\$EVENT\" == push || \"\$EVENT\" == workflow_dispatch || \"\$EVENT\" == schedule'"
+
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

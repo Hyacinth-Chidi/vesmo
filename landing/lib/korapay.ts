@@ -10,6 +10,13 @@
 //   does for Korapay's hosted checkout.
 // The browser's outcome is only a hint: credits come from what Korapay confirms
 // to the server, so the wallet always asks the server afterwards.
+//
+// Hosts the script uses (read from the script on 2026-12-17); the website's
+// Content-Security-Policy in deploy/nginx/vesmo-landing.conf allows each:
+// - korablobstorage.blob.core.windows.net: the script, its font and an icon
+// - api.korapay.com: the script starts the charge from the page
+// - checkout.korapay.com (live keys) and test-checkout.korapay.com (test keys):
+//   the payment frame
 
 export type Popup = {
   key: string;

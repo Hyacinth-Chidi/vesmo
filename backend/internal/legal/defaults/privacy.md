@@ -11,6 +11,7 @@ Vesmo is run by Techfamz, [registered business name], [business address], Nigeri
 - **Your numbers:** for each number you buy, the app it was for, the country, the phone number, the SMS messages it received and the codes in them.
 - **Payments:** the payment reference, amount and status from Korapay or Google Play. Your card or bank details go to Korapay or Google, never to us.
 - **Your device:** a notification token if you allow notifications, so we can tell you when a code arrives.
+- **Cookies:** The website keeps you signed in with one cookie, `vesmo_refresh`. It's strictly necessary, can't be read by the site's scripts, and lasts 30 days since you last used the website, or until you sign out. Vesmo uses no tracking or advertising cookies.
 - **Technical data:** your IP address is used to stop abuse (for example, too many sign-in attempts). It isn't stored with your account; our web server's access logs keep it for up to 14 days to investigate attacks.
 
 ## Why we use it

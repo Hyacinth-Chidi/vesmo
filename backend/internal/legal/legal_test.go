@@ -28,3 +28,11 @@ func TestDefaultsAreCurrencyNeutral(t *testing.T) {
 		t.Errorf("privacy lacks %q", want)
 	}
 }
+
+// The website keeps people signed in with a cookie; the policy says which, why and for how long.
+func TestPrivacyMentionsSignInCookie(t *testing.T) {
+	want := "The website keeps you signed in with one cookie, `vesmo_refresh`. It's strictly necessary, can't be read by the site's scripts, and lasts 30 days since you last used the website, or until you sign out. Vesmo uses no tracking or advertising cookies."
+	if !strings.Contains(fallback("privacy").Body, want) {
+		t.Errorf("privacy lacks the cookie paragraph %q", want)
+	}
+}
