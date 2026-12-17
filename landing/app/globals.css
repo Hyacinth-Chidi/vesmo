@@ -348,6 +348,7 @@ button.pill:disabled, button.ghost:disabled { opacity: .5; cursor: default; }
 .simcard.tilt { transform: rotate(-4deg); }
 .simcard-chip { width: 46px; height: 38px; border-radius: 9px; border: 2.6px solid #111; display: grid; place-items: center; }
 .simcard-no { margin-top: 22px; font-size: 25px; letter-spacing: .6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.simcard.empty .simcard-no { font-size: 22px; font-weight: 700; letter-spacing: -.2px; }
 .simcard-no.code { font-size: 34px; letter-spacing: 4px; margin-top: 16px; }
 .simcard-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; font-weight: 600; color: #333; }
 .simcard-meta .flag-img { box-shadow: none; }

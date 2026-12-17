@@ -5,6 +5,33 @@ import { formatCode } from "@/lib/orderFormat";
  * The brushed-silver SIM card: the number while it waits, the code once it
  * arrives. Cut corner top right, chip with the split V, as on the mockups.
  */
+
+/** The same card with no number on it yet: home always shows a SIM card. */
+export function EmptySimCard() {
+  return (
+    <div className="simcard empty" role="group" aria-label="No active number">
+      <Chip />
+      <div className="simcard-no">No active number</div>
+      <div className="simcard-meta">
+        <span>Pick an app to get one</span>
+      </div>
+      <div className="simcard-st">
+        <span>Your code shows up here</span>
+      </div>
+    </div>
+  );
+}
+
+function Chip() {
+  return (
+    <div className="simcard-chip" aria-hidden>
+      <svg viewBox="34 46 31 24" width="22" height="18">
+        <path d="M34.79 46.04H43.29L47.71 57.6L49.75 65.08L51.79 57.6L56.21 46.04H59.95L64.71 50.8L54.17 69.84H45.33Z" fill="#111" />
+      </svg>
+    </div>
+  );
+}
+
 export function SimCard({
   phone, service, code, countdown, tilt, country, compact, caption, status = "Waiting for the code",
 }: {
@@ -23,11 +50,7 @@ export function SimCard({
   const cls = ["simcard", tilt ? "tilt" : "", compact ? "compact" : ""].filter(Boolean).join(" ");
   return (
     <div className={cls} role="group" aria-label={`${service} number ${phone}`}>
-      <div className="simcard-chip" aria-hidden>
-        <svg viewBox="34 46 31 24" width="22" height="18">
-          <path d="M34.79 46.04H43.29L47.71 57.6L49.75 65.08L51.79 57.6L56.21 46.04H59.95L64.71 50.8L54.17 69.84H45.33Z" fill="#111" />
-        </svg>
-      </div>
+      <Chip />
       {code ? (
         <>
           {caption && <div className="simcard-cap">{caption}</div>}

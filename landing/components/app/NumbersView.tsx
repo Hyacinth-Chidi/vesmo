@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import AppLogo from "@/components/AppLogo";
-import { SimCard } from "@/components/SimCard";
+import { EmptySimCard, SimCard } from "@/components/SimCard";
 import { toast } from "@/components/Toast";
 import { digits } from "@/lib/api";
 import { api, messageOf } from "@/lib/client";
@@ -64,9 +64,9 @@ export function NumbersView({ focus }: { focus?: string }) {
       {active === null ? (
         <NumbersSkeleton />
       ) : active.length === 0 ? (
-        <p className="nv-empty">
-          No active numbers. Pick an app to get one: the code shows up here.
-        </p>
+        <div className="nv-active">
+          <EmptySimCard />
+        </div>
       ) : (
         active.map((o) => <ActiveOrder key={o.id} initial={o} focused={o.id === focused} onSettled={reload} />)
       )}

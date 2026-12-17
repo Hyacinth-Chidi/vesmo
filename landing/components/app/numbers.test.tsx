@@ -135,6 +135,11 @@ describe("NumbersView", () => {
     const failed = screen.getByText("+1 415 555 0144").closest("li") as HTMLElement;
     expect(within(failed).getByText("No code came")).toBeInTheDocument();
     expect(within(failed).getByText("Refunded")).toBeInTheDocument();
-    expect(screen.getByText(/No active numbers/)).toBeInTheDocument();
+    // No active number: the SIM card still shows, empty.
+    const card = screen.getByRole("group", { name: "No active number" });
+    expect(card).toHaveClass("simcard");
+    expect(within(card).getByText("No active number")).toBeInTheDocument();
+    expect(within(card).getByText("Pick an app to get one")).toBeInTheDocument();
+    expect(within(card).getByText("Your code shows up here")).toBeInTheDocument();
   });
 });
