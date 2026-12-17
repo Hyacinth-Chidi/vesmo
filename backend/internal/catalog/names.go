@@ -29,10 +29,20 @@ func serviceInfo(slug string) (name string, rank int) {
 			return p.name, i + 1
 		}
 	}
+	if n, ok := serviceNames[slug]; ok {
+		return n, 0
+	}
 	if slug == "" {
 		return slug, 0
 	}
 	return strings.ToUpper(slug[:1]) + slug[1:], 0
+}
+
+// serviceNames spells brands a capitalised slug gets wrong ("Linkedin"),
+// because these names reach page titles and search results.
+var serviceNames = map[string]string{
+	"linkedin": "LinkedIn", "paypal": "PayPal", "wechat": "WeChat", "youtube": "YouTube",
+	"ebay": "eBay", "icq": "ICQ", "aliexpress": "AliExpress", "playstation": "PlayStation",
 }
 
 // countryNames corrects names 5SIM spells wrongly or oddly, by 5SIM slug.
