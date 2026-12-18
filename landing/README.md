@@ -5,6 +5,9 @@ app and per country; customers sign in and buy numbers, top up, talk to
 support and manage their account, all on this site. A static Next.js export
 in the app's dark style.
 
+How it works inside (data, sign-in, payments):
+[`docs/how-it-works/website.md`](../docs/how-it-works/website.md).
+
 ## Pages
 
 | Path | What |

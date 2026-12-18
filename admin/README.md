@@ -5,6 +5,9 @@ plain files in `out/`, served by nginx at `admin.vesmo.techfamz.com`. nginx also
 proxies `/admin/v1/` on the same host to the Go binary, so every call is
 same-origin. There is no Node process in production.
 
+How it works inside (pages, data, sign-in):
+[`docs/how-it-works/admin.md`](../docs/how-it-works/admin.md).
+
 ## Develop
 
 Start the backend (`vesmo serve`, default `127.0.0.1:8080`), create an admin

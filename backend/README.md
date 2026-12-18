@@ -4,6 +4,8 @@ One Go binary: the customer API (`/v1`), the admin API (`/admin/v1`), the
 background workers (catalogue refresher, order poller, reconciler, payments
 worker) and a few operator commands.
 
+How it works inside (packages, money rules, workers):
+[`docs/how-it-works/backend.md`](../docs/how-it-works/backend.md).
 Design: [`docs/superpowers/specs/2026-12-08-vesmo-design.md`](../docs/superpowers/specs/2026-12-08-vesmo-design.md).
 5SIM API notes: [`docs/5sim-api-reference.md`](../docs/5sim-api-reference.md).
 
@@ -28,6 +30,7 @@ stored encrypted in the database**, never an environment variable.
 | `RECONCILE_EVERY` | `15m` | compare with 5SIM's recent orders |
 | `BALANCE_CHECK_EVERY` | `5m` | 5SIM balance alert |
 | `LEDGER_CHECK_EVERY` | `24h` | balances vs ledger |
+| `CURRENCY_REFRESH` | `24h` | exchange rates from open.er-api.com |
 
 ## Commands
 
@@ -84,18 +87,22 @@ Settings (admin → settings): `public_api_url` (e.g.
   webhook URL to `https://api.vesmo.techfamz.com/v1/webhooks/korapay`. Credits
   are granted only after the backend re-queries the charge; a sweeper re-checks
   pending payments every 5 minutes.
-- **Google Play:** create one consumable product per pack (its ID and ₦ price
-  go on the pack), set `google-play-service-account` (Play Console → API
-  access; needs "View financial data" and "Manage orders"), and create a
-  Pub/Sub **push** subscription with authentication to
+- **Google Play** (app only): create one consumable product per pack in Play
+  Console and put only its product ID on the pack. The price is set in Play
+  Console, and every Play sale is recorded in US dollars. Set
+  `google-play-service-account` (Play Console → API access; needs "View
+  financial data" and "Manage orders"), and create a Pub/Sub **push**
+  subscription with authentication to
   `https://api.vesmo.techfamz.com/v1/webhooks/play`; put its audience and
   service-account email in the settings above.
-- **Billing choice:** Korapay purchases started with Google's
-  `external_transaction_token` are reported to Google automatically (within
-  the 24-hour deadline; alerts after 12 hours). Tax is reported as ₦0 —
-  confirm the VAT treatment before launch.
+- **Korapay in the app** (`korapay_in_app`, on by default): off hides Korapay
+  in the Android app; the website keeps it.
+- **Google's billing-choice program** is not used. The backend still has code
+  that would report Korapay purchases started with Google's
+  `external_transaction_token`; it stays dormant because the app never sends
+  one.
 - **Push:** set `firebase-service-account` (Firebase → project settings →
-  service accounts).
+  service accounts). The app doesn't register push tokens yet.
 - **Currencies:** admin → Settings → Currencies. Each pack has one US-dollar
   price; the backend converts it with a daily rate from open.er-api.com
   (ExchangeRate-API), adds the currency's margin (5% to start), rounds up to
@@ -110,11 +117,10 @@ Settings (admin → settings): `public_api_url` (e.g.
 - **Reports** are in US dollars (USD4) with a naira equivalent. Earnings are the
   markup on delivered numbers; top-ups are customers' money, never earnings.
 
-The Android app must (Plan 3): set `obfuscatedAccountId` to the customer's
-`public_id` on every Play purchase, send the billing-choice
-`externalTransactionToken` with `POST /v1/payments/korapay`, and register its
-FCM token with `POST /v1/me/push-tokens` (Android notification channel
-`codes`).
+The Android app sets `obfuscatedAccountId` to the customer's `public_id` on
+every Play purchase, which is how the backend ties a purchase to one account.
+Once it registers FCM tokens with `POST /v1/me/push-tokens`, it should use
+the Android notification channel `codes`.
 
 Nothing is sold until the vCredit value is set (admin → Pricing, in dollars):
 without it the catalogue has no listings. Packs show only in a currency that
