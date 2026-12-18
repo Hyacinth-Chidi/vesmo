@@ -13,6 +13,7 @@ import { FormSkeleton } from "@/components/Skeleton";
 import ConfirmAction from "@/components/ConfirmAction";
 import CurrenciesSection from "@/components/CurrenciesSection";
 import SettingsSection from "@/components/SettingsSection";
+import Switch from "@/components/Switch";
 import TwoStepSection from "@/components/TwoStepSection";
 import { Button, ErrorBanner, PageHeader, PasswordInput } from "@/components/ui";
 
@@ -212,6 +213,9 @@ function SettingsTabs() {
                 )}
               </div>
             )}
+            {tab.id === "korapay" && s && (
+              <KorapayInAppRow key={String(s.korapay_in_app)} on={s.korapay_in_app !== false} onSaved={settings.reload} />
+            )}
             {tab.fields.length > 0 && (
               <div className="py-5">
                 {!s ? <FormSkeleton fields={tab.fields.length} /> : (
@@ -224,6 +228,36 @@ function SettingsTabs() {
         )}
       </section>
     </>
+  );
+}
+
+/** Korapay in the app: off hides it in the Android app; the website keeps it. */
+function KorapayInAppRow({ on, onSaved }: { on: boolean; onSaved: () => void }) {
+  const [shown, setShown] = useState(on);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function toggle() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const n = await api<Settings>("/settings", { method: "PUT", body: { korapay_in_app: !shown } });
+      setShown(n.korapay_in_app);
+      onSaved();
+    } catch (e) {
+      setErr((e as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] py-5">
+      <div>
+        <h3 className="text-sm font-semibold">Korapay in the app</h3>
+        <p className="mt-1 text-xs text-[#6f6f6f]">Off hides Korapay in the Android app. The website keeps it.</p>
+        {err && <p role="alert" className="mt-2 text-sm text-[var(--red)]">{err}</p>}
+      </div>
+      <Switch on={shown} label="Korapay in the app" busy={busy} onToggle={toggle} />
+    </div>
   );
 }
 

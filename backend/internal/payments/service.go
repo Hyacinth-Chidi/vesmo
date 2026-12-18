@@ -33,6 +33,9 @@ var (
 	ErrCurrencyUnavailable = errors.New("payments: top-ups aren't available in this currency")
 	// ErrPriceChanged: the price differs from the one the customer was shown.
 	ErrPriceChanged = errors.New("payments: the price changed")
+	// ErrKorapayOffInApp means the owner switched Korapay off in the app; the
+	// website keeps it.
+	ErrKorapayOffInApp = errors.New("payments: korapay is off in the app")
 )
 
 // maxStartsPerHour caps Korapay checkouts a customer can open per hour, so a
@@ -173,6 +176,13 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, cur st
 	case verified == nil:
 		return Payment{}, nil, ErrEmailUnverified
 	}
+	cfg, err := LoadConfig(ctx, s.DB)
+	if err != nil {
+		return Payment{}, nil, err
+	}
+	if !popup && !cfg.KorapayInApp {
+		return Payment{}, nil, ErrKorapayOffInApp
+	}
 	pack, err := PackByID(ctx, s.DB, packID)
 	if err != nil {
 		return Payment{}, nil, err
@@ -201,10 +211,6 @@ func (s *Service) StartKorapay(ctx context.Context, userID, packID int64, cur st
 	}
 	if shownMinor != nil && *shownMinor != price {
 		return Payment{}, nil, ErrPriceChanged
-	}
-	cfg, err := LoadConfig(ctx, s.DB)
-	if err != nil {
-		return Payment{}, nil, err
 	}
 	if cfg.PublicAPIURL == "" {
 		s.alert(ctx, "payments-unconfigured", "Korapay payments need the public API URL in admin settings.")

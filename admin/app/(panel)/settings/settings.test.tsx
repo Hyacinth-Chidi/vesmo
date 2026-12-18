@@ -10,7 +10,7 @@ import { queryClient } from "@/lib/queryClient";
 const settings = {
   public_api_url: "", owner_alert_email: "", play_package_name: "", rtdn_audience: "", rtdn_service_account: "",
   website_url: "https://vesmo.techfamz.com", google_web_client_id: "", korapay_public_key: "",
-  korapay_fee_bp: 200, google_external_fee_bp: 1100, play_fee_bp: 1500,
+  korapay_fee_bp: 200, google_external_fee_bp: 1100, play_fee_bp: 1500, korapay_in_app: true,
   max_active_orders: 3, cancel_limit_per_hour: 5, low_balance_usd4: 50000, updated_at: "2026-12-09T09:00:00Z",
 };
 
@@ -183,6 +183,18 @@ describe("settings", () => {
     await u.type(screen.getByLabelText("Korapay public key"), "pk_live_abc123");
     await u.click(screen.getByRole("button", { name: "Save Korapay settings" }));
     await waitFor(() => expect(m.last("PUT /admin/v1/settings")?.body).toEqual({ korapay_public_key: "pk_live_abc123" }));
+  });
+
+  it("turning Korapay off in the app", async () => {
+    navState.search = "tab=korapay";
+    const m = setup();
+    render(<SettingsPage />);
+    const sw = await screen.findByRole("switch", { name: "Korapay in the app" });
+    expect(sw).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("Off hides Korapay in the Android app. The website keeps it.")).toBeInTheDocument();
+    await userEvent.setup().click(sw);
+    await waitFor(() => expect(m.last("PUT /admin/v1/settings")?.body).toEqual({ korapay_in_app: false }));
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
   });
 
   it("has the Google web client ID under App sign-in", async () => {

@@ -55,6 +55,7 @@ func decodeStrict(w http.ResponseWriter, r *http.Request, v any) bool {
 type settingSpec struct {
 	col     string
 	isInt   bool
+	isBool  bool // only JSON true or false
 	pricing bool // a change re-prices the catalogue
 	min     int64
 	max     int64
@@ -113,6 +114,7 @@ var settingSpecs = map[string]settingSpec{
 	"website_url":            {col: "website_url", check: publicURL},
 	"google_web_client_id":   {col: "google_web_client_id", check: googleClientIDRe.MatchString},
 	"korapay_public_key":     {col: "korapay_public_key", check: korapayPublicKeyRe.MatchString},
+	"korapay_in_app":         {col: "korapay_in_app", isBool: true},
 }
 
 // settingsView is the settings row plus derived fields for the admin.
@@ -172,7 +174,17 @@ func (a *api) adminPutSettings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var val any
-		if spec.isInt {
+		if spec.isBool {
+			switch string(bytes.TrimSpace(raw)) {
+			case "true":
+				val = true
+			case "false":
+				val = false
+			default:
+				badRequest(w, k+" must be true or false.")
+				return
+			}
+		} else if spec.isInt {
 			var n int64
 			if err := json.Unmarshal(raw, &n); err != nil || n < spec.min || n > spec.max {
 				badRequest(w, fmt.Sprintf("%s must be a whole number from %d to %d.", k, spec.min, spec.max))

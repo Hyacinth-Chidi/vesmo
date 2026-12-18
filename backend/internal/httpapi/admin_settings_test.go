@@ -236,3 +236,25 @@ func TestWebsiteSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsKorapayInAppIsABoolean(t *testing.T) {
+	e := setupAdmin(t)
+	tok := e.login(t)
+	if r := e.do(t, "GET", "/admin/v1/settings", tok, nil); r.status != 200 || r.body["korapay_in_app"] != true {
+		t.Fatalf("default = %d %v", r.status, r.body["korapay_in_app"])
+	}
+	if r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"korapay_in_app": false}); r.status != 200 {
+		t.Fatalf("switch off = %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "GET", "/admin/v1/settings", tok, nil); r.body["korapay_in_app"] != false {
+		t.Fatalf("after switching off = %v", r.body["korapay_in_app"])
+	}
+	for _, v := range []any{"no", nil, 0} {
+		r := e.do(t, "PUT", "/admin/v1/settings", tok, map[string]any{"korapay_in_app": v})
+		errObj, _ := r.body["error"].(map[string]any)
+		msg, _ := errObj["message"].(string)
+		if r.status != 400 || msg != "korapay_in_app must be true or false." {
+			t.Errorf("%#v: %d %v", v, r.status, r.body)
+		}
+	}
+}

@@ -88,3 +88,22 @@ func TestPopupUnderpaymentGetsFewerCredits(t *testing.T) {
 		t.Fatalf("balance = %d after paying half, want fewer than the pack's 500", b)
 	}
 }
+
+func TestKorapayOffInAppRefusesAppCheckout(t *testing.T) {
+	e := newEnv(t)
+	e.withPublicKey(t, "pk_test_abc")
+	if _, err := e.pool.Exec(context.Background(), `UPDATE settings SET korapay_in_app = false`); err != nil {
+		t.Fatal(err)
+	}
+	uid := e.user(t, "a@x.com", true, false)
+	if _, _, err := e.svc.StartKorapay(context.Background(), uid, e.pack, "", nil, "", false); !errors.Is(err, ErrKorapayOffInApp) {
+		t.Fatalf("app checkout: err = %v; want ErrKorapayOffInApp", err)
+	}
+	if n := e.count(t, `SELECT count(*) FROM payments`); n != 0 {
+		t.Fatalf("payments = %d, want none", n)
+	}
+	// The website keeps Korapay.
+	if p, _ := e.startedPopup(t, uid); p.Status != "pending" {
+		t.Fatalf("website checkout = %+v", p)
+	}
+}

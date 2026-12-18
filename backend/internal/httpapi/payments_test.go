@@ -289,3 +289,22 @@ func TestKorapayStartCheckoutField(t *testing.T) {
 		t.Fatalf("redirect: %d %v", r.status, r.body)
 	}
 }
+
+func TestKorapayOffInAppAnswers403(t *testing.T) {
+	e := setupPayments(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `UPDATE settings SET korapay_in_app = false, korapay_public_key = 'pk_test_abc'`); err != nil {
+		t.Fatal(err)
+	}
+	tok := e.register(t, "a@x.com", 0)
+	e.verify(t, "a@x.com")
+	r := e.do(t, "POST", "/v1/payments/korapay", tok, map[string]any{"pack_id": e.pack})
+	errObj, _ := r.body["error"].(map[string]any)
+	msg, _ := errObj["message"].(string)
+	if r.status != 403 || errCode(r) != "korapay_off" || msg != "Korapay isn't available in the app right now." {
+		t.Fatalf("app checkout = %d %v", r.status, r.body)
+	}
+	if r := e.do(t, "POST", "/v1/payments/korapay", tok, map[string]any{"pack_id": e.pack, "checkout": "popup"}); r.status != 201 && r.status != 200 {
+		t.Fatalf("website checkout = %d %v", r.status, r.body)
+	}
+}

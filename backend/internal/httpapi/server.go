@@ -284,6 +284,9 @@ func (a *api) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusUnprocessableEntity, "currency_unavailable", "Top-ups aren't available in your country yet.", nil)
 	case errors.Is(err, payments.ErrTooManyStarts):
 		writeError(w, http.StatusTooManyRequests, "too_many_attempts", "Too many payments started. Try again later.", nil)
+	case errors.Is(err, payments.ErrKorapayOffInApp):
+		// Older apps show this as a toast, so it must not mention Google Play.
+		writeError(w, http.StatusForbidden, "korapay_off", "Korapay isn't available in the app right now.", nil)
 	case errors.Is(err, payments.ErrPurchaseMismatch):
 		writeError(w, http.StatusForbidden, "purchase_mismatch", "This purchase belongs to another account.", nil)
 	case errors.Is(err, payments.ErrPurchaseInvalid):
