@@ -101,6 +101,11 @@ func UpdateRates(ctx context.Context, q db.Querier, f Feed, now time.Time, alert
 		return err
 	}
 	rates, feedErr := f.Latest(ctx)
+	if feedErr == nil {
+		if err := SaveFeedRates(ctx, q, rates, now); err != nil {
+			return err
+		}
+	}
 	for code, c := range cs {
 		if code == "USD" || feedErr != nil {
 			continue
