@@ -2,37 +2,43 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Android customers pay for a vCredit pack with Google Play or Korapay from a "Pay with" sheet. Every Google Play purchase is confirmed with Google, credited exactly once, and reported at what Google really collected.
+**Goal:** Android customers pay for a vCredit pack with Google Play or Korapay from a "Pay with" sheet. Every Google Play purchase is confirmed with Google, credited exactly once, and reported at what Google really collected. Korapay customers pay Korapay's fee on top of the pack price.
 
 **Architecture:** The backend already verifies, credits and consumes Play purchases (`internal/payments/play.go`, `rtdn.go`, worker). This plan:
 - drops the naira Play price and records Play sales in dollars;
 - fetches each order's real amounts from Google's Orders API;
-- adds a "Korapay in the app" switch;
+- adds two switches: "Korapay in the app", and "Customers pay Korapay's fee", which every Korapay payment remembers when it starts;
 - lets the app ask for Play packs.
 
 The Flutter app gets three parts: a thin layer over `in_app_purchase`, a purchase controller that runs for the whole app session, and the wallet's "Pay with" sheet.
 
 **Tech Stack:**
 - **Backend:** Go, pgx, goose, `google.golang.org/api/androidpublisher/v3` (v0.317.0).
-- **Admin panel:** Next.js and vitest.
+- **Admin panel and website:** Next.js and vitest.
 - **App:** Flutter 3.50.2 / Dart 3.14.2, Riverpod 3, `in_app_purchase` ^3.3.2 (needs Flutter ≥ 3.44, Dart ≥ 3.12).
 
-**Spec:** `docs/superpowers/specs/2026-12-17-google-play-billing-design.md` (approved 2026-12-18).
+**Spec:** `docs/superpowers/specs/2026-12-17-google-play-billing-design.md` (approved 2026-12-18, including the section "Customers pay Korapay's fee").
 
 ## Global Constraints
 
 - **Two repos:**
-  - Backend and admin panel: `vesmo`, branch `play-billing` (exists).
+  - Backend, admin panel and website: `vesmo`, branch `play-billing` (exists).
   - App: `vesmo-app`, new branch `play-billing` from `main`.
 - **Execute in this session:** no subagents of any kind. The final review is a self-review and must be reported as one.
 - **Commits:** the owner's git profile only, with no `Co-Authored-By` or other Claude lines. Merge or push only when the owner asks.
 - **TDD:** watch every new test fail before writing its code.
+- **Migration numbers** (00018–00022) assume the tasks run in order. If they don't, for example because Task 3 waits for the owner, give each new migration the next free number when you create it.
 - **Crediting a Play purchase:**
   - only after Google reports it purchased (`purchaseState` 0);
   - exactly once per purchase token;
   - only to the Vesmo account whose public ID equals the purchase's `obfuscatedExternalAccountId`.
 - **Completing a purchase:** the app calls `completePurchase` only after the server answered `succeeded` for it.
-- **Compatibility:** installed apps that don't send `play=1` keep today's `/v1/packs` answer. The website stays Korapay only.
+- **Korapay's fee:**
+  - Each Korapay payment records at its start whether the customer pays Korapay's fee.
+  - The fee a customer pays is never credited as vCredits.
+  - A customer who paid Korapay's full total gets exactly the pack.
+- **Secrets:** a Korapay secret key never goes into chat, a commit or a log.
+- **Compatibility:** installed apps that don't send `play=1` keep today's `/v1/packs` answer, apart from the added `korapay_fee_on_top` field. The website stays Korapay only.
 - **Money is integers:** minor units, micros (millionths of a major unit) or USD4 (ten-thousandths of a dollar). Floats appear only to display a formatted price.
 - **App look:** `showVesmoSheet` sheets, toast A, no green anywhere, black-and-white tick, no delivery-time claims.
 - **Copy, exactly as in the spec:**
@@ -40,25 +46,27 @@ The Flutter app gets three parts: a thin layer over `in_app_purchase`, a purchas
   - "Not available right now";
   - "Payment pending. Your vCredits arrive when Google confirms it.";
   - "This purchase belongs to another Vesmo account. Sign in to that account to receive it.";
-  - "Top-up received".
+  - "Top-up received";
+  - "Korapay adds its fee at checkout."
 - **Check the docs** before using a library API named here: Context7 `/websites/pub_dev_packages_in_app_purchase`, and the androidpublisher v3 source in the Go module cache.
 
 Test commands:
 - **Backend:** `cd backend && export PATH="$HOME/sdk/go/bin:$PATH" TEST_DATABASE_URL="$(cat ~/.vesmo/test_database_url)" && go test ./... -count=1`. Local Postgres must be running.
 - **Admin panel:** `cd admin && npm test && npm run lint && npm run typecheck`.
+- **Website:** `cd landing && npm test && npm run lint && npm run typecheck`.
 - **App:** `cd vesmo-app && export PATH="/c/dev/flutter/bin:$PATH" && flutter test && flutter analyze`.
 
 ## Review Focus
 
-1. **Two Vesmo accounts on one phone:** a purchase made as account A reaches the app while B is signed in. The server refuses it, the app leaves it unfinished, and the customer is told to sign in to the other account. Test: Task 8, `a purchase for another account is not completed`.
-2. **An already-credited purchase comes back as "restored"** (the app died before finishing it). There must be no second credit and no second "Top-up received". Test: Task 8, `a restored purchase that was already credited shows nothing`.
-3. **The network drops while the app sends a purchase.** It stays unfinished with Google and is credited on the next wallet visit. Test: Task 8, `a network failure leaves the purchase for later`.
+1. **Two Vesmo accounts on one phone:** a purchase made as account A reaches the app while B is signed in. The server refuses it, the app leaves it unfinished, and the customer is told to sign in to the other account. Test: Task 11, `a purchase for another account is not completed`.
+2. **An already-credited purchase comes back as "restored"** (the app died before finishing it). There must be no second credit and no second "Top-up received". Test: Task 11, `a restored purchase that was already credited shows nothing`.
+3. **The network drops while the app sends a purchase.** It stays unfinished with Google and is credited on the next wallet visit. Test: Task 11, `a network failure leaves the purchase for later`.
 4. **The owner edits a pack while a Google purchase is pending** (a cash payment). The customer gets the pack as it was when they bought it. Test: Task 1, `TestPendingPlayPurchaseKeepsItsPackSnapshot`.
-5. **Google's order is in a currency the rate feed lacks.** The sale keeps its dollar estimate, and after 24 hours one reconcile item appears, once. Test: Task 5, `TestPlayOrderInUnknownCurrencyGivesUpAfterADay`.
+5. **A customer paying Korapay's fee sends ₦1 less than Korapay's total by bank transfer.** They are credited by today's underpayment rule, applied to what is left after Korapay's fee; the fee is never credited. Test: Task 4, `TestCustomerPaidFeeTransferShortByOneNaira`.
 
 ---
 
-## Part 1: backend and admin panel (repo `vesmo`, branch `play-billing`)
+## Part 1: backend, admin panel and website (repo `vesmo`, branch `play-billing`)
 
 ### Task 1: Play packs carry only a product ID; Play sales are recorded in dollars
 
@@ -77,9 +85,9 @@ Test commands:
   - every test that sets `play_kobo`: find them with `grep -rn "play_kobo\|PlayKobo" backend/internal --include=*_test.go` (10 today)
 
 **Interfaces:**
-- **Produces, for Tasks 3, 5 and 7:**
+- **Produces, for Tasks 6, 8 and 10:**
   - `payments.Pack` without `PlayKobo`.
-  - Play payment rows with `currency 'USD'`, `rate_e4` set to USD's rate, and `expected_kobo = std_kobo = pack.USDCents` at insert. That is the estimate until Task 5.
+  - Play payment rows with `currency 'USD'`, `rate_e4` set to USD's rate, and `expected_kobo = std_kobo = pack.USDCents` at insert. That is the estimate until Task 8.
   - `Floors` returns Korapay floors only.
   - `/v1/packs` `play` is `{"product_id": "..."}`.
   - Admin `Pack` type has no `play_kobo`.
@@ -172,7 +180,9 @@ Expected: PASS and clean.
   - `admin/app/(panel)/settings/settings.test.tsx`.
 
 **Interfaces:**
-- **Produces, for Tasks 3 and 10:**
+- **Produces, for Tasks 4, 5, 6 and 13:**
+  - `settingSpec.isBool` for boolean settings;
+  - `admin/components/Switch.tsx`;
   - `payments.Config.KorapayInApp bool`;
   - `payments.ErrKorapayOffInApp` → HTTP 403 with code `korapay_off` and message "Korapay isn't available in the app right now.";
   - settings JSON field `korapay_in_app`.
@@ -205,20 +215,171 @@ Expected: PASS.
 
 - [ ] **Step 5: Commit** `Settings: switch Korapay off in the app without touching the website`
 
-### Task 3: Packs for the app with Google Play
+### Task 3: Record Korapay's answers when the customer pays the fee (needs the owner)
+
+Korapay's docs don't say exactly how its payment check reports the amounts when the customer pays the fee, and one developer reported its checkout failing with that setting. Task 4's crediting rule is written from these real answers.
+
+Tasks 6–14 don't depend on Tasks 3–5. If the owner can't do this step straight away, continue with Task 6 and come back.
+
+**Files:**
+- Create: `backend/internal/korapay/testdata/fee_on_top_card.json`, `backend/internal/korapay/testdata/fee_on_top_transfer.json`. Each holds the `data` object of Korapay's charge answer, with the customer's name and email replaced by `Test Customer` and `test@example.com`.
+- A throwaway script in the session scratchpad. It is not committed.
+
+**Interfaces:**
+- **Produces, for Task 4:** the two fixtures, and a ledger note naming the fields that hold the customer's total, the amount Korapay expected, the fee, and the VAT (if Korapay reports it separately).
+
+- [ ] **Step 1: STOP and ask the owner** to put Korapay's test secret key (`sk_test_…`) in `C:\Users\HP\.vesmo\korapay_test_secret`. That file is outside both repos. Never print the key, paste it in chat or commit it.
+
+- [ ] **Step 2: Start two sandbox charges.** The script starts two ₦1,000 charges through `POST /merchant/api/v1/charges/initialize` with `merchant_bears_cost: false`, using the references `VSMFEE-CARD-<unix time>` and `VSMFEE-TRF-<unix time>`. It prints the two checkout URLs.
+
+Expected: both answers have `status: true` and a `checkout_url`.
+
+If Korapay refuses the setting, STOP and tell the owner. Then ledger a ruling that Tasks 4–5 and the fee parts of Tasks 10 and 13 are dropped.
+
+- [ ] **Step 3: The owner pays both.** They pay the first URL with Korapay's test card and the second by the sandbox bank transfer. Both pages should show Korapay's fee on top of ₦1,000.
+
+- [ ] **Step 4: Save Korapay's answers.** The script queries both charges (`GET /merchant/api/v1/charges/{reference}`) and saves each answer's `data` to the fixtures, with the name and email replaced.
+
+Expected: both have status "success". Record in the ledger which field holds ₦1,000 plus the fee, which holds the fee, and whether VAT is separate.
+
+- [ ] **Step 5: Commit** `Korapay: sandbox answers when the customer pays the fee`
+
+### Task 4: Customers pay Korapay's fee (backend)
+
+**Files:**
+- Create: `backend/internal/db/migrations/00020_korapay_fee_on_top.sql`.
+  - Up: `ALTER TABLE settings ADD COLUMN korapay_fee_on_top boolean NOT NULL DEFAULT true;` and `ALTER TABLE payments ADD COLUMN customer_pays_fee boolean NOT NULL DEFAULT false, ADD COLUMN customer_fee_minor bigint;`
+  - Down drops them.
+- Modify:
+  - `backend/internal/korapay/client.go`:
+    - `InitRequest.CustomerPaysFee bool` sends `merchant_bears_cost: !CustomerPaysFee`;
+    - `Query` reads the fields Task 3 found into `Charge.PaidMinor` (the customer's total), `Charge.FeeMinor` and a new `Charge.VATMinor` (0 when Korapay doesn't report VAT separately).
+  - `backend/internal/payments/config.go`: `KorapayFeeOnTop bool`.
+  - `backend/internal/payments/service.go`:
+    - `StartKorapay` stores `customer_pays_fee = cfg.KorapayFeeOnTop` on the payment and passes it to `Initialize`;
+    - `Popup` gains `MerchantBearsCost`;
+    - `settle` applies the rule below.
+  - `backend/internal/payments/korapay.go`: the `Outcome` carries the charge's VAT.
+  - `backend/internal/payments/packs.go`: when the fee is on top, `Floors` counts only `GoogleExternalFeeBP`.
+  - `backend/internal/httpapi/payments.go`: the popup JSON gains `merchant_bears_cost`, and `/v1/packs` adds `korapay_fee_on_top` to every answer.
+  - `backend/internal/httpapi/admin_settings.go`: `korapay_fee_on_top` becomes a bool setting.
+  - `backend/internal/admin/queries.go`: `PaymentRow.CustomerFeeMinor` (`customer_fee_minor`).
+- Test: `backend/internal/korapay/client_test.go`, `backend/internal/payments/korapay_test.go`, `backend/internal/payments/packs_test.go`, and the packs and settings tests in `backend/internal/httpapi`.
+
+**Interfaces:**
+- **Consumes:** the bool settings from Task 2 and the fixtures from Task 3.
+- **Produces, for Tasks 5, 10 and 13:** the settings field `korapay_fee_on_top`, the popup field `merchant_bears_cost`, the `/v1/packs` field `korapay_fee_on_top`, and `PaymentRow.customer_fee_minor`.
+
+- [ ] **Step 1: Write the failing tests.** Fill in the fee and VAT numbers from the fixtures:
+
+```go
+// TestQueryReadsFeeOnTopAnswers. Query on each fixture -> PaidMinor = the customer's total
+//   (100000 + the fee and VAT the fixture shows); FeeMinor and VATMinor as recorded.
+// TestInitializeTellsKorapayWhoPaysTheFee. CustomerPaysFee true -> the body has
+//   merchant_bears_cost false; CustomerPaysFee false -> true.
+// TestStartKorapaySnapshotsWhoPaysTheFee. Default settings -> payment customer_pays_fee true,
+//   popup merchant_bears_cost false. Setting off -> customer_pays_fee false and
+//   merchant_bears_cost true.
+// TestCustomerPaidFeeCreditsExactlyThePack. A ₦1,000 pack (100000 kobo) settled from the card
+//   fixture -> credits_granted = the pack's credits, paid_kobo 100000, provider_fee_kobo 0,
+//   customer_fee_minor = fee + VAT from the fixture.
+// TestCustomerPaidFeeTransferShortByOneNaira. The transfer fixture with the customer's total
+//   100 kobo lower -> credits_granted = CreditsFor(99900, 100000, ...) for the same pack,
+//   which is what today's rule gives a merchant-pays payment ₦1 short.
+// TestSwitchingOffMidPaymentKeepsTheSnapshot. Start with the fee on top, switch it off, then
+//   settle with the card fixture -> the same result as TestCustomerPaidFeeCreditsExactlyThePack.
+// TestFloorsWithTheFeeOnTop. 330 V, credit_value_usd6 10000, korapay_fee_bp 200,
+//   google_external_fee_bp 0 -> floor 330 cents with the fee on top; 337 cents with it off.
+// TestPacksSayWhetherTheFeeIsOnTop. /v1/packs, with and without play=1 -> korapay_fee_on_top
+//   true; false after switching it off.
+// TestSettingsKorapayFeeOnTopIsABoolean. PATCH {"korapay_fee_on_top": false} -> 200.
+```
+
+- [ ] **Step 2: Run them and watch them fail**
+
+Run: `go test ./internal/korapay ./internal/payments ./internal/httpapi -run 'FeeOnTop|FeeIsOnTop|WhoPaysTheFee|CustomerPaidFee|MidPayment' -count=1`
+Expected: FAIL to compile, because `CustomerPaysFee` and `VATMinor` are undefined.
+
+- [ ] **Step 3: Implement the settle rule.** When the payment's `customer_pays_fee` is true:
+  - `added = FeeMinor + VATMinor`, as Korapay reports them. If a fixture shows no fee field, STOP and ask.
+  - `received = PaidMinor − added`.
+  - Apply today's rules to `received`: `CreditsFor(received, expected, …)`, and Google's external fee is a share of `received`.
+  - Set `provider_fee_kobo = 0` and `customer_fee_minor = added`.
+
+  Payments with `customer_pays_fee` false settle exactly as today.
+
+- [ ] **Step 4: Run the backend suite**
+
+Expected: PASS, including every existing Korapay test.
+
+- [ ] **Step 5: Commit** `Payments: customers pay Korapay's fee, remembered on each payment`
+
+### Task 5: Customers pay Korapay's fee (admin panel, website and Terms)
+
+**Files:**
+- Modify:
+  - `admin/app/(panel)/settings/page.tsx`: the switch in the Korapay tab.
+  - `admin/app/(panel)/packs/page.tsx`: `korapayFloor`.
+  - `admin/app/(panel)/payments/view/page.tsx`: the customer's fee.
+  - `admin/lib/types.ts`
+  - `landing/lib/korapay.ts`: the `Popup` type and `initialize`.
+  - `landing/lib/api.ts`: `PackList.korapay_fee_on_top?: boolean`.
+  - `landing/components/app/WalletView.tsx`
+  - `landing/components/landing/PacksSection.tsx`
+  - `backend/internal/legal/defaults/terms.md`, and `DefaultDate` in `backend/internal/legal/legal.go` set to the day this task is done.
+- Test:
+  - `admin/app/(panel)/settings/settings.test.tsx`, `admin/app/(panel)/packs/packs.test.tsx`, `admin/app/(panel)/payments/payments.test.tsx`;
+  - `landing/lib/korapay.test.ts`, `landing/components/app/wallet.test.tsx`, `landing/app/home.test.tsx`;
+  - `backend/internal/legal/legal_test.go`.
+
+**Interfaces:**
+- **Consumes:** the fields from Task 4 and the `Switch` from Task 2.
+
+- [ ] **Step 1: Write the failing tests**
+  - **Admin settings:**
+    - The Korapay tab shows the switch "Customers pay Korapay's fee" (aria-checked true), with the hint "On: Korapay adds its fee at checkout. Off: you pay it."
+    - Clicking it PATCHes `{"korapay_fee_on_top": false}`.
+  - **Admin packs:** 330 V at a vCredit value of $0.01 shows "Covers fees from $3.30" with the fee on top, and "Covers fees from $3.37" with it off (`korapay_fee_bp` 200).
+  - **Admin payment view:** `customer_fee_minor` 2419 in NGN shows "Korapay fee paid by the customer: ₦24.19".
+  - **Website pop-up:** `initialize` receives `merchant_bears_cost: false` when the server's popup says false, and `true` when it says true or omits the field.
+  - **Website wallet:**
+    - With `korapay_fee_on_top: true`, the note under Pay reads "Card, bank transfer or mobile money, through Korapay. Korapay adds its fee at checkout."
+    - With `false`, the note stays as today.
+  - **Homepage prices:** with the fee on top, the text reads "Pay by card, bank transfer or mobile money through Korapay, which adds its fee at checkout. vCredits don't expire while your account is open."
+  - **Terms, `TestTermsMentionKorapaysFee`:** the default Terms contain "Korapay may add its own fee at checkout. When it does, you see it before you pay."
+
+- [ ] **Step 2: Run them and watch them fail**
+
+Run: `cd admin && npm test -- settings packs payments`, `cd landing && npm test -- korapay wallet home`, and `go test ./internal/legal -count=1`
+Expected: FAIL. The switch, the notes and the Terms sentence are missing.
+
+- [ ] **Step 3: Implement**
+  - **Admin floor:** `korapayFloor` uses `floorCents(credits, s.credit_value_usd6, (s.korapay_fee_on_top ? 0 : s.korapay_fee_bp) + s.google_external_fee_bp)`.
+  - **Terms:** add the sentence after the paragraph on line 13 of `terms.md`.
+  - **Website notes:** they read the flag from the packs answer; when it's missing, there's no note.
+
+- [ ] **Step 4: Run the admin panel, website and backend checks**
+
+Expected: PASS and clean.
+
+- [ ] **Step 5: Commit** `Admin and website: customers pay Korapay's fee, and are told before they pay`
+
+Tell the owner: if they have saved their own Terms in the admin panel, the website shows that saved version, so they need to add the sentence there themselves.
+
+### Task 6: Packs for the app with Google Play
 
 **Files:**
 - Modify: `backend/internal/httpapi/payments.go` (`packs`, `packJSON`).
 - Test: the file that tests `GET /v1/packs` (find it with `grep -rln '"/v1/packs' backend/internal/httpapi/*_test.go`).
 
 **Interfaces:**
-- **Consumes:** `Config.KorapayInApp` (Task 2) and `Pack.PlayProductID` (Task 1).
-- **Produces, for Task 7:** `GET /v1/packs?country=XX&play=1` returns `{"currency": {...}|null, "packs": [{"id", "name", "credits", "badge", "price_minor": int|null, "korapay_kobo", "play": {"product_id"}|null}], "korapay_in_app": bool}`.
+- **Consumes:** `Config.KorapayInApp` (Task 2), `Pack.PlayProductID` (Task 1), and `korapay_fee_on_top`, already on every answer (Task 4).
+- **Produces, for Task 10:** `GET /v1/packs?country=XX&play=1` returns `{"currency": {...}|null, "packs": [{"id", "name", "credits", "badge", "price_minor": int|null, "korapay_kobo", "play": {"product_id"}|null}], "korapay_in_app": bool, "korapay_fee_on_top": bool}`.
 
 - [ ] **Step 1: Write the failing tests**
   - **`TestPacksForTheAppIncludePlayOnlyPacks`:** USD switched off, country `FR`, one pack with product `pack_330`.
     - With `play=1`: `currency` is null, and the pack is listed with `price_minor` null and `play.product_id` `"pack_330"`.
-    - Without `play=1`: `{"currency": null, "packs": []}`, as today.
+    - Without `play=1`: `currency` is null and `packs` is empty, as today.
   - **`TestPacksForTheAppSayWhetherKorapayIsOn`:**
     - With `play=1`: `korapay_in_app` is true by default and false after switching it off.
     - Without `play=1`: the key is absent.
@@ -240,17 +401,17 @@ Expected: PASS.
 
 - [ ] **Step 5: Commit** `Packs API: Google Play packs and the Korapay switch for the app`
 
-### Task 4: Exchange rates for every currency
+### Task 7: Exchange rates for every currency
 
 **Files:**
-- Create: `backend/internal/db/migrations/00020_fx_feed_rates.sql`:
+- Create: `backend/internal/db/migrations/00021_fx_feed_rates.sql`:
   `CREATE TABLE fx_feed_rates (code text PRIMARY KEY CHECK (code ~ '^[A-Z]{3}$'), per_usd_e6 bigint NOT NULL CHECK (per_usd_e6 > 0), at timestamptz NOT NULL);`. Down drops it.
 - Create: `backend/internal/currency/feed_rates.go`
 - Modify: `backend/internal/currency/rates.go`. `UpdateRates` saves the whole feed before it updates the currencies table.
 - Test: `backend/internal/currency/feed_rates_test.go`
 
 **Interfaces:**
-- **Produces, for Task 5:**
+- **Produces, for Task 8:**
   - `func SaveFeedRates(ctx context.Context, q db.Querier, rates map[string]string, now time.Time) error`. Upserts every parsable, positive rate and skips the rest.
   - `func MicrosToUSD4(ctx context.Context, q db.Querier, code string, micros int64) (int64, error)`.
     - `USD`: `micros / 100`.
@@ -283,10 +444,10 @@ Expected: PASS.
 
 - [ ] **Step 5: Commit** `Rates: keep the feed's rate for every currency`
 
-### Task 5: What Google really collected
+### Task 8: What Google really collected
 
 **Files:**
-- Create: `backend/internal/db/migrations/00021_play_orders.sql`.
+- Create: `backend/internal/db/migrations/00022_play_orders.sql`.
   - **Columns on `payments`:** `play_test boolean NOT NULL DEFAULT false`, `play_currency text`, `play_total_micros bigint`, `play_tax_micros bigint`, `play_payout_micros bigint`, `play_order_at timestamptz`.
   - **Index:** `CREATE INDEX payments_play_order_idx ON payments (settled_at) WHERE provider = 'play' AND status = 'succeeded' AND play_order_at IS NULL;`
   - **Down** drops them.
@@ -300,8 +461,8 @@ Expected: PASS.
 - Test: `backend/internal/payments/play_orders_test.go`, `backend/internal/playstore/client_test.go`
 
 **Interfaces:**
-- **Consumes:** `currency.MicrosToUSD4` (Task 4) and the Play rows from Task 1.
-- **Produces, for Task 6:**
+- **Consumes:** `currency.MicrosToUSD4` (Task 7) and the Play rows from Task 1.
+- **Produces, for Task 9:**
   - `type PlayOrder struct { Currency string; TotalMicros, TaxMicros, PayoutMicros int64 }`;
   - the Play interface gains `GetOrder(ctx context.Context, orderID string) (PlayOrder, error)`;
   - `func (s *Service) FetchPlayOrders(ctx context.Context) error`;
@@ -362,7 +523,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Commit** `Payments: record what Google really collected for each Play sale`
 
-### Task 6: The payments list shows what the Google buyer paid
+### Task 9: The payments list shows what the Google buyer paid
 
 **Files:**
 - Modify:
@@ -374,7 +535,7 @@ Expected: PASS.
 - Test: the payments-list test in `backend/internal/admin`, `admin/lib/money.test.ts`, `admin/app/(panel)/payments/payments.test.tsx`
 
 **Interfaces:**
-- **Consumes:** the `play_*` columns (Task 5).
+- **Consumes:** the `play_*` columns (Task 8).
 - **Produces:**
   - `formatMicros(micros: number, code: string): string`, using `Intl.NumberFormat("en", { style: "currency", currency: code })` on `micros / 1e6`;
   - `PaymentRow.play_currency: string | null` and `PaymentRow.play_total_micros: number | null`.
@@ -402,17 +563,18 @@ Expected: PASS and clean.
 
 ## Part 2: the app (repo `vesmo-app`, new branch `play-billing`)
 
-### Task 7: API for Google Play packs and purchases
+### Task 10: API for Google Play packs and purchases
 
 **Files:**
 - Modify: `lib/api/models.dart`, `lib/api/vesmo_api.dart`, `lib/api/http_api.dart`, `test/fake_api.dart`, `lib/ui/screens/wallet_screen.dart` (temporary filter)
 - Test: `test/http_api_test.dart`
 
 **Interfaces:**
-- **Consumes:** the packs answer from Task 3, and `POST /v1/payments/play`, which already returns the payment fields plus `balance`.
-- **Produces, for Tasks 8 and 10:**
+- **Consumes:** the packs answer from Tasks 4 and 6, and `POST /v1/payments/play`, which already returns the payment fields plus `balance`.
+- **Produces, for Tasks 11 and 13:**
   - `Pack.priceMinor` is `int?`, plus a new `String? playProductId` (from `play.product_id`).
   - `PackList.korapayInApp` (`bool`; true when the key is absent).
+  - `PackList.korapayFeeOnTop` (`bool`; false when the key is absent).
   - `packs({required String country})` sends `play=1`.
   - `Future<PlayResult> submitPlay(String productId, String purchaseToken)`, with `class PlayResult { final Payment payment; final int balance; }`.
   - `FakeVesmoApi` gains `PlayResult? playResult`, `Object? playError` and `final playCalls = <(String, String)>[]`.
@@ -422,6 +584,7 @@ Expected: PASS and clean.
     - The request has `play=1`.
     - A pack with `price_minor: null` and `play: {product_id: "pack_330"}` reads as `priceMinor == null`, `playProductId == "pack_330"`.
     - `korapay_in_app: false` reads as `korapayInApp == false`.
+    - `korapay_fee_on_top: true` reads as `korapayFeeOnTop == true`.
   - **`submitPlay posts the token and reads the balance`:**
     - The body is `{"product_id":"pack_330","purchase_token":"tok"}`.
     - The result is `balance == 1570` and `payment.status == "succeeded"`.
@@ -431,7 +594,7 @@ Expected: PASS and clean.
 Run: `flutter test test/http_api_test.dart`
 Expected: FAIL. `submitPlay` is undefined, and `play=1` isn't sent.
 
-- [ ] **Step 3: Implement.** Until Task 10, the wallet lists only packs with a `priceMinor`, so it compiles and behaves as today.
+- [ ] **Step 3: Implement.** Until Task 13, the wallet lists only packs with a `priceMinor`, so it compiles and behaves as today.
 
 - [ ] **Step 4: Run the suite and the analyzer**
 
@@ -440,7 +603,7 @@ Expected: PASS, with no issues.
 
 - [ ] **Step 5: Commit** `API: Google Play packs and purchases`
 
-### Task 8: Google Play billing and the purchase controller
+### Task 11: Google Play billing and the purchase controller
 
 **Files:**
 - Modify: `pubspec.yaml` (`in_app_purchase: ^3.3.2`), `test/test_app.dart` (`testContainer` gains `PlayBilling? play`; the default is a `FakePlayBilling` with billing unavailable)
@@ -448,8 +611,8 @@ Expected: PASS, with no issues.
 - Test: `test/play_purchases_test.dart`
 
 **Interfaces:**
-- **Consumes:** `submitPlay`, `PlayResult` (Task 7), `sessionProvider` (`me.id` is the public ID; `refreshMe()`), `ApiException` (`code == 'network'` for no connection).
-- **Produces, for Tasks 9 and 10:**
+- **Consumes:** `submitPlay`, `PlayResult` (Task 10), `sessionProvider` (`me.id` is the public ID; `refreshMe()`), `ApiException` (`code == 'network'` for no connection).
+- **Produces, for Tasks 12 and 13:**
 
 ```dart
 enum PlayStatus { pending, purchased, restored, error, canceled }
@@ -518,14 +681,14 @@ Expected: PASS, with no issues.
 
 - [ ] **Step 5: Commit** `Google Play billing: purchases are confirmed by the server before they are finished`
 
-### Task 9: Purchase messages anywhere in the app
+### Task 12: Purchase messages anywhere in the app
 
 **Files:**
 - Modify: `lib/ui/shell.dart`
 - Test: `test/play_messages_test.dart`
 
 **Interfaces:**
-- **Consumes:** `playPurchasesProvider` (Task 8) and `showTopUpReceived(context, credits)`.
+- **Consumes:** `playPurchasesProvider` (Task 11) and `showTopUpReceived(context, credits)`.
 
 - [ ] **Step 1: Write the failing tests** (full app via `pumpApp`, on the Services tab):
   - Emit a credited purchase: "Top-up received" and "+V 330" appear.
@@ -545,23 +708,27 @@ Expected: PASS.
 
 - [ ] **Step 5: Commit** `App: Google Play purchase messages show on any screen`
 
-### Task 10: The "Pay with" sheet
+### Task 13: The "Pay with" sheet
 
 **Files:**
 - Create: `lib/ui/screens/pay_with_sheet.dart`
-- Modify: `lib/ui/screens/wallet_screen.dart` (remove Task 7's temporary filter)
+- Modify: `lib/ui/screens/wallet_screen.dart` (remove Task 10's temporary filter)
 - Test: `test/wallet_test.dart`
 
 **Interfaces:**
-- **Consumes:** `playBillingProvider`, `playPurchasesProvider` (Task 8), `PackList.korapayInApp`, `Pack.playProductId`, the nullable `Pack.priceMinor` (Task 7).
+- **Consumes:** `playBillingProvider`, `playPurchasesProvider` (Task 11), `PackList.korapayInApp`, `PackList.korapayFeeOnTop`, `Pack.playProductId`, the nullable `Pack.priceMinor` (Task 10).
 - **Produces:** `enum PayMethod { googlePlay, korapay }` and `Future<PayMethod?> showPayWithSheet(BuildContext context, {required int credits, required String playPrice, required String korapayPrice})`.
 
 - [ ] **Step 1: Write the failing tests** (`FakePlayBilling(available: true, products: {"pack_1": PlayProduct(id: "pack_1", price: "₦8,200")})`, pack 1 also `playProductId "pack_1"`):
   - **`both methods open the Pay with sheet`:**
     - The sheet shows "Google Play", "Saved cards and Google Play balance", "₦8,200", "Korapay", "Card, bank transfer or mobile money" and "₦3,000".
     - Choosing Google Play makes `bought == [("pack_1","u1")]` and doesn't call `startKorapay`.
+  - **`with the fee on top, Korapay says so before paying`:** `korapayFeeOnTop` is true.
+    - The Korapay row reads "₦3,000 + fee".
+    - The wallet shows "Korapay adds its fee at checkout." under the packs.
+    - With it false, neither appears.
   - **`only Korapay goes straight to Korapay`:** Google doesn't know the product, so there's no sheet and the in-app checkout opens as today.
-  - **`only Google Play goes straight to Google Play`:** `korapayInApp` is false, so there's no sheet and `bought` has one entry.
+  - **`only Google Play goes straight to Google Play`:** `korapayInApp` is false, so there's no sheet, `bought` has one entry, and there's no fee note.
   - **`a Google Play only pack shows Google's price`:** `priceMinor` is null, so the card shows "₦8,200".
   - **`no way to pay shows Not available right now`:** `priceMinor` is null and there's no product, so the card shows that text and tapping does nothing.
   - **`Google Play needs no email check`:** with an unverified email, Google Play buys, and Korapay shows today's verify prompt.
@@ -572,12 +739,13 @@ Expected: PASS.
 - [ ] **Step 2: Run them and watch them fail**
 
 Run: `flutter test test/wallet_test.dart`
-Expected: FAIL, because there's no sheet and nothing is bought.
+Expected: FAIL, because there's no sheet, no fee note and nothing is bought.
 
 - [ ] **Step 3: Implement**
   - **After the packs load:** if `available()`, load `products` for the packs' product IDs.
   - **Korapay is possible** when `korapayInApp && priceMinor != null && currency != null`. Google Play is possible when its product loaded.
   - **The card price** is Korapay's price, else Google's, else "Not available right now".
+  - **The fee:** with `korapayFeeOnTop`, the sheet's Korapay price gets " + fee", and the wallet shows the fee note whenever Korapay is possible for at least one pack.
   - **Tapping a pack:**
     - both methods: open the sheet;
     - one method: use it directly;
@@ -592,7 +760,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Commit** `Wallet: choose Google Play or Korapay for a pack`
 
-### Task 11: Release signing and the testing build (needs the owner)
+### Task 14: Release signing and the testing build (needs the owner)
 
 Release builds are signed with the debug key today (`android/app/build.gradle.kts`), and Play refuses those. `android/.gitignore` already ignores `key.properties` and `*.jks`.
 
@@ -616,9 +784,10 @@ Expected: the bundle exists and its certificate is the upload key, not "CN=Andro
 
 ## Finish
 
-- **Final review:** after Task 11, review the whole of both branches yourself against the spec and this plan's Review Focus, and record it in the ledger as a self-review.
+- **Final review:** after Task 14, review the whole of both branches yourself against the spec and this plan's Review Focus, and record it in the ledger as a self-review.
 - **Owner gates:**
-  - merging and pushing `vesmo`, which deploys the backend and admin panel;
+  - the Korapay test key (Task 3) and the upload key (Task 14);
+  - merging and pushing `vesmo`, which deploys the backend, admin panel and website. Customers start paying Korapay's fee from that deploy;
   - pushing `vesmo-app`;
   - uploading the bundle;
   - the Play Console checklist in the spec.

@@ -1,6 +1,6 @@
 # Google Play billing in the app, beside Korapay
 
-Date: 2026-12-17. Status: approved by the owner on 2026-12-18, with one change: Vesmo stores no Google Play price (see Admin panel).
+Date: 2026-12-17. Status: approved by the owner on 2026-12-18, with one change: Vesmo stores no Google Play price (see Admin panel). On 2026-12-18 the owner also decided that customers pay Korapay's fee (see the section of that name).
 
 ## Intent
 
@@ -11,6 +11,7 @@ Customers of the Android app choose how to pay for a vCredit pack: **Google Play
 - Both payment methods are in the Play Store app, for every customer, in every country.
 - No RevenueCat. The backend checks purchases with Google itself, as it already does.
 - No Google payment on the website.
+- Customers pay Korapay's fee on top of the pack price, on the website and in the app (decided 2026-12-18).
 - **The owner accepts the policy risk.** Google's Payments policy asks Play apps to sell digital goods through Google Play billing. A second method is allowed only in countries in Google's billing-choice program, and Nigeria is not one of them (December 2026). Google may reject an update or remove the app, and repeated violations can suspend the developer account. The owner has seen other Play apps offer both and has decided to go ahead.
 
 ## Goals
@@ -31,7 +32,8 @@ Customers of the Android app choose how to pay for a vCredit pack: **Google Play
 
 - a purchase is credited twice, or credited before Google confirms it;
 - a paid purchase is never credited;
-- a purchase made in one Vesmo account is credited to another.
+- a purchase made in one Vesmo account is credited to another;
+- the Korapay fee a customer pays is credited as vCredits, or a customer who paid Korapay's full total gets less than the pack.
 
 ## How it works
 
@@ -113,6 +115,33 @@ Test purchases (licence testers) move no money, so they count as $0.
 - **App:** a fake Google Play billing layer drives every flow above in widget tests.
 - **Backend:** the existing fake Play client gains `GetOrder`.
 - **Real purchases** work only on a build installed from a Play testing track, by accounts listed as licence testers. The builder prepares that build; the owner uploads it.
+
+## Customers pay Korapay's fee
+
+The owner decided on 2026-12-18 that customers pay Korapay's fee on top of the pack price. Google Play is unchanged: Google's fee always comes out of the price.
+
+**How it works:**
+- **Korapay's checkout setting:** Korapay has a setting for who pays its fee (`merchant_bears_cost`), and Vesmo sets it to the customer. It applies to both the app's in-app checkout and the website's pop-up. The server tells the website's pop-up which to use, so the two can't differ.
+- **Vesmo can't show the exact fee in advance:** Korapay works it out for the method the customer picks (card, bank transfer or mobile money) and shows it on its own page before they pay.
+- **What customers see before paying:**
+  - the website's wallet, under the Pay button: "Card, bank transfer or mobile money, through Korapay. Korapay adds its fee at checkout."
+  - the homepage prices: "Pay by card, bank transfer or mobile money through Korapay, which adds its fee at checkout. vCredits don't expire while your account is open."
+  - the app: the Korapay row in the "Pay with" sheet reads "₦4,999 + fee", and the wallet says "Korapay adds its fee at checkout." under the packs.
+  - the Terms gain one sentence: Korapay may add its own fee at checkout, and when it does, the customer sees it before paying.
+- **A switch:** Admin → Settings → Korapay → "Customers pay Korapay's fee", on by default. Turning it off goes back to the owner paying the fee. Each payment remembers who pays its fee when it starts, so flipping the switch never changes a payment in progress.
+- **Crediting:**
+  - A customer who pays Korapay's full total gets exactly the pack.
+  - The fee never becomes extra vCredits.
+  - Underpaid and overpaid bank transfers follow today's rules, applied to what is left after Korapay's fee.
+- **Reports:** the payment counts at the pack price, and Korapay's fee is not the owner's cost. The payment view shows the fee the customer paid.
+- **Prices:** a pack's price then only needs to cover its vCredits, plus Google's fee on Korapay sales if Vesmo ever joins billing choice. The pack form's "Covers fees from $X" hint drops by Korapay's fee.
+- **Old app versions** show the pack price without the note. Korapay's page still shows the fee before the customer pays.
+
+**Risk, and how the build handles it:**
+- Korapay's docs don't say exactly how a payment check reports the amounts when the customer pays the fee.
+- One developer reported a failed top-up after turning this setting on.
+- So before building, the builder makes real sandbox payments with the customer paying the fee, one by card and one by bank transfer, and writes the crediting rule from Korapay's actual answers.
+- If Korapay's checkout refuses the setting, this part stops and the owner is told.
 
 ## Owner setup in Play Console (the builder can't do these)
 
