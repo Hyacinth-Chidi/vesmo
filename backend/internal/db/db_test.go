@@ -91,7 +91,8 @@ func TestPlan1BSchema(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo) VALUES ('x', 10, 15050)`); err == nil {
 		t.Fatal("non-whole-naira pack accepted")
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, play_product_id) VALUES ('x', 10, 15000, 'p')`); err == nil {
-		t.Fatal("play product without play price accepted")
+	// Since 00018 a Play pack needs only its product ID: the price is set in Play Console.
+	if _, err := pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, play_product_id) VALUES ('x', 10, 15000, 'p')`); err != nil {
+		t.Fatalf("play product without play price refused: %v", err)
 	}
 }

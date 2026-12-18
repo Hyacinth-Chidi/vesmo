@@ -3,13 +3,13 @@ package payments
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"vesmo/internal/currency"
 	"vesmo/internal/dbtest"
-	"vesmo/internal/money"
 )
 
 func insertPack(t *testing.T, pool *pgxpool.Pool, name string, credits int64, kobo int64, active bool) int64 {
@@ -57,11 +57,11 @@ func TestActivePacksAndLookups(t *testing.T) {
 	a := insertPack(t, pool, "a", 500, 300000, true)
 	insertPack(t, pool, "b", 2000, 1000000, true)
 	off := insertPack(t, pool, "off", 100, 100000, false)
-	if _, err := pool.Exec(ctx, `UPDATE packs SET play_product_id='pack_500', play_kobo=350000 WHERE id=$1`, a); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE packs SET play_product_id='pack_500' WHERE id=$1`, a); err != nil {
 		t.Fatal(err)
 	}
 	list, err := ActivePacks(ctx, pool)
-	if err != nil || len(list) != 2 || list[0].ID != a || list[0].PlayProductID == nil || *list[0].PlayKobo != 350000 {
+	if err != nil || len(list) != 2 || list[0].ID != a || list[0].PlayProductID == nil || *list[0].PlayProductID != "pack_500" {
 		t.Fatalf("ActivePacks = %+v, %v", list, err)
 	}
 	if _, err := PackByID(ctx, pool, off); err != nil {
@@ -165,23 +165,6 @@ func TestFloorsCheckFixedLocalPrices(t *testing.T) {
 	}
 }
 
-func TestFloorsPlay(t *testing.T) {
-	cs := testCurrencies()
-	play := "pack_1000"
-	cheap := money.Kobo(600000)
-	p := Pack{ID: 1, Credits: 1000, USDCents: 400, Active: true, PlayProductID: &play, PlayKobo: &cheap}
-	// $3.548 / 85% = $4.18 → ₦6,479 at ₦1,550.
-	f, ok := findFloor(Floors(floorCfg, []Pack{p}, cs), 1, "play", "NGN")
-	if !ok || f.FloorMinor != 647900 || !f.Below {
-		t.Fatalf("play floor = %+v (found %v); want 647900, below", f, ok)
-	}
-	fine := money.Kobo(700000)
-	p.PlayKobo = &fine
-	if f, _ := findFloor(Floors(floorCfg, []Pack{p}, cs), 1, "play", "NGN"); f.Below {
-		t.Fatalf("play floor = %+v; ₦7,000 covers it", f)
-	}
-}
-
 func ngnRate(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(), `UPDATE currencies SET rate_e4 = 1_550_000_000, pinned_rate_e4 = NULL WHERE code = 'NGN'`); err != nil {
@@ -244,6 +227,36 @@ func TestSavePackValidation(t *testing.T) {
 	} {
 		if _, err := CreatePack(ctx, pool, p); !errors.Is(err, ErrInvalidPack) {
 			t.Errorf("%s: err = %v; want ErrInvalidPack", p.Name, err)
+		}
+	}
+}
+
+func TestPlayProductIDWithoutPrice(t *testing.T) {
+	pool := dbtest.New(t)
+	ngnRate(t, pool)
+	ctx := context.Background()
+	id := "pack_330"
+	p, err := CreatePack(ctx, pool, Pack{Name: "Pro", Credits: 330, USDCents: 349, Active: true, PlayProductID: &id})
+	if err != nil || p.PlayProductID == nil || *p.PlayProductID != "pack_330" {
+		t.Fatalf("CreatePack = %+v, %v", p, err)
+	}
+	bad := "Pack 330"
+	_, err = CreatePack(ctx, pool, Pack{Name: "Bad", Credits: 330, USDCents: 349, Active: true, PlayProductID: &bad})
+	if !errors.Is(err, ErrInvalidPack) || !strings.Contains(err.Error(), "The Play product ID may use lowercase letters, numbers, _ and . only.") {
+		t.Fatalf("bad product id: err = %v", err)
+	}
+}
+
+func TestFloorsAreKorapayOnly(t *testing.T) {
+	id := "pack_1000"
+	p := Pack{ID: 1, Credits: 1000, USDCents: 400, Active: true, PlayProductID: &id}
+	fs := Floors(floorCfg, []Pack{p}, testCurrencies())
+	if len(fs) == 0 {
+		t.Fatal("no Korapay floors")
+	}
+	for _, f := range fs {
+		if f.Method != "korapay" {
+			t.Fatalf("floor %+v; Play prices are set in Play Console, so only Korapay floors are checked", f)
 		}
 	}
 }

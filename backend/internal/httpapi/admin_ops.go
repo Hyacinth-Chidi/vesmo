@@ -45,7 +45,6 @@ type adminPackJSON struct {
 	Prices        map[string]int64 `json:"prices"`
 	KorapayKobo   int64            `json:"korapay_kobo"`
 	PlayProductID *string          `json:"play_product_id"`
-	PlayKobo      *int64           `json:"play_kobo"`
 	Badge         string           `json:"badge"`
 	Sort          int              `json:"sort"`
 	Active        bool             `json:"active"`
@@ -66,10 +65,6 @@ func toAdminPack(p payments.Pack, cs map[string]currency.Currency) adminPackJSON
 			j.Prices[code] = v
 		}
 	}
-	if p.PlayKobo != nil {
-		k := int64(*p.PlayKobo)
-		j.PlayKobo = &k
-	}
 	return j
 }
 
@@ -80,20 +75,14 @@ type adminPackIn struct {
 	USDCents      int64            `json:"usd_cents"`
 	Fixed         map[string]int64 `json:"fixed"`
 	PlayProductID *string          `json:"play_product_id"`
-	PlayKobo      *int64           `json:"play_kobo"`
 	Badge         string           `json:"badge"`
 	Sort          int              `json:"sort"`
 	Active        bool             `json:"active"`
 }
 
 func (j adminPackIn) pack(id int64) payments.Pack {
-	p := payments.Pack{ID: id, Name: j.Name, Credits: money.Credits(j.Credits), USDCents: j.USDCents, Fixed: j.Fixed,
+	return payments.Pack{ID: id, Name: j.Name, Credits: money.Credits(j.Credits), USDCents: j.USDCents, Fixed: j.Fixed,
 		PlayProductID: j.PlayProductID, Badge: j.Badge, Sort: j.Sort, Active: j.Active}
-	if j.PlayKobo != nil {
-		k := money.Kobo(*j.PlayKobo)
-		p.PlayKobo = &k
-	}
-	return p
 }
 
 // packFloors checks every active pack against its fee floors.

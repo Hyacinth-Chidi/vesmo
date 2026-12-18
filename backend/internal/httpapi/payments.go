@@ -14,9 +14,9 @@ import (
 	"vesmo/internal/payments"
 )
 
+// playPrice names the pack's Google Play product; Google shows its price.
 type playPrice struct {
 	ProductID string `json:"product_id"`
-	Kobo      int64  `json:"kobo"`
 }
 
 type packJSON struct {
@@ -78,8 +78,8 @@ func (a *api) packs(w http.ResponseWriter, r *http.Request) {
 				j.KorapayKobo = k
 			}
 		}
-		if p.PlayProductID != nil && p.PlayKobo != nil {
-			j.Play = &playPrice{ProductID: *p.PlayProductID, Kobo: int64(*p.PlayKobo)}
+		if p.PlayProductID != nil {
+			j.Play = &playPrice{ProductID: *p.PlayProductID}
 		}
 		out = append(out, j)
 	}

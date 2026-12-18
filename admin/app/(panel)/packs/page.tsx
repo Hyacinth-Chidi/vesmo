@@ -10,12 +10,12 @@ import { ListSkeleton } from "@/components/Skeleton";
 
 type Form = {
   id: number; name: string; credits: string; usd: string; usdTouched: boolean; fixed: Record<string, string>;
-  prices: Record<string, number>; badge: string; active: boolean; play: boolean; playId: string; playPrice: string; sort: number;
+  prices: Record<string, number>; badge: string; active: boolean; play: boolean; playId: string; sort: number;
 };
 
 const blank: Form = {
   id: 0, name: "", credits: "", usd: "", usdTouched: false, fixed: {}, prices: {}, badge: "", active: true,
-  play: false, playId: "", playPrice: "", sort: 0,
+  play: false, playId: "", sort: 0,
 };
 
 function toForm(p: Pack): Form {
@@ -23,7 +23,7 @@ function toForm(p: Pack): Form {
     id: p.id, name: p.name, credits: String(p.credits), usd: toInput(p.usd_cents, 2), usdTouched: true,
     fixed: Object.fromEntries(Object.entries(p.fixed).map(([code, v]) => [code, toInput(v, styleFor(code).digits)])),
     prices: p.prices, badge: p.badge, active: p.active,
-    play: p.play_product_id !== null, playId: p.play_product_id ?? "", playPrice: p.play_kobo == null ? "" : toInput(p.play_kobo, 2), sort: p.sort,
+    play: p.play_product_id !== null, playId: p.play_product_id ?? "", sort: p.sort,
   };
 }
 
@@ -32,6 +32,11 @@ type FloorFn = (credits: number) => number | null;
 
 function korapayFloor(s?: Settings): FloorFn {
   return (credits) => (s ? floorCents(credits, s.credit_value_usd6, s.korapay_fee_bp + s.google_external_fee_bp) : null);
+}
+
+/** The lowest Play Console price, in cents, that still covers Google's fee. */
+function playFloor(s?: Settings): FloorFn {
+  return (credits) => (s && typeof s.play_fee_bp === "number" ? floorCents(credits, s.credit_value_usd6, s.play_fee_bp) : null);
 }
 
 function validate(f: Form): { body?: Record<string, unknown>; errors: Record<string, string> } {
@@ -48,25 +53,19 @@ function validate(f: Form): { body?: Record<string, unknown>; errors: Record<str
     if (!v) errors[`fixed-${code}`] = "Enter a price above 0, or leave it empty";
     else fixed[code] = v;
   }
-  let playKobo: number | null = null;
-  if (f.play) {
-    if (!f.playId.trim()) errors.playId = "Enter the Play product ID";
-    const v = parseDecimal(f.playPrice, 2);
-    if (v === null || v <= 0n) errors.playPrice = "Enter the Google Play price";
-    else playKobo = Number(v);
-  }
+  if (f.play && !f.playId.trim()) errors.playId = "Enter the Play product ID";
   if (Object.keys(errors).length) return { errors };
   return {
     errors,
     body: {
       name: f.name.trim(), credits: Number(credits), usd_cents: usd, fixed, badge: f.badge.trim(), sort: f.sort, active: f.active,
-      play_product_id: f.play ? f.playId.trim() : null, play_kobo: f.play ? playKobo : null,
+      play_product_id: f.play ? f.playId.trim() : null,
     },
   };
 }
 
-function PackForm({ initial, currencies, floor, onDone, onCancel }:
-  { initial: Form; currencies: CurrencyRow[]; floor: FloorFn; onDone: () => void; onCancel: () => void }) {
+function PackForm({ initial, currencies, floor, playFloor, onDone, onCancel }:
+  { initial: Form; currencies: CurrencyRow[]; floor: FloorFn; playFloor: FloorFn; onDone: () => void; onCancel: () => void }) {
   const [f, setF] = useState(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [apiErr, setApiErr] = useState("");
@@ -82,6 +81,7 @@ function PackForm({ initial, currencies, floor, onDone, onCancel }:
   });
   const credits = Number(parseDecimal(f.credits, 0) ?? 0n);
   const fc = credits > 0 ? floor(credits) : null;
+  const playFc = f.play && credits > 0 ? playFloor(credits) : null;
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -122,11 +122,9 @@ function PackForm({ initial, currencies, floor, onDone, onCancel }:
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.play} onChange={set("play")} />Also sell on Google Play</label>
         {f.play && (
           <>
-            <Field label="Play product ID" hint="Exactly as created in Play Console" error={errors.playId}>
+            <Field label="Play product ID" error={errors.playId}
+              hint={playFc !== null ? `Set at least ${formatIn(playFc, "USD")} in Play Console` : "Use the same ID in Play Console"}>
               <input className="input" value={f.playId} onChange={set("playId")} />
-            </Field>
-            <Field label="Google Play price (₦)" hint="The price set in Play Console" error={errors.playPrice}>
-              <input className="input" inputMode="decimal" value={f.playPrice} onChange={set("playPrice")} />
             </Field>
           </>
         )}
@@ -141,8 +139,7 @@ function PackForm({ initial, currencies, floor, onDone, onCancel }:
 }
 
 function warningText(f: Floor) {
-  const where = f.method === "play" ? "Google Play price" : "Korapay price";
-  return `${where} in ${f.currency} is below its fee floor: ${formatIn(f.price_minor, f.currency)} is under ${formatIn(f.floor_minor, f.currency)}.`;
+  return `Korapay price in ${f.currency} is below its fee floor: ${formatIn(f.price_minor, f.currency)} is under ${formatIn(f.floor_minor, f.currency)}.`;
 }
 
 /** "$4.99 · KSh 680.00 · ₦7,900.00": the dollar price, then what customers pay elsewhere. */
@@ -189,7 +186,8 @@ export default function PacksPage() {
       <PageHeader title="Credit packs" actions={!editing && <Button variant="primary" onClick={() => setEditing(blank)}>New pack</Button>} />
       <ErrorBanner error={error} onRetry={reload} />
       {editing && (
-        <PackForm key={editing.id || "new"} initial={editing} currencies={local} floor={floor} onCancel={() => setEditing(null)}
+        <PackForm key={editing.id || "new"} initial={editing} currencies={local} floor={floor}
+          playFloor={playFloor(settings.data)} onCancel={() => setEditing(null)}
           onDone={() => { setEditing(null); setOrder(null); reload(); }} />
       )}
       {!data && loading ? <ListSkeleton rows={4} /> : (
@@ -211,7 +209,7 @@ export default function PacksPage() {
                 </div>
                 <p className="mt-1 text-sm">
                   {formatCredits(p.credits)} · {priceList(p)}
-                  {p.play_kobo != null && ` · Google Play ${formatIn(p.play_kobo, "NGN")} (${p.play_product_id})`}
+                  {p.play_product_id != null && ` · Google Play (${p.play_product_id})`}
                 </p>
                 {fc !== null && <p className="mt-0.5 text-xs text-[var(--muted)]">Covers fees from {formatIn(fc, "USD")}</p>}
                 {below.map((x) => (

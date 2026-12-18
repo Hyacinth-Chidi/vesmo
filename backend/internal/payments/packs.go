@@ -39,21 +39,23 @@ type Pack struct {
 	Fixed map[string]int64
 	// KorapayKobo mirrors today's naira price for the previous release and
 	// older apps. It is derived, never set by the owner.
-	KorapayKobo   money.Kobo
+	KorapayKobo money.Kobo
+	// PlayProductID sells the pack on Google Play; its price is set in Play
+	// Console. Play sales are recorded at USDCents until Google reports what
+	// it collected.
 	PlayProductID *string
-	PlayKobo      *money.Kobo
 	Badge         string
 	Sort          int
 	Active        bool
 }
 
-const packCols = `id, name, credits, korapay_kobo, play_product_id, play_kobo, badge, sort, active, usd_cents,
+const packCols = `id, name, credits, korapay_kobo, play_product_id, badge, sort, active, usd_cents,
 	COALESCE((SELECT jsonb_object_agg(pp.currency, pp.fixed_minor) FROM pack_prices pp WHERE pp.pack_id = packs.id), '{}')`
 
 func scanPack(row pgx.Row) (Pack, error) {
 	var p Pack
 	var fixed []byte
-	err := row.Scan(&p.ID, &p.Name, &p.Credits, &p.KorapayKobo, &p.PlayProductID, &p.PlayKobo, &p.Badge, &p.Sort, &p.Active,
+	err := row.Scan(&p.ID, &p.Name, &p.Credits, &p.KorapayKobo, &p.PlayProductID, &p.Badge, &p.Sort, &p.Active,
 		&p.USDCents, &fixed)
 	if err != nil {
 		return p, err
@@ -173,8 +175,9 @@ func floorCents(credits money.Credits, valueUSD6, feeBP int64) (int64, bool) {
 }
 
 // Floors checks every active pack's price in every enabled currency against
-// its Korapay floor, and its Play price against its Play floor in naira.
-// The currency margin is not counted towards a floor: it covers conversion.
+// its Korapay floor. Play prices are set in Play Console, so they have none
+// here. The currency margin is not counted towards a floor: it covers
+// conversion.
 func Floors(cfg Config, packs []Pack, cs map[string]currency.Currency) []Floor {
 	codes := make([]string, 0, len(cs))
 	for code, c := range cs {
@@ -199,15 +202,6 @@ func Floors(cfg Config, packs []Pack, cs map[string]currency.Currency) []Floor {
 				out = append(out, Floor{PackID: p.ID, Method: "korapay", Currency: code, FloorMinor: floor,
 					PriceMinor: price, Below: price < floor})
 			}
-		}
-		ngn, ok := cs["NGN"]
-		if p.PlayKobo == nil || !ok || ngn.Rate() <= 0 {
-			continue
-		}
-		if fc, ok := floorCents(p.Credits, cfg.CreditValueUSD6, cfg.PlayFeeBP); ok {
-			floor := currency.FromUSDCents(fc, ngn.Rate())
-			out = append(out, Floor{PackID: p.ID, Method: "play", Currency: "NGN", FloorMinor: floor,
-				PriceMinor: int64(*p.PlayKobo), Below: int64(*p.PlayKobo) < floor})
 		}
 	}
 	return out
@@ -236,12 +230,8 @@ func validatePack(p Pack, cs map[string]currency.Currency) error {
 		return invalidPack("Credits must be more than 0.")
 	case p.USDCents <= 0:
 		return invalidPack("The price in US dollars must be more than 0.")
-	case (p.PlayProductID == nil) != (p.PlayKobo == nil):
-		return invalidPack("Set both the Google Play product ID and its price, or neither.")
 	case p.PlayProductID != nil && !productIDRe.MatchString(*p.PlayProductID):
 		return invalidPack("The Play product ID may use lowercase letters, numbers, _ and . only.")
-	case p.PlayKobo != nil && *p.PlayKobo <= 0:
-		return invalidPack("The Play price must be more than 0.")
 	case len(p.Badge) > 30:
 		return invalidPack("The badge is at most 30 characters.")
 	}
@@ -311,9 +301,9 @@ func CreatePack(ctx context.Context, q db.Querier, p Pack) (Pack, error) {
 			k = *mirror
 		}
 		var id int64
-		err := q.QueryRow(ctx, `INSERT INTO packs (name, credits, usd_cents, korapay_kobo, play_product_id, play_kobo, badge, sort, active)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-			strings.TrimSpace(p.Name), p.Credits, p.USDCents, k, p.PlayProductID, p.PlayKobo, p.Badge, p.Sort, p.Active).Scan(&id)
+		err := q.QueryRow(ctx, `INSERT INTO packs (name, credits, usd_cents, korapay_kobo, play_product_id, badge, sort, active)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+			strings.TrimSpace(p.Name), p.Credits, p.USDCents, k, p.PlayProductID, p.Badge, p.Sort, p.Active).Scan(&id)
 		if err != nil {
 			return 0, packWriteErr(err)
 		}
@@ -326,8 +316,8 @@ func UpdatePack(ctx context.Context, q db.Querier, p Pack) (Pack, error) {
 	return savePack(ctx, q, p, func(mirror *money.Kobo) (int64, error) {
 		var id int64
 		err := q.QueryRow(ctx, `UPDATE packs SET name=$2, credits=$3, usd_cents=$4, korapay_kobo=COALESCE($5, korapay_kobo),
-			play_product_id=$6, play_kobo=$7, badge=$8, sort=$9, active=$10, updated_at=now() WHERE id=$1 RETURNING id`,
-			p.ID, strings.TrimSpace(p.Name), p.Credits, p.USDCents, mirror, p.PlayProductID, p.PlayKobo, p.Badge, p.Sort, p.Active).Scan(&id)
+			play_product_id=$6, badge=$7, sort=$8, active=$9, updated_at=now() WHERE id=$1 RETURNING id`,
+			p.ID, strings.TrimSpace(p.Name), p.Credits, p.USDCents, mirror, p.PlayProductID, p.Badge, p.Sort, p.Active).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, ErrPackNotFound
 		}

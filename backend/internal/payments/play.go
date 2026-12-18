@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"vesmo/internal/currency"
 )
 
 // ErrPurchaseMismatch means a Play purchase belongs to another account.
@@ -44,7 +46,9 @@ func (s *Service) SubmitPlay(ctx context.Context, userID int64, productID, token
 	if err != nil {
 		return Payment{}, err
 	}
-	if pp.AccountID != "" && pp.AccountID != publicID.String() {
+	// The app sets the account ID on every purchase; one without it, or with
+	// another customer's, is not credited here.
+	if pp.AccountID != publicID.String() {
 		return Payment{}, ErrPurchaseMismatch
 	}
 	return s.playSettle(ctx, userID, pack, token, pp)
@@ -52,16 +56,22 @@ func (s *Service) SubmitPlay(ctx context.Context, userID int64, productID, token
 
 // playSettle records the purchase for userID (once per token) and applies
 // Google's state to it; a purchased state grants exactly the pack's credits.
+// The sale is recorded in US dollars at the pack's dollar price, an estimate
+// until Google reports what it collected.
 func (s *Service) playSettle(ctx context.Context, userID int64, pack Pack, token string, pp PlayPurchase) (Payment, error) {
-	if pack.PlayProductID == nil || pack.PlayKobo == nil {
+	if pack.PlayProductID == nil {
 		return Payment{}, ErrPackNotFound
 	}
-	price := *pack.PlayKobo
+	cs, err := currency.Load(ctx, s.DB)
+	if err != nil {
+		return Payment{}, err
+	}
 	if _, err := s.DB.Exec(ctx, `
 		INSERT INTO payments (reference, user_id, provider, pack_id, pack_credits, expected_kobo, std_credits, std_kobo,
-		                      status, play_product_id, play_purchase_token)
-		VALUES ($1, $2, 'play', $3, $4, $5, $4, $5, 'pending', $6, $7)
-		ON CONFLICT DO NOTHING`, playReference(token), userID, pack.ID, pack.Credits, price, *pack.PlayProductID, token); err != nil {
+		                      status, play_product_id, play_purchase_token, currency, rate_e4)
+		VALUES ($1, $2, 'play', $3, $4, $5, $4, $5, 'pending', $6, $7, 'USD', NULLIF($8::bigint, 0))
+		ON CONFLICT DO NOTHING`, playReference(token), userID, pack.ID, pack.Credits, pack.USDCents, *pack.PlayProductID, token,
+		cs["USD"].Rate()); err != nil {
 		return Payment{}, fmt.Errorf("payments: insert play payment: %w", err)
 	}
 	p, err := getPayment(ctx, s.DB, `play_purchase_token = $1`, token)
@@ -71,8 +81,9 @@ func (s *Service) playSettle(ctx context.Context, userID int64, pack Pack, token
 	if p.UserID != userID {
 		return Payment{}, ErrPurchaseMismatch
 	}
-	// Play sells in naira; settle values it at the naira rate of the day.
-	o := Outcome{Status: "pending", Currency: "NGN", PaidMinor: int64(price), ProviderRef: pp.OrderID}
+	// The stored payment is the snapshot: a purchase that was pending settles
+	// at the pack's price and credits from when it was bought.
+	o := Outcome{Status: "pending", Currency: p.Currency, PaidMinor: p.ExpectedMinor, ProviderRef: pp.OrderID}
 	switch pp.State {
 	case 0:
 		o.Status = "succeeded"

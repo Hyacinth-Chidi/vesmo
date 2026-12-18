@@ -381,9 +381,9 @@ func TestRefreshNotRateLimited(t *testing.T) {
 func TestPublicPacks(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()
-	if _, err := e.pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, sort, play_product_id, play_kobo) VALUES
-		('Big', 2000, 1000000, 2, 'pack_2000', 1150000),
-		('Starter', 500, 300000, 1, NULL, NULL)`); err != nil {
+	if _, err := e.pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, sort, play_product_id) VALUES
+		('Big', 2000, 1000000, 2, 'pack_2000'),
+		('Starter', 500, 300000, 1, NULL)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, active) VALUES ('Old', 100, 100000, false)`); err != nil {
@@ -405,7 +405,7 @@ func TestPublicPacks(t *testing.T) {
 	}
 	second := list[1].(map[string]any)
 	play, _ := second["play"].(map[string]any)
-	if play["product_id"] != "pack_2000" || play["kobo"] != float64(1150000) {
+	if play["product_id"] != "pack_2000" || len(play) != 1 {
 		t.Fatalf("second = %v", second)
 	}
 }

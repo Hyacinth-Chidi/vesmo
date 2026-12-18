@@ -8,18 +8,18 @@ import type { Floor, Pack } from "@/lib/types";
 
 const pack = (over: Partial<Pack> = {}): Pack => ({
   id: 1, name: "Starter", credits: 1000, usd_cents: 499, fixed: {}, prices: { NGN: 790000, KES: 68000, USD: 499 },
-  korapay_kobo: 790000, play_product_id: null, play_kobo: null, badge: "", sort: 0, active: true, ...over,
+  korapay_kobo: 790000, play_product_id: null, badge: "", sort: 0, active: true, ...over,
 });
 
 const cur = (code: string, symbol: string, enabled: boolean) => ({
   code, symbol, digits: 2, enabled, rate_e4: 1, rate_at: null, pinned_rate_e4: null, margin_bp: 500, step_minor: 1, min_minor: 0, stale: false,
 });
 
-function setup(packs: Pack[] = [pack()], floors: Floor[] = []) {
+function setup(packs: Pack[] = [pack()], floors: Floor[] = [], settings: Record<string, number> = {}) {
   setSession({ token: "t", expiresAt: new Date(Date.now() + 3600_000).toISOString() });
   return mockFetch({
     "GET /admin/v1/packs": { body: { packs, floors } },
-    "GET /admin/v1/settings": { body: { credit_value_usd6: 3548, korapay_fee_bp: 200, google_external_fee_bp: 0, play_fee_bp: 1500 } },
+    "GET /admin/v1/settings": { body: { credit_value_usd6: 3548, korapay_fee_bp: 200, google_external_fee_bp: 0, play_fee_bp: 1500, ...settings } },
     "GET /admin/v1/currencies": { body: { currencies: [cur("GHS", "GH₵", false), cur("KES", "KSh", true), cur("NGN", "₦", true), cur("USD", "$", true)],
       source: { name: "ExchangeRate-API", url: "https://www.exchangerate-api.com" } } },
     "POST /admin/v1/packs": ({ body }) => ({ status: 201, body: { pack: { id: 2, sort: 0, ...(body as object) }, floors: [] } }),
@@ -53,11 +53,9 @@ describe("packs", () => {
     setup([pack()], [
       { pack_id: 1, method: "korapay", currency: "KES", floor_minor: 70000, price_minor: 68000, below: true },
       { pack_id: 1, method: "korapay", currency: "NGN", floor_minor: 550000, price_minor: 790000, below: false },
-      { pack_id: 1, method: "play", currency: "NGN", floor_minor: 450000, price_minor: 400000, below: true },
     ]);
     render(<PacksPage />);
     expect(await screen.findByText("Korapay price in KES is below its fee floor: KSh 680.00 is under KSh 700.00.")).toBeInTheDocument();
-    expect(screen.getByText("Google Play price in NGN is below its fee floor: ₦4,000.00 is under ₦4,500.00.")).toBeInTheDocument();
     expect(screen.queryByText(/Korapay price in NGN/)).not.toBeInTheDocument();
   });
 
@@ -117,18 +115,25 @@ describe("packs", () => {
     expect(m.last("POST /admin/v1/packs")).toBeUndefined();
   });
 
-  it("packPlayFieldsTogether", async () => {
-    const m = setup();
+  it("a Google Play pack needs only its product ID", async () => {
+    const m = setup([pack({ play_product_id: "pack_1000" })], [], { credit_value_usd6: 10000, play_fee_bp: 1500 });
     render(<PacksPage />);
-    const u = await openNew();
+    expect(await screen.findByText(/Google Play \(pack_1000\)/)).toBeInTheDocument();
+    const u = userEvent.setup();
+    await u.click(screen.getByRole("button", { name: "New pack" }));
+    await u.type(screen.getByLabelText("Name"), "Pro");
+    await u.type(screen.getByLabelText("Credits"), "330");
     await u.click(screen.getByRole("checkbox", { name: "Also sell on Google Play" }));
-    await u.type(screen.getByLabelText("Google Play price (₦)"), "11500");
+    // 330 V at $0.01 each, after Google's 15%: $3.30 ÷ 0.85 = $3.89.
+    expect(screen.getByText("Set at least $3.89 in Play Console")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Google Play price/)).not.toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Save pack" }));
     expect(screen.getByText("Enter the Play product ID")).toBeInTheDocument();
     expect(m.last("POST /admin/v1/packs")).toBeUndefined();
-    await u.click(screen.getByRole("checkbox", { name: "Also sell on Google Play" }));
+    await u.type(screen.getByLabelText("Play product ID"), "pack_330");
     await u.click(screen.getByRole("button", { name: "Save pack" }));
-    await waitFor(() => expect(m.last("POST /admin/v1/packs")?.body).toMatchObject({ play_product_id: null, play_kobo: null }));
+    await waitFor(() => expect(m.last("POST /admin/v1/packs")?.body).toMatchObject({ play_product_id: "pack_330" }));
+    expect(m.last("POST /admin/v1/packs")?.body).not.toHaveProperty("play_kobo");
   });
 
   it("shows API validation messages", async () => {

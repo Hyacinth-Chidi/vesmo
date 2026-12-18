@@ -166,13 +166,13 @@ func TestKorapayWebhookRoute(t *testing.T) {
 	}
 }
 
-type stubPlay struct{ p payments.PlayPurchase }
+type stubPlay struct{ p *payments.PlayPurchase }
 
 func (s stubPlay) GetPurchase(_ context.Context, _, token string) (payments.PlayPurchase, error) {
 	if token != "tok1" {
 		return payments.PlayPurchase{}, payments.ErrPurchaseInvalid
 	}
-	return s.p, nil
+	return *s.p, nil
 }
 func (stubPlay) Consume(context.Context, string, string) error { return nil }
 func (stubPlay) ReportExternal(context.Context, string, money.Kobo, time.Time, string) error {
@@ -185,7 +185,7 @@ func (stubPlay) ListVoided(context.Context, time.Time) ([]payments.Voided, error
 
 func TestPlayPurchaseEndpoint(t *testing.T) {
 	e := setupPayments(t)
-	if _, err := e.pool.Exec(context.Background(), `UPDATE packs SET play_product_id='pack_500', play_kobo=350000 WHERE id=$1`, e.pack); err != nil {
+	if _, err := e.pool.Exec(context.Background(), `UPDATE packs SET play_product_id='pack_500', usd_cents=350 WHERE id=$1`, e.pack); err != nil {
 		t.Fatal(err)
 	}
 	tok := e.register(t, "a@x.com", 0)
@@ -194,11 +194,16 @@ func TestPlayPurchaseEndpoint(t *testing.T) {
 		t.Fatalf("no Play configured: %d %v", r.status, r.body)
 	}
 
-	e = setupPayments(t, stubPlay{payments.PlayPurchase{OrderID: "GPA.1", State: 0}})
-	if _, err := e.pool.Exec(context.Background(), `UPDATE packs SET play_product_id='pack_500', play_kobo=350000 WHERE id=$1`, e.pack); err != nil {
+	purchase := &payments.PlayPurchase{OrderID: "GPA.1", State: 0}
+	e = setupPayments(t, stubPlay{purchase})
+	if _, err := e.pool.Exec(context.Background(), `UPDATE packs SET play_product_id='pack_500', usd_cents=350 WHERE id=$1`, e.pack); err != nil {
 		t.Fatal(err)
 	}
 	tok = e.register(t, "a@x.com", 0)
+	if err := e.pool.QueryRow(context.Background(), `SELECT public_id::text FROM users WHERE email='a@x.com'`).
+		Scan(&purchase.AccountID); err != nil {
+		t.Fatal(err)
+	}
 	body := map[string]any{"product_id": "pack_500", "purchase_token": "tok1"}
 	r = e.do(t, "POST", "/v1/payments/play", tok, body)
 	if r.status != 200 || r.body["status"] != "succeeded" || r.body["credits_granted"] != float64(500) || r.body["balance"] != float64(500) {

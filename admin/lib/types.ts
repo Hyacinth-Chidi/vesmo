@@ -66,11 +66,11 @@ export type UserDetail = UserRow & { ledger: LedgerEntry[]; orders: OrderRow[]; 
 /** usd_cents is the base price; fixed the owner's fixed prices and prices what customers pay today, by currency code. */
 export type Pack = {
   id: number; name: string; credits: number; usd_cents: number; fixed: Record<string, number>; prices: Record<string, number>;
-  korapay_kobo: number; play_product_id: string | null; play_kobo: number | null; badge: string; sort: number; active: boolean;
+  korapay_kobo: number; play_product_id: string | null; badge: string; sort: number; active: boolean;
 };
 
 /** A pack's lowest price that still covers a payment method's fees, in one currency. */
-export type Floor = { pack_id: number; method: "korapay" | "play"; currency: string; floor_minor: number; price_minor: number; below: boolean };
+export type Floor = { pack_id: number; method: "korapay"; currency: string; floor_minor: number; price_minor: number; below: boolean };
 
 export type Settings = {
   fx_kobo_per_usd: number; default_markup_bp: number; credit_value_kobo: number; credit_value_usd6: number; min_price_credits: number;

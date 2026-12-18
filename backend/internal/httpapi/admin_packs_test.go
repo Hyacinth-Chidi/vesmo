@@ -76,25 +76,25 @@ func TestAdminPackValidation(t *testing.T) {
 		packBody("", 500, 300),
 		packBody("Zero", 0, 300),
 	}
-	playOnly := packBody("PlayOnly", 500, 300)
-	playOnly["play_product_id"] = "pack_500"
+	badID := packBody("Bad ID", 500, 300)
+	badID["play_product_id"] = "Pack 500"
 	yen := packBody("Yen", 500, 300)
 	yen["fixed"] = map[string]int64{"JPY": 500}
 	naira := packBody("Old app", 500, 300)
 	naira["korapay_kobo"] = 300000
-	bad = append(bad, playOnly, yen, naira)
+	bad = append(bad, badID, yen, naira)
 	for _, b := range bad {
 		if r := e.do(t, "POST", "/admin/v1/packs", tok, b); r.status != 400 || errCode(r) != "bad_request" {
 			t.Errorf("%v: %d %v", b, r.status, r.body)
 		}
 	}
 	p1 := packBody("A", 500, 300)
-	p1["play_product_id"], p1["play_kobo"] = "pack_500", 350000
+	p1["play_product_id"] = "pack_500"
 	if r := e.do(t, "POST", "/admin/v1/packs", tok, p1); r.status != 201 {
 		t.Fatalf("play pack: %d %v", r.status, r.body)
 	}
 	p2 := packBody("B", 600, 360)
-	p2["play_product_id"], p2["play_kobo"] = "pack_500", 400000
+	p2["play_product_id"] = "pack_500"
 	if r := e.do(t, "POST", "/admin/v1/packs", tok, p2); r.status != 400 {
 		t.Fatalf("duplicate play product: %d %v", r.status, r.body)
 	}

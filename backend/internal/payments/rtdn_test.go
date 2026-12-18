@@ -101,7 +101,7 @@ func TestRTDNPurchasedCreditsUnseenPurchase(t *testing.T) {
 func TestRTDNPurchasedSettlesPendingPayment(t *testing.T) {
 	e, fp := rtdnEnv(t)
 	uid := e.user(t, "a@x.com", true, false)
-	fp.set("tok1", PlayPurchase{State: 2})
+	fp.set("tok1", PlayPurchase{State: 2, AccountID: e.publicID(t, uid)})
 	if _, err := e.svc.SubmitPlay(context.Background(), uid, "pack_500", "tok1"); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestRTDNUnlinkedPurchaseFlagged(t *testing.T) {
 func TestRTDNCanceledPendingFails(t *testing.T) {
 	e, fp := rtdnEnv(t)
 	uid := e.user(t, "a@x.com", true, false)
-	fp.set("tok1", PlayPurchase{State: 2})
+	fp.set("tok1", PlayPurchase{State: 2, AccountID: e.publicID(t, uid)})
 	p, _ := e.svc.SubmitPlay(context.Background(), uid, "pack_500", "tok1")
 	n := map[string]any{"oneTimeProductNotification": map[string]any{"notificationType": 2, "purchaseToken": "tok1", "sku": "pack_500"}}
 	if err := e.svc.HandleRTDN(context.Background(), "good", rtdnBody(t, "m1", n)); err != nil {
@@ -178,7 +178,7 @@ func TestVoidedAfterSpendGoesNegative(t *testing.T) {
 	e, fp := rtdnEnv(t)
 	ctx := context.Background()
 	uid := e.user(t, "a@x.com", true, false)
-	fp.set("tok1", PlayPurchase{OrderID: "GPA.1", State: 0})
+	fp.set("tok1", PlayPurchase{OrderID: "GPA.1", State: 0, AccountID: e.publicID(t, uid)})
 	if _, err := e.svc.SubmitPlay(ctx, uid, "pack_500", "tok1"); err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestVoidedAfterSpendGoesNegative(t *testing.T) {
 func TestPollVoidedReverses(t *testing.T) {
 	e, fp := rtdnEnv(t)
 	uid := e.user(t, "a@x.com", true, false)
-	fp.set("tok1", PlayPurchase{OrderID: "GPA.1", State: 0})
+	fp.set("tok1", PlayPurchase{OrderID: "GPA.1", State: 0, AccountID: e.publicID(t, uid)})
 	if _, err := e.svc.SubmitPlay(context.Background(), uid, "pack_500", "tok1"); err != nil {
 		t.Fatal(err)
 	}

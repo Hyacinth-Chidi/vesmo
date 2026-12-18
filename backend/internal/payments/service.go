@@ -308,7 +308,7 @@ func (s *Service) settle(ctx context.Context, paymentID int64, o Outcome) (Payme
 			return err
 		}
 		rate := p.RateE4
-		if rate <= 0 { // priced by the previous release, or a Play purchase
+		if rate <= 0 { // priced by the previous release
 			cs, err := currency.Load(ctx, tx)
 			if err != nil {
 				return err
