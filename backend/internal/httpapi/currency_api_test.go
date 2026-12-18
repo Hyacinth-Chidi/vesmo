@@ -184,3 +184,46 @@ func TestLedgerTopUpShowsAmountPaid(t *testing.T) {
 		t.Fatalf("bonus = %v", bonus)
 	}
 }
+
+func TestPacksForTheAppIncludePlayOnlyPacks(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	if _, err := e.pool.Exec(ctx, `UPDATE currencies SET enabled=false WHERE code='USD'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `INSERT INTO packs (name, credits, korapay_kobo, usd_cents, play_product_id)
+		VALUES ('Pro', 330, 10000, 349, 'pack_330'), ('Korapay only', 100, 10000, 99, NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	r := e.do(t, "GET", "/v1/packs?country=FR&play=1", "", nil)
+	if r.body["currency"] != nil || r.body["korapay_in_app"] != true {
+		t.Fatalf("currency = %v, korapay_in_app = %v; want null and true", r.body["currency"], r.body["korapay_in_app"])
+	}
+	p := onlyPack(t, r)
+	play, _ := p["play"].(map[string]any)
+	if v, ok := p["price_minor"]; !ok || v != nil || play["product_id"] != "pack_330" {
+		t.Fatalf("pack = %v; want a null price and product pack_330", p)
+	}
+	r = e.do(t, "GET", "/v1/packs?country=FR", "", nil)
+	list, ok := r.body["packs"].([]any)
+	if r.status != 200 || r.body["currency"] != nil || !ok || len(list) != 0 {
+		t.Fatalf("without play=1: %d %v", r.status, r.body)
+	}
+}
+
+func TestPacksForTheAppSayWhetherKorapayIsOn(t *testing.T) {
+	e := setup(t)
+	priceKES(t, e)
+	if r := e.do(t, "GET", "/v1/packs?country=KE&play=1", "", nil); r.body["korapay_in_app"] != true {
+		t.Fatalf("default: %v", r.body)
+	}
+	if _, err := e.pool.Exec(context.Background(), `UPDATE settings SET korapay_in_app=false`); err != nil {
+		t.Fatal(err)
+	}
+	if r := e.do(t, "GET", "/v1/packs?country=KE&play=1", "", nil); r.body["korapay_in_app"] != false {
+		t.Fatalf("switched off: %v", r.body)
+	}
+	if _, ok := e.do(t, "GET", "/v1/packs?country=KE", "", nil).body["korapay_in_app"]; ok {
+		t.Fatal("without play=1 the key must be absent")
+	}
+}

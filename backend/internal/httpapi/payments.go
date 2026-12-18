@@ -20,11 +20,13 @@ type playPrice struct {
 }
 
 type packJSON struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	Credits    int64  `json:"credits"`
-	Badge      string `json:"badge"`
-	PriceMinor int64  `json:"price_minor"` // in the response's currency
+	ID      int64  `json:"id"`
+	Name    string `json:"name"`
+	Credits int64  `json:"credits"`
+	Badge   string `json:"badge"`
+	// PriceMinor is in the response's currency; null for a Google Play pack
+	// that has no price in it (Google shows the price).
+	PriceMinor *int64 `json:"price_minor"`
 	// KorapayKobo is today's naira price, for installed apps that predate
 	// currencies; 0 when the pack isn't sold in naira.
 	KorapayKobo int64      `json:"korapay_kobo"`
@@ -39,54 +41,71 @@ type currencyJSON struct {
 
 // packs lists the credit packs on sale (public), priced in the currency of
 // ?country= (two letters; missing means NG): the country's own currency when
-// it's switched on, else US dollars. With neither, currency is null and the
-// list is empty. Packs without a price in that currency are left out.
+// it's switched on, else US dollars. With neither, currency is null. Packs
+// without a price in that currency are left out, except for the app with
+// Google Play (?play=1): it also gets Play packs without a price, and whether
+// Korapay is on in the app.
 func (a *api) packs(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	country := strings.TrimSpace(r.URL.Query().Get("country"))
 	if country == "" {
 		country = "NG"
 	}
-	cs, err := currency.Load(r.Context(), a.DB)
+	play := r.URL.Query().Get("play") == "1"
+	cs, err := currency.Load(ctx, a.DB)
 	if err != nil {
 		a.fail(w, r, err)
 		return
 	}
+	c, priced := currency.ForCountry(country, cs)
+	priced = priced && c.Rate() > 0
 	out := []packJSON{}
-	c, ok := currency.ForCountry(country, cs)
-	if !ok || c.Rate() <= 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"currency": nil, "packs": out})
-		return
-	}
-	list, err := payments.ActivePacks(r.Context(), a.DB)
-	if err != nil {
-		a.fail(w, r, err)
-		return
-	}
-	ngn, ngnOK := cs["NGN"]
-	for _, p := range list {
-		price, err := payments.PackPrice(p, c)
-		if errors.Is(err, payments.ErrNoPrice) || errors.Is(err, currency.ErrNoRate) {
-			continue
-		}
+	if priced || play {
+		list, err := payments.ActivePacks(ctx, a.DB)
 		if err != nil {
 			a.fail(w, r, err)
 			return
 		}
-		j := packJSON{ID: p.ID, Name: p.Name, Credits: int64(p.Credits), Badge: p.Badge, PriceMinor: price}
-		if ngnOK && ngn.Enabled {
-			if k, err := payments.PackPrice(p, ngn); err == nil {
-				j.KorapayKobo = k
+		ngn, ngnOK := cs["NGN"]
+		for _, p := range list {
+			j := packJSON{ID: p.ID, Name: p.Name, Credits: int64(p.Credits), Badge: p.Badge}
+			if p.PlayProductID != nil {
+				j.Play = &playPrice{ProductID: *p.PlayProductID}
 			}
+			if priced {
+				price, err := payments.PackPrice(p, c)
+				switch {
+				case err == nil:
+					j.PriceMinor = &price
+				case !errors.Is(err, payments.ErrNoPrice) && !errors.Is(err, currency.ErrNoRate):
+					a.fail(w, r, err)
+					return
+				}
+			}
+			if j.PriceMinor == nil && !(play && j.Play != nil) {
+				continue
+			}
+			if ngnOK && ngn.Enabled {
+				if k, err := payments.PackPrice(p, ngn); err == nil {
+					j.KorapayKobo = k
+				}
+			}
+			out = append(out, j)
 		}
-		if p.PlayProductID != nil {
-			j.Play = &playPrice{ProductID: *p.PlayProductID}
-		}
-		out = append(out, j)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"currency": currencyJSON{Code: c.Code, Symbol: c.Symbol, Digits: c.Digits},
-		"packs":    out,
-	})
+	body := map[string]any{"currency": nil, "packs": out}
+	if priced {
+		body["currency"] = currencyJSON{Code: c.Code, Symbol: c.Symbol, Digits: c.Digits}
+	}
+	if play {
+		cfg, err := payments.LoadConfig(ctx, a.DB)
+		if err != nil {
+			a.fail(w, r, err)
+			return
+		}
+		body["korapay_in_app"] = cfg.KorapayInApp
+	}
+	writeJSON(w, http.StatusOK, body)
 }
 
 type paymentJSON struct {
