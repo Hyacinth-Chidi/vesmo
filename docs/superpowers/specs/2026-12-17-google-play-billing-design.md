@@ -1,6 +1,6 @@
 # Google Play billing in the app, beside Korapay
 
-Date: 2026-12-17. Status: for the owner's approval.
+Date: 2026-12-17. Status: approved by the owner on 2026-12-18, with one change: Vesmo stores no Google Play price (see Admin panel).
 
 ## Intent
 
@@ -88,7 +88,9 @@ For the dashboard:
 - **Paid** is the total.
 - **Fees** are total minus payout, which covers Google's fee and tax.
 
-A worker retries orders it couldn't fetch. If an order still can't be fetched after 24 hours, the sale goes on the reconcile list and counts at the pack's dollar Play price, with the Play fee setting applied.
+A worker retries orders it couldn't fetch. Until Google's order arrives, a Play sale counts at the pack's dollar price ("Price ($)"), less the Play fee setting. If the order still can't be fetched after 24 hours, the sale goes on the reconcile list and keeps that estimate.
+
+Test purchases (licence testers) move no money, so they count as $0.
 
 ### Packs API
 
@@ -99,9 +101,10 @@ A worker retries orders it couldn't fetch. If an order still can't be fetched af
 
 ### Admin panel
 
-- **Pack form:** "Google Play product ID" plus "Google Play price (US$)". The dollar price replaces today's naira Play price, and existing naira values convert at the current naira rate.
-  - The fee-floor warning checks the dollar price against Google's fee (the Play fee setting) and the vCredit value.
-  - The form says to set the same dollar price in Play Console and let Google convert it per country.
+- **Pack form:** "Google Play product ID" only. Vesmo stores no Play price: Google's real prices come from Google.
+  - Under the ID, the form shows the lowest price that covers Google's fee: "Set at least $X in Play Console", where X = credits × vCredit value ÷ (1 − Google Play fee).
+  - The owner sets that dollar price (or higher) in Play Console and lets Google convert it per country.
+  - Today's naira Play price is no longer used.
 - **Settings → Korapay:** a "Korapay in the app" switch, on by default. Off hides Korapay in the app and refuses app-started Korapay payments. The website is unaffected. It exists so the owner can respond quickly if Google sends a policy notice.
 - **Payments list:** Google Play payments show the buyer's currency and amount.
 
