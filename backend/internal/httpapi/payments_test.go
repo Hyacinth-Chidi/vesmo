@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -179,6 +180,9 @@ func (stubPlay) ReportExternal(context.Context, string, money.Kobo, time.Time, s
 	return nil
 }
 func (stubPlay) RefundExternal(context.Context, string, time.Time) error { return nil }
+func (stubPlay) GetOrder(context.Context, string) (payments.PlayOrder, error) {
+	return payments.PlayOrder{}, errors.New("no orders")
+}
 func (stubPlay) ListVoided(context.Context, time.Time) ([]payments.Voided, error) {
 	return nil, nil
 }

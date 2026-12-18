@@ -205,3 +205,19 @@ func TestPlayNotConfigured(t *testing.T) {
 		t.Fatal("request made while unconfigured")
 	}
 }
+
+func TestGetOrder(t *testing.T) {
+	f := newFake(t)
+	f.h = func(w http.ResponseWriter, r *http.Request) bool {
+		_, _ = w.Write([]byte(`{"orderId":"GPA.1","total":{"currencyCode":"EUR","units":"4","nanos":990000000},
+			"tax":{"units":"0","nanos":800000000},"developerRevenueInBuyerCurrency":{"units":"3","nanos":560000000}}`))
+		return true
+	}
+	o, err := client(f, configured()).GetOrder(context.Background(), "GPA.1")
+	if err != nil || o != (payments.PlayOrder{Currency: "EUR", TotalMicros: 4_990_000, TaxMicros: 800_000, PayoutMicros: 3_560_000}) {
+		t.Fatalf("GetOrder = %+v, %v", o, err)
+	}
+	if h := f.last(); h.method != "GET" || h.path != "/androidpublisher/v3/applications/com.vesmo.app/orders/GPA.1" {
+		t.Fatalf("hit = %+v", h)
+	}
+}

@@ -22,9 +22,14 @@ type fakePlay struct {
 	reportErr  error
 	refunded   []string
 	voided     []Voided
+	orders     map[string]PlayOrder // order id → order
+	orderErr   error
+	orderGets  int
 }
 
-func newFakePlay() *fakePlay { return &fakePlay{purchases: map[string]PlayPurchase{}} }
+func newFakePlay() *fakePlay {
+	return &fakePlay{purchases: map[string]PlayPurchase{}, orders: map[string]PlayOrder{}}
+}
 
 func (f *fakePlay) set(token string, p PlayPurchase) {
 	f.mu.Lock()
@@ -68,6 +73,20 @@ func (f *fakePlay) RefundExternal(_ context.Context, id string, _ time.Time) err
 	defer f.mu.Unlock()
 	f.refunded = append(f.refunded, id)
 	return nil
+}
+
+func (f *fakePlay) GetOrder(_ context.Context, orderID string) (PlayOrder, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.orderGets++
+	if f.orderErr != nil {
+		return PlayOrder{}, f.orderErr
+	}
+	o, ok := f.orders[orderID]
+	if !ok {
+		return PlayOrder{}, errors.New("no such order")
+	}
+	return o, nil
 }
 
 func (f *fakePlay) ListVoided(context.Context, time.Time) ([]Voided, error) {

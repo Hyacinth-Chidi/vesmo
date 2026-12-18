@@ -17,6 +17,15 @@ type PlayPurchase struct {
 	Test      bool   // a licence-tester purchase; Google charges nothing
 }
 
+// PlayOrder is what Google collected for a Play order, in the buyer's
+// currency; amounts are micros (millionths of the major unit).
+type PlayOrder struct {
+	Currency     string
+	TotalMicros  int64 // what the buyer paid, tax included
+	TaxMicros    int64
+	PayoutMicros int64 // your revenue after Google's fee and tax
+}
+
 // Voided is a refunded, revoked or charged-back Play purchase.
 type Voided struct{ Token, OrderID string }
 
@@ -27,6 +36,7 @@ type Play interface {
 	ReportExternal(ctx context.Context, id string, amount money.Kobo, at time.Time, extToken string) error
 	RefundExternal(ctx context.Context, id string, at time.Time) error
 	ListVoided(ctx context.Context, since time.Time) ([]Voided, error)
+	GetOrder(ctx context.Context, orderID string) (PlayOrder, error)
 }
 
 var (

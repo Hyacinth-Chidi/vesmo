@@ -32,6 +32,7 @@ func (w *Worker) jobs() []job {
 		{"consume play purchases", ConsumeEvery, w.Svc.ConsumePending},
 		{"poll voided play purchases", VoidedEvery, w.Svc.PollVoided},
 		{"report purchases to google", ReportEvery, w.Svc.ReportGoogle},
+		{"fetch play orders", OrderEvery, w.Svc.FetchPlayOrders},
 	}
 }
 

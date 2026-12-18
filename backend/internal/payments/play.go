@@ -68,10 +68,10 @@ func (s *Service) playSettle(ctx context.Context, userID int64, pack Pack, token
 	}
 	if _, err := s.DB.Exec(ctx, `
 		INSERT INTO payments (reference, user_id, provider, pack_id, pack_credits, expected_kobo, std_credits, std_kobo,
-		                      status, play_product_id, play_purchase_token, currency, rate_e4)
-		VALUES ($1, $2, 'play', $3, $4, $5, $4, $5, 'pending', $6, $7, 'USD', NULLIF($8::bigint, 0))
+		                      status, play_product_id, play_purchase_token, currency, rate_e4, play_test)
+		VALUES ($1, $2, 'play', $3, $4, $5, $4, $5, 'pending', $6, $7, 'USD', NULLIF($8::bigint, 0), $9)
 		ON CONFLICT DO NOTHING`, playReference(token), userID, pack.ID, pack.Credits, pack.USDCents, *pack.PlayProductID, token,
-		cs["USD"].Rate()); err != nil {
+		cs["USD"].Rate(), pp.Test); err != nil {
 		return Payment{}, fmt.Errorf("payments: insert play payment: %w", err)
 	}
 	p, err := getPayment(ctx, s.DB, `play_purchase_token = $1`, token)

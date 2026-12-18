@@ -114,6 +114,38 @@ func (c *Client) GetPurchase(ctx context.Context, productID, token string) (paym
 	}, nil
 }
 
+// GetOrder reads what Google collected for a Play order. The service account
+// needs Play Console's "View financial data" permission.
+func (c *Client) GetOrder(ctx context.Context, orderID string) (payments.PlayOrder, error) {
+	svc, pkg, err := c.service(ctx)
+	if err != nil {
+		return payments.PlayOrder{}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	defer cancel()
+	o, err := svc.Orders.Get(pkg, orderID).Context(ctx).Do()
+	if err != nil {
+		return payments.PlayOrder{}, fmt.Errorf("playstore: get order: %w", err)
+	}
+	out := payments.PlayOrder{TotalMicros: micros(o.Total), TaxMicros: micros(o.Tax),
+		PayoutMicros: micros(o.DeveloperRevenueInBuyerCurrency)}
+	if o.Total != nil {
+		out.Currency = o.Total.CurrencyCode
+	}
+	if out.Currency == "" {
+		return payments.PlayOrder{}, fmt.Errorf("playstore: order %s has no currency", orderID)
+	}
+	return out, nil
+}
+
+// micros is m in millionths of its major unit; 0 when m is missing.
+func micros(m *androidpublisher.Money) int64 {
+	if m == nil {
+		return 0
+	}
+	return m.Units*1_000_000 + m.Nanos/1000
+}
+
 // Consume marks the purchase consumed so the pack can be bought again.
 func (c *Client) Consume(ctx context.Context, productID, token string) error {
 	svc, pkg, err := c.service(ctx)
