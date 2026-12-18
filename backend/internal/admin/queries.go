@@ -224,21 +224,25 @@ func ListUsers(ctx context.Context, q db.Querier, query string, beforeID int64, 
 
 // PaymentRow is one payment in admin lists.
 type PaymentRow struct {
-	ID                 int64      `json:"id"`
-	PublicID           uuid.UUID  `json:"public_id"`
-	Reference          string     `json:"reference"`
-	UserID             int64      `json:"user_id"`
-	Email              string     `json:"email"`
-	Provider           string     `json:"provider"`
-	Status             string     `json:"status"`
-	PackCredits        int64      `json:"pack_credits"`
-	Currency           string     `json:"currency"` // the *_kobo amounts are in its minor unit
-	ExpectedKobo       int64      `json:"expected_kobo"`
-	PaidKobo           *int64     `json:"paid_kobo"`
-	ProviderFeeKobo    int64      `json:"provider_fee_kobo"`
-	GoogleFeeKobo      int64      `json:"google_fee_kobo"`
-	PaidUSD4           *int64     `json:"paid_usd4"` // ten-thousandths of a dollar, once settled
-	FeesUSD4           *int64     `json:"fees_usd4"`
+	ID              int64     `json:"id"`
+	PublicID        uuid.UUID `json:"public_id"`
+	Reference       string    `json:"reference"`
+	UserID          int64     `json:"user_id"`
+	Email           string    `json:"email"`
+	Provider        string    `json:"provider"`
+	Status          string    `json:"status"`
+	PackCredits     int64     `json:"pack_credits"`
+	Currency        string    `json:"currency"` // the *_kobo amounts are in its minor unit
+	ExpectedKobo    int64     `json:"expected_kobo"`
+	PaidKobo        *int64    `json:"paid_kobo"`
+	ProviderFeeKobo int64     `json:"provider_fee_kobo"`
+	GoogleFeeKobo   int64     `json:"google_fee_kobo"`
+	PaidUSD4        *int64    `json:"paid_usd4"` // ten-thousandths of a dollar, once settled
+	FeesUSD4        *int64    `json:"fees_usd4"`
+	// PlayCurrency and PlayTotalMicros are what a Google Play buyer paid, in
+	// their currency, once Google reports the order; null until then.
+	PlayCurrency       *string    `json:"play_currency"`
+	PlayTotalMicros    *int64     `json:"play_total_micros"`
 	CreditsGranted     *int64     `json:"credits_granted"`
 	ProviderRef        *string    `json:"provider_ref"`
 	HasBillingToken    bool       `json:"has_billing_choice_token"`
@@ -261,7 +265,8 @@ type PaymentFilter struct {
 }
 
 const paymentRowCols = `p.id, p.public_id, p.reference, p.user_id, u.email, p.provider, p.status, p.pack_credits, p.currency,
-	p.expected_kobo, p.paid_kobo, p.provider_fee_kobo, p.google_fee_kobo, p.paid_usd4, p.fees_usd4, p.credits_granted, p.provider_ref,
+	p.expected_kobo, p.paid_kobo, p.provider_fee_kobo, p.google_fee_kobo, p.paid_usd4, p.fees_usd4, p.play_currency, p.play_total_micros,
+	p.credits_granted, p.provider_ref,
 	COALESCE(p.ext_txn_token, '') <> '', p.google_reported_at, p.google_report_error, p.google_refund_reported_at,
 	p.note, p.created_at, p.settled_at`
 
@@ -284,7 +289,7 @@ func ListPayments(ctx context.Context, q db.Querier, f PaymentFilter) ([]Payment
 		var p PaymentRow
 		if err := rows.Scan(&p.ID, &p.PublicID, &p.Reference, &p.UserID, &p.Email, &p.Provider, &p.Status, &p.PackCredits,
 			&p.Currency, &p.ExpectedKobo, &p.PaidKobo, &p.ProviderFeeKobo, &p.GoogleFeeKobo, &p.PaidUSD4, &p.FeesUSD4,
-			&p.CreditsGranted, &p.ProviderRef,
+			&p.PlayCurrency, &p.PlayTotalMicros, &p.CreditsGranted, &p.ProviderRef,
 			&p.HasBillingToken, &p.GoogleReportedAt, &p.GoogleReportError, &p.GoogleRefundReport, &p.Note,
 			&p.CreatedAt, &p.SettledAt); err != nil {
 			return nil, err
@@ -310,7 +315,7 @@ func GetPayment(ctx context.Context, q db.Querier, id int64) (PaymentRow, error)
 	var p PaymentRow
 	err = list.Scan(&p.ID, &p.PublicID, &p.Reference, &p.UserID, &p.Email, &p.Provider, &p.Status, &p.PackCredits,
 		&p.Currency, &p.ExpectedKobo, &p.PaidKobo, &p.ProviderFeeKobo, &p.GoogleFeeKobo, &p.PaidUSD4, &p.FeesUSD4,
-		&p.CreditsGranted, &p.ProviderRef,
+		&p.PlayCurrency, &p.PlayTotalMicros, &p.CreditsGranted, &p.ProviderRef,
 		&p.HasBillingToken, &p.GoogleReportedAt, &p.GoogleReportError, &p.GoogleRefundReport, &p.Note,
 		&p.CreatedAt, &p.SettledAt)
 	return p, err

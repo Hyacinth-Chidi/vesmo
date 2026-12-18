@@ -178,3 +178,31 @@ func TestAdminPaymentsShowCurrency(t *testing.T) {
 		t.Fatalf("list = %v", list)
 	}
 }
+
+func TestAdminPaymentsShowWhatTheGoogleBuyerPaid(t *testing.T) {
+	e := setupAdmin(t, withPayments)
+	tok := e.login(t)
+	e.register(t, "c@x.com", 0)
+	estimate := e.seedPayment(t, "c@x.com", "", false)
+	pid := e.seedPayment(t, "c@x.com", "", false)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE payments SET play_currency='EUR', play_total_micros=4990000 WHERE id=$1`, pid); err != nil {
+		t.Fatal(err)
+	}
+	r := e.do(t, "GET", "/admin/v1/payments/"+itoa(pid), tok, nil)
+	if r.status != 200 || r.body["play_currency"] != "EUR" || r.body["play_total_micros"] != float64(4990000) {
+		t.Fatalf("payment = %d %v", r.status, r.body)
+	}
+	list, _ := e.do(t, "GET", "/admin/v1/payments", tok, nil).body["payments"].([]any)
+	byID := map[float64]map[string]any{}
+	for _, x := range list {
+		m := x.(map[string]any)
+		byID[m["id"].(float64)] = m
+	}
+	if got := byID[float64(pid)]; got["play_currency"] != "EUR" || got["play_total_micros"] != float64(4990000) {
+		t.Fatalf("listed = %v", got)
+	}
+	got := byID[float64(estimate)]
+	if v, ok := got["play_currency"]; !ok || v != nil {
+		t.Fatalf("a payment without Google's order = %v; want play_currency null", got)
+	}
+}

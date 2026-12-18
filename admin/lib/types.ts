@@ -51,6 +51,8 @@ export type PaymentRow = {
   /** The *_kobo amounts are in this currency's minor unit; the *_usd4 values are set once settled. */
   currency: string; expected_kobo: number; paid_kobo: number | null; provider_fee_kobo: number; google_fee_kobo: number;
   paid_usd4: number | null; fees_usd4: number | null; credits_granted: number | null;
+  /** What a Google Play buyer paid, in their currency (micros), once Google reports the order. */
+  play_currency: string | null; play_total_micros: number | null;
   provider_ref: string | null; has_billing_choice_token: boolean; google_reported_at: string | null;
   google_report_error: string | null; google_refund_reported_at: string | null; note: string;
   created_at: string; settled_at: string | null;

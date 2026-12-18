@@ -16,7 +16,7 @@ const pay = (over: Partial<PaymentRow> = {}): PaymentRow => ({
   paid_usd4: 20000, fees_usd4: 2500,
   google_fee_kobo: 33000, credits_granted: 500, provider_ref: "KPY-1", has_billing_choice_token: true,
   google_reported_at: null, google_report_error: null, google_refund_reported_at: null, note: "",
-  created_at: "2026-12-09T10:00:00Z", settled_at: "2026-12-09T10:01:00Z", ...over,
+  created_at: "2026-12-09T10:00:00Z", settled_at: "2026-12-09T10:01:00Z", play_currency: null, play_total_micros: null, ...over,
 });
 
 describe("payments list", () => {
@@ -57,6 +57,27 @@ describe("payments in other currencies", () => {
     mockFetch({ "GET /admin/v1/payments": { body: { payments: [pay({ paid_usd4: null, fees_usd4: null })] } } });
     render(<PaymentsPage />);
     expect((await screen.findAllByText("₦3,000.00")).length).toBeGreaterThan(0);
+  });
+
+  const play = (over: Partial<PaymentRow> = {}) => pay({ provider: "play", currency: "USD", expected_kobo: 349, paid_kobo: 349,
+    provider_fee_kobo: 0, google_fee_kobo: 52, paid_usd4: 34900, fees_usd4: 5200, provider_ref: "GPA.1",
+    has_billing_choice_token: false, ...over });
+  const playEUR = play({ play_currency: "EUR", play_total_micros: 4990000, paid_usd4: 54239, fees_usd4: 15543 });
+
+  it("shows what the Google buyer paid, or the dollar estimate", async () => {
+    signIn();
+    mockFetch({ "GET /admin/v1/payments": { body: { payments: [playEUR, play({ id: 5, reference: "PLAY2", provider_ref: "GPA.2" })] } } });
+    render(<PaymentsPage />);
+    expect((await screen.findAllByText("€4.99")).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("$3.49").length).toBeGreaterThan(0);
+  });
+
+  it("details what the Google buyer paid", async () => {
+    signIn();
+    navState.search = "id=4";
+    mockFetch({ "GET /admin/v1/payments/4": { body: playEUR } });
+    render(<PaymentView />);
+    expect((await screen.findAllByText("€4.99")).length).toBeGreaterThan(0);
   });
 
   it("details the money in its currency and in dollars", async () => {

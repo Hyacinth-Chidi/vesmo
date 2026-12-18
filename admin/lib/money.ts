@@ -72,6 +72,10 @@ const STYLES: Record<string, MoneyStyle> = {
 
 export const styleFor = (code: string): MoneyStyle => STYLES[code] ?? { symbol: code, digits: 2 };
 
+/** formatMicros(4990000, "EUR") → "€4.99": Google's micros (millionths) of any currency. */
+export const formatMicros = (micros: number, code: string) =>
+  new Intl.NumberFormat("en", { style: "currency", currency: code }).format(micros / 1e6);
+
 /** formatIn(68000, "KES") → "KSh 680.00": minor units of the currency with that code. */
 export const formatIn = (minor: number, code: string) => formatMinor(minor, styleFor(code));
 

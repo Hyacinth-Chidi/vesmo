@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatBP, formatCredits, formatDate, formatKobo, formatUSD, formatUSD4,
+  formatBP, formatCredits, formatDate, formatKobo, formatMicros, formatUSD, formatUSD4,
   parseDecimal, parseNairaToKobo, parsePercentToBP, parseUSDToUSD4,
 } from "./money";
 
@@ -117,5 +117,12 @@ describe("currency styles and fee floors", () => {
     expect(floorCents(1000, 9800, 200)).toBe(1000);
     expect(floorCents(0, 3548, 200)).toBeNull();
     expect(floorCents(1000, 3548, 10000)).toBeNull();
+  });
+});
+
+describe("formatMicros", () => {
+  it("formats Google's micros in their currency", () => {
+    expect(formatMicros(4990000, "EUR")).toBe("€4.99");
+    expect(formatMicros(500000000, "JPY")).toBe("¥500");
   });
 });

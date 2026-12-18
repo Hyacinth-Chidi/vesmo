@@ -5,7 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/hooks";
-import { formatCredits, formatDate, formatIn, formatUSD4Money } from "@/lib/money";
+import { formatCredits, formatDate, formatIn, formatMicros, formatUSD4Money } from "@/lib/money";
 import type { PaymentRow } from "@/lib/types";
 import ConfirmAction from "@/components/ConfirmAction";
 import { Badge, Button, Card, DetailRow, Empty, ErrorBanner, PageHeader, statusTone } from "@/components/ui";
@@ -72,7 +72,9 @@ function PaymentViewInner() {
           <h2 className="mb-2 font-semibold">Money</h2>
           <dl>
             <DetailRow label="Expected">{money(p.expected_kobo)}</DetailRow>
-            <DetailRow label="Paid">{p.paid_kobo != null ? money(p.paid_kobo) : "—"}</DetailRow>
+            <DetailRow label="Paid">{p.play_currency && p.play_total_micros != null
+              ? formatMicros(p.play_total_micros, p.play_currency)
+              : p.paid_kobo != null ? money(p.paid_kobo) : "—"}</DetailRow>
             <DetailRow label={p.provider === "play" ? "Play fee" : "Korapay fee"}>{money(p.provider_fee_kobo)}</DetailRow>
             <DetailRow label="Google fee">{money(p.google_fee_kobo)}</DetailRow>
             <DetailRow label="You receive">{p.paid_kobo != null ? <b>{money(p.paid_kobo - fees)}</b> : "—"}</DetailRow>
