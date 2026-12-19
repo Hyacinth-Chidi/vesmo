@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/lib/session";
 import { openSheet } from "@/lib/sheets";
-import VesmoMark from "./VesmoMark";
+import BrandPill from "./BrandPill";
 
 /**
- * The landing header: logo, How it works, Prices, Sign in, Create account.
+ * The landing header: the logo pill, How it works, Prices, Apps, Questions,
+ * Sign in, Create account.
  * On phones: logo, Sign in and a menu button that holds the rest. The links
  * point at the homepage's sections so they work from every landing page. A
  * signed-in customer gets one "My numbers" link back to the shop instead.
@@ -37,12 +38,13 @@ export function SiteHeader({ variant = "landing" }: { variant?: "landing" }) {
   return (
     <header className={`sh sh-${variant} wrap`}>
       <Link href="/" className="brand" aria-label="Vesmo home">
-        <VesmoMark size={28} />
-        Vesmo
+        <BrandPill />
       </Link>
       <nav className="sh-links" aria-label="Main">
         <Link href="/#how">How it works</Link>
         <Link href="/#prices">Prices</Link>
+        <Link href="/#apps">Apps</Link>
+        <Link href="/#questions">Questions</Link>
       </nav>
       <div className="sh-actions" ref={box}>
         {signedIn ? (
@@ -66,6 +68,7 @@ export function SiteHeader({ variant = "landing" }: { variant?: "landing" }) {
             <div className="sh-menu">
               <Link href="/#how" onClick={() => setOpen(false)}>How it works</Link>
               <Link href="/#prices" onClick={() => setOpen(false)}>Prices</Link>
+              <Link href="/#apps" onClick={() => setOpen(false)}>Apps</Link>
               <Link href="/#questions" onClick={() => setOpen(false)}>Questions</Link>
               <button
                 type="button"

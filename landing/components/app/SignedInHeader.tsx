@@ -1,6 +1,6 @@
 import Link from "next/link";
 import VCoin from "@/components/VCoin";
-import VesmoMark from "@/components/VesmoMark";
+import BrandPill from "@/components/BrandPill";
 import { digits } from "@/lib/api";
 import type { Me } from "@/lib/client";
 import { AvatarMenu } from "./AvatarMenu";
@@ -10,8 +10,7 @@ export function SignedInHeader({ me, onSignOut }: { me: Me; onSignOut: () => voi
   return (
     <header className="af-top">
       <Link href="/" className="af-brand">
-        <VesmoMark size={28} />
-        Vesmo
+        <BrandPill />
       </Link>
       <div className="af-right">
         <div className="af-bal">

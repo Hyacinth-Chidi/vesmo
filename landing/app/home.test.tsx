@@ -1,10 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import Home, { metadata } from "./page";
 import RootLayout from "./layout";
 import PlayButton from "@/components/PlayButton";
 import { SiteHeader } from "@/components/SiteHeader";
+import SiteNav from "@/components/SiteNav";
 import { homeFigures, homeLead } from "@/components/landing/copy";
 import { AndroidApp } from "@/components/landing/AndroidApp";
 import { WhyVesmo } from "@/components/landing/WhyVesmo";
@@ -186,16 +188,48 @@ describe("home", () => {
     expect(within(footer).getByRole("navigation", { name: "Support" })).toBeInTheDocument();
   });
 
-  it("the header offers How it works, Prices, Sign in and Create account", async () => {
-    mockFetch({ "GET /v1/packs": { body: packs } });
-    await renderHome();
+  it("the header offers How it works, Prices, Apps, Questions, Sign in and Create account", () => {
+    render(<SessionProvider><SiteHeader /></SessionProvider>);
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["How it works", "/#how"], ["Prices", "/#prices"], ["Apps", "/#apps"], ["Questions", "/#questions"],
+    ]);
     const header = screen.getByRole("banner");
-    const brand = within(header).getByRole("link", { name: "Vesmo home" });
-    expect(brand.querySelector("svg rect")).not.toBeNull(); // the chip frame of the mark
-    expect(within(header).getByRole("link", { name: "How it works" })).toHaveAttribute("href", "/#how");
-    expect(within(header).getByRole("link", { name: "Prices" })).toHaveAttribute("href", "/#prices");
+    expect(within(header).getByRole("button", { name: "Create account" })).toBeInTheDocument();
     within(header).getByRole("button", { name: "Sign in" }).click();
     expect(new URLSearchParams(window.location.search).get("sheet")).toBe("sign-in");
+  });
+
+  it("the phone menu holds How it works, Prices, Apps, Questions and Create account", async () => {
+    const user = userEvent.setup();
+    render(<SessionProvider><SiteHeader /></SessionProvider>);
+    await user.click(screen.getByRole("button", { name: "Menu" }));
+    const menu = document.querySelector(".sh-menu") as HTMLElement;
+    expect(within(menu).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["How it works", "/#how"], ["Prices", "/#prices"], ["Apps", "/#apps"], ["Questions", "/#questions"],
+    ]);
+    expect(within(menu).getByRole("button", { name: "Create account" })).toBeInTheDocument();
+  });
+
+  it("the header logo is the pill: the ink mark and Vesmo in an inner pill, named Vesmo home", () => {
+    render(<SessionProvider><SiteHeader /></SessionProvider>);
+    const home = screen.getByRole("link", { name: "Vesmo home" });
+    expect(home).toHaveAttribute("href", "/");
+    expect(home.querySelector(".bpill .bpill-name")).toHaveTextContent("Vesmo");
+    expect(home.querySelector(".bpill svg path")).toHaveAttribute("fill", "#000");
+  });
+
+  it("the footer brand is the logo pill", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const footer = screen.getByRole("contentinfo");
+    expect(footer.querySelector(".foot-brand .bpill .bpill-name")).toHaveTextContent("Vesmo");
+  });
+
+  it("the legal pages' header uses the logo pill too", () => {
+    render(<SiteNav />);
+    const home = screen.getByRole("link", { name: "Vesmo home" });
+    expect(home.querySelector(".bpill .bpill-name")).toHaveTextContent("Vesmo");
   });
 
   it("signed in on a page with the landing header: one link back to the shop instead of Sign in", async () => {

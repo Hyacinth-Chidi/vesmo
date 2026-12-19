@@ -30,6 +30,15 @@ describe("AppFrame", () => {
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
   });
 
+  it("the logo is the pill and goes home", async () => {
+    mockFetch({ ...signedInRoutes, "GET /v1/orders": { body: { orders: [] } } });
+    renderSignedIn(<AppFrame tab="orders" build={build}><p>Page body</p></AppFrame>);
+    await screen.findByText("Page body");
+    const home = screen.getByRole("link", { name: "Vesmo" });
+    expect(home).toHaveAttribute("href", "/");
+    expect(home.querySelector(".bpill .bpill-name")).toHaveTextContent("Vesmo");
+  });
+
   it("the avatar menu lists the pages and signs out", async () => {
     const m = mockFetch({
       ...signedInRoutes,

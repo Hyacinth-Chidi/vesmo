@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { FrameBuild } from "@/lib/catalog";
 import { site } from "@/lib/site";
+import BrandPill from "./BrandPill";
 
 export type FooterLink = { name: string; href: string };
 
@@ -23,7 +24,7 @@ export default function SiteFooter({ popular = [], playUrl = site.playUrl }: { p
     <footer className="foot wrap">
       <div className="foot-cols">
         <div className="foot-brand">
-          <span className="brand">Vesmo</span>
+          <BrandPill />
           <p>Virtual phone numbers for SMS verification. Run by {site.operator}.</p>
         </div>
         <nav aria-label="Vesmo">
