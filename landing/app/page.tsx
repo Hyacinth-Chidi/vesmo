@@ -41,17 +41,19 @@ export default async function Home() {
       <main className="lp">
         <Hero totals={index.totals} />
         <Stage />
-        {/* The sections below get their own wrap as they are redone (Tasks 7 to 9). */}
+        <section id="buy" className="lp-buy wrap" aria-labelledby="lp-buy-title">
+          <h2 id="lp-buy-title" className="lp-h2">
+            Get a virtual number for any app
+          </h2>
+          <p className="lp-sub">Search the app you need to verify, then pick a country.</p>
+          <div className="lp-buy-panel">
+            <BuyPanel popular={build.popular} countries={build.countries} localPrices />
+          </div>
+        </section>
+        <WhyVesmo totals={index.totals} />
+        <UseCases />
+        {/* The sections below get their own wrap as they are redone (Tasks 8 and 9). */}
         <div className="wrap">
-          <section id="buy" className="hs" aria-labelledby="hs-title">
-            <h2 id="hs-title" className="hs-title">Get a virtual number for any app</h2>
-            <p className="hs-sub">Search the app you need to verify, then pick a country.</p>
-            <div className="hs-panel">
-              <BuyPanel popular={build.popular} countries={build.countries} localPrices />
-            </div>
-          </section>
-          <WhyVesmo totals={index.totals} />
-          <UseCases />
           <AppLinks apps={topApps(index.apps, APP_LINKS)} />
           <CountryLinks countries={topCountries} />
           <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />

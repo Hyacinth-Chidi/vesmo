@@ -154,6 +154,20 @@ describe("home", () => {
       "Works in your browser",
     ]);
     expect(within(why).getByText("No code before the timer ends? Your vCredits come back on their own.")).toBeInTheDocument();
+    // Each reason sits beside a silver icon tile.
+    expect(why.querySelectorAll(".lp-why-list > li > .lp-tile svg")).toHaveLength(6);
+  });
+
+  it("the buy section's heading is visible and the panel's own title is not duplicated", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const buy = document.getElementById("buy") as HTMLElement;
+    expect(buy).toHaveClass("lp-buy");
+    const h2 = within(buy).getByRole("heading", { level: 2, name: "Get a virtual number for any app" });
+    expect(h2).not.toHaveClass("sr-only");
+    expect(within(buy).getByText("Search the app you need to verify, then pick a country.")).toBeInTheDocument();
+    // The panel's own "Buy a number" heading stays for other pages; CSS hides it here.
+    expect(within(buy).getByRole("heading", { name: "Buy a number" })).toHaveClass("bp-title");
   });
 
   it("what people use Vesmo for: four uses", async () => {
@@ -166,6 +180,17 @@ describe("home", () => {
       "Test your own app's sign-up",
       "Sell online privately",
     ]);
+    // Each use has a silver object: a mini SIM, WhatsApp and Telegram, the code, a tag.
+    const objs = [...uses.querySelectorAll(".lp-use-obj")];
+    expect(objs).toHaveLength(4);
+    for (const o of objs) expect(o).toHaveAttribute("aria-hidden", "true");
+    expect(objs[0].querySelector(".lp-minisim")).not.toBeNull();
+    const tiles = objs[1].querySelectorAll<HTMLElement>(".lp-apptile");
+    expect(tiles).toHaveLength(2);
+    expect(tiles[0]).toHaveStyle({ color: "#25D366" });
+    expect(tiles[1]).toHaveStyle({ color: "#2AABEE" });
+    expect(objs[2]).toHaveTextContent("482 913");
+    expect(objs[3].querySelector(".lp-tile svg")).not.toBeNull();
   });
 
   it("a trust strip: Korapay, refunds, local prices and the support email", async () => {

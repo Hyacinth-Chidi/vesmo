@@ -3,8 +3,9 @@ import { homeFigures, type Totals } from "./copy";
 import { LandingIcon, type IconName } from "./icons";
 
 /**
- * "Verify any app. Keep your own number.": six reasons to use Vesmo, with the
- * catalog's own figures. Android is named only once the app is on Google Play.
+ * "Verify any app. Keep your own number.": six reasons to use Vesmo, each on a
+ * silver icon tile, with the catalog's own figures. Android is named only once
+ * the app is on Google Play. On computers the heading stays in view beside them.
  */
 export function WhyVesmo({ totals, playUrl = site.playUrl }: { totals: Totals; playUrl?: string }) {
   const [countries, apps] = homeFigures(totals);
@@ -19,21 +20,21 @@ export function WhyVesmo({ totals, playUrl = site.playUrl }: { totals: Totals; p
       : { icon: "devices", title: "Works in your browser", text: "On your phone or your computer, with nothing to install." },
   ];
   return (
-    <section className="sec lb" aria-labelledby="lb-title">
-      <div className="lb-head">
-        <h2 id="lb-title">Verify any app. Keep your own number.</h2>
-        <p className="lb-sub">A virtual number takes the SMS code for you. Your real number never goes on another app&apos;s list.</p>
+    <section className="lp-why lp-sec wrap" aria-labelledby="lp-why-title">
+      <div className="lp-why-head">
+        <h2 id="lp-why-title" className="lp-h2">
+          Verify any app. Keep your own number.
+        </h2>
+        <p className="lp-sub">A virtual number takes the SMS code for you. Your real number never goes on another app&apos;s list.</p>
       </div>
-      <ul className="lb-list">
+      <ul className="lp-why-list">
         {items.map((it) => (
           <li key={it.title}>
-            <span className="l-ic">
+            <span className="lp-tile">
               <LandingIcon name={it.icon} />
             </span>
-            <div>
-              <h3>{it.title}</h3>
-              <p>{it.text}</p>
-            </div>
+            <h3>{it.title}</h3>
+            <p>{it.text}</p>
           </li>
         ))}
       </ul>

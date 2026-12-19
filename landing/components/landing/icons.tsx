@@ -57,6 +57,12 @@ const PATHS = {
       <path d="M10 21h4" />
     </>
   ),
+  tag: (
+    <>
+      <path d="M3.8 12.6V4.8a1 1 0 0 1 1-1h7.8l7.8 7.8a1.3 1.3 0 0 1 0 1.8l-7 7a1.3 1.3 0 0 1-1.8 0z" />
+      <circle cx="8.3" cy="8.3" r="1.5" fill="currentColor" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof PATHS;

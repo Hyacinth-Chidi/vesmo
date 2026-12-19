@@ -445,3 +445,68 @@
   .lp-sw-cap, .lp-sw button, .lp-st-web, .lp-st-phone, .lp-stp h3, .lp-stp p, .lp-stp-n::before { transition: none; }
   .lp-st-web, .lp-st-phone, .lp-stp .lp-bar::after { animation: none; }
 }
+
+/* =====================================================================
+   Sections below the stage: shared spacing and headings
+   ===================================================================== */
+.lp-sec { position: relative; padding-top: 128px; }
+.lp-h2 { margin: 0; font-size: 44px; font-weight: 800; line-height: 1.03; letter-spacing: -.035em; text-wrap: balance; }
+.lp-sub { max-width: 32em; margin: 14px 0 0; color: #a6a6a6; font-size: 17px; line-height: 1.55; }
+/* the silver icon tile (why Vesmo, uses) */
+.lp-tile { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 14px; background: var(--silver); color: #0c0c0c; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 10px 30px rgba(255, 255, 255, .06); }
+.lp-tile svg { width: 23px; height: 23px; }
+
+/* ---------- buy a number (#buy): the live panel, the page's one deliberate box ---------- */
+.lp-buy { padding-top: 96px; padding-bottom: 10px; }
+.lp-buy .lp-h2 { font-size: 42px; }
+.lp-buy .lp-sub { margin-top: 12px; font-size: 16.5px; }
+.lp-buy-panel { margin-top: 28px; padding: 22px; border-radius: 26px; background: #0e0e0e; box-shadow: inset 0 0 0 1px #1e1e1e; }
+/* the section heading is the only visible title on the homepage */
+.lp-buy .bp > .bp-title { display: none; }
+.lp-buy .bp-search { height: 52px; padding: 0 18px; border-radius: 26px; background: #1a1a1a; }
+@media (min-width: 900px) {
+  /* the home view: the search on top, apps and countries side by side */
+  .lp-buy .bp[data-tab] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
+  .lp-buy .bp[data-tab] > :not(.bp-apps, .bp-countries) { grid-column: 1 / -1; }
+  .lp-buy .bp[data-tab] > .bp-split { display: none; }
+}
+
+/* ---------- why Vesmo: the heading stays in view beside six reasons ---------- */
+.lp-why { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 80px; align-items: start; }
+.lp-why-head { position: sticky; top: 48px; }
+.lp-why-list { display: grid; grid-template-columns: 1fr 1fr; gap: 46px 44px; margin: 6px 0 0; padding: 0; list-style: none; }
+.lp-why-list h3 { margin: 18px 0 6px; font-size: 18px; font-weight: 700; letter-spacing: -.015em; }
+.lp-why-list p { margin: 0; color: #9d9d9d; font-size: 15px; line-height: 1.55; }
+
+/* ---------- what people use Vesmo for: four uses, each with a silver object ---------- */
+.lp-use-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 36px; margin: 52px 0 0; padding: 0; list-style: none; }
+.lp-use-obj { display: flex; align-items: center; height: 70px; margin-bottom: 20px; }
+.lp-use-obj .lp-apptile { box-shadow: 0 12px 28px rgba(0, 0, 0, .7), inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.lp-use-obj .lp-apptile + .lp-apptile { margin-left: -12px; transform: translateY(10px); }
+.lp-use-list h3 { margin: 0 0 8px; font-size: 19px; font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+.lp-use-list p { margin: 0; color: #9d9d9d; font-size: 15px; line-height: 1.55; }
+.lp-minisim { position: relative; width: 76px; height: 50px; border-radius: 10px; background: var(--silver); clip-path: polygon(0 0, calc(100% - 15px) 0, 100% 15px, 100% 100%, 0 100%); }
+.lp-minisim i { position: absolute; left: 10px; top: 9px; width: 19px; height: 15px; border: 2px solid #1b1b1b; border-radius: 4px; }
+.lp-minisim::after { content: ""; position: absolute; left: 10px; right: 22px; bottom: 10px; height: 5px; border-radius: 3px; background: rgba(0, 0, 0, .28); }
+.lp-minicode { background: var(--silver); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 33px; filter: drop-shadow(0 6px 18px rgba(255, 255, 255, .08)); }
+
+@media (max-width: 899px) {
+  .lp-sec { padding-top: 88px; }
+  .lp-h2 { font-size: 32px; }
+  .lp-sub { font-size: 15.5px; }
+  .lp-buy { padding-top: 64px; }
+  .lp-buy .lp-h2 { font-size: 30px; }
+  .lp-buy .lp-sub { font-size: 15px; }
+  .lp-buy-panel { padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .lp-why { grid-template-columns: 1fr; gap: 30px; }
+  .lp-why-head { position: static; }
+  .lp-why-list { grid-template-columns: 1fr; gap: 26px; }
+  .lp-why-list li { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 16px; }
+  .lp-why-list .lp-tile { grid-row: span 2; }
+  .lp-why-list h3 { margin: 3px 0 4px; font-size: 16.5px; }
+  .lp-why-list p { font-size: 14.5px; }
+  .lp-use-list { grid-template-columns: 1fr 1fr; gap: 34px 18px; margin-top: 34px; }
+  .lp-use-obj { height: 58px; margin-bottom: 14px; }
+  .lp-use-list h3 { font-size: 16px; }
+  .lp-use-list p { font-size: 14px; }
+}
