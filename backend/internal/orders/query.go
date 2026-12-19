@@ -16,13 +16,18 @@ const (
 	maxListLimit     = 100
 )
 
+// countryISOCol is the order's two-letter country code from the catalogue
+// ("" when its country isn't listed there). It reads the orders row by table
+// name, so it works in SELECT … FROM orders and in INSERT … RETURNING.
+const countryISOCol = `COALESCE((SELECT c.iso FROM countries c WHERE c.slug = orders.country), '')`
+
 const orderCols = `id, public_id, user_id, product, country, status, credits, COALESCE(phone, ''),
-	expires_at, needs_review, created_at`
+	expires_at, needs_review, created_at, ` + countryISOCol
 
 func scanOrder(row pgx.Row) (Order, error) {
 	var o Order
 	err := row.Scan(&o.ID, &o.PublicID, &o.UserID, &o.Product, &o.Country, &o.Status, &o.Credits, &o.Phone,
-		&o.ExpiresAt, &o.NeedsReview, &o.CreatedAt)
+		&o.ExpiresAt, &o.NeedsReview, &o.CreatedAt, &o.CountryISO)
 	o.SMS = []SMS{}
 	return o, err
 }

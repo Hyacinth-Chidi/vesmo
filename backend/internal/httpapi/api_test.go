@@ -207,6 +207,9 @@ func TestRegisterBuyFlow(t *testing.T) {
 	if r.body["status"] != "ACTIVE" || r.body["can_cancel"] != true || r.body["service"] != "whatsapp" {
 		t.Fatalf("order %v", r.body)
 	}
+	if r.body["country_iso"] != "us" {
+		t.Fatalf("buy reply country_iso = %v, want us", r.body["country_iso"])
+	}
 	if sms, ok := r.body["sms"].([]any); !ok || len(sms) != 0 {
 		t.Fatalf("sms must be [] %v", r.body["sms"])
 	}
@@ -216,7 +219,7 @@ func TestRegisterBuyFlow(t *testing.T) {
 		t.Fatalf("me %d %v", me.status, me.body)
 	}
 	got := e.do(t, "GET", "/v1/orders/"+id, tok, nil)
-	if got.status != 200 || got.body["id"] != id {
+	if got.status != 200 || got.body["id"] != id || got.body["country_iso"] != "us" {
 		t.Fatalf("get %d %v", got.status, got.body)
 	}
 	list := e.do(t, "GET", "/v1/orders?active=1", tok, nil)

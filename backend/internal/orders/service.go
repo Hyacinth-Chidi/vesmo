@@ -50,6 +50,7 @@ type Order struct {
 	PublicID         uuid.UUID
 	UserID           int64
 	Product, Country string
+	CountryISO       string // two-letter code from the catalogue; "" when unknown
 	Status           string
 	Credits          money.Credits
 	Phone            string
@@ -231,9 +232,9 @@ func (s *Service) reserve(ctx context.Context, userID int64, r BuyRequest) (o Or
 			                    fx_kobo_per_usd, credit_value_kobo, status, idempotency_key)
 			SELECT $1, $2, $3, $4, $5, $6, s.fx_kobo_per_usd, s.credit_value_kobo, 'CREATED', $7
 			FROM settings s WHERE s.id = 1
-			RETURNING id, public_id, created_at`,
+			RETURNING id, public_id, created_at, `+countryISOCol,
 			userID, r.Product, r.Country, int64(l.Credits), int64(l.MaxCost), st.CreditValueUSD6,
-			r.IdempotencyKey).Scan(&o.ID, &o.PublicID, &o.CreatedAt); err != nil {
+			r.IdempotencyKey).Scan(&o.ID, &o.PublicID, &o.CreatedAt, &o.CountryISO); err != nil {
 			return fmt.Errorf("orders: insert: %w", err)
 		}
 		if err := addEvent(ctx, tx, o.ID, "", StatusCreated, ""); err != nil {

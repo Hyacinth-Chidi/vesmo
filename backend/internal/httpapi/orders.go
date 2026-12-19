@@ -23,6 +23,7 @@ type orderJSON struct {
 	ID          uuid.UUID     `json:"id"`
 	Service     string        `json:"service"`
 	Country     string        `json:"country"`
+	CountryISO  string        `json:"country_iso"`
 	Credits     money.Credits `json:"credits"`
 	Status      string        `json:"status"`
 	Phone       string        `json:"phone"`
@@ -34,7 +35,8 @@ type orderJSON struct {
 }
 
 func toOrderJSON(o orders.Order) orderJSON {
-	out := orderJSON{ID: o.PublicID, Service: o.Product, Country: o.Country, Credits: o.Credits, Status: o.Status,
+	out := orderJSON{ID: o.PublicID, Service: o.Product, Country: o.Country, CountryISO: o.CountryISO,
+		Credits: o.Credits, Status: o.Status,
 		Phone: o.Phone, CreatedAt: o.CreatedAt.UTC(), NeedsReview: o.NeedsReview,
 		CanCancel: o.Status == orders.StatusActive && len(o.SMS) == 0, SMS: make([]smsJSON, len(o.SMS))}
 	if o.ExpiresAt != nil {

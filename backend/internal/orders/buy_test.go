@@ -703,3 +703,47 @@ func TestListPagesAndFilters(t *testing.T) {
 		t.Fatalf("other user %+v %v", none, err)
 	}
 }
+
+// Every order reply carries the country's two-letter code from the
+// catalogue, so the app can draw its flag: the buy reply, a retried buy, one
+// order and the list.
+func TestOrdersCarryCountryISO(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	o, err := e.buy("k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.CountryISO != "us" {
+		t.Fatalf("buy reply CountryISO = %q, want us", o.CountryISO)
+	}
+	again, err := e.buy("k1")
+	if err != nil || again.ID != o.ID || again.CountryISO != "us" {
+		t.Fatalf("retried buy %+v %v", again, err)
+	}
+	got, err := e.svc.Get(ctx, e.user, o.PublicID)
+	if err != nil || got.CountryISO != "us" {
+		t.Fatalf("get CountryISO = %q, %v", got.CountryISO, err)
+	}
+	list, err := e.svc.List(ctx, e.user, false, 0, 10)
+	if err != nil || len(list) != 1 || list[0].CountryISO != "us" {
+		t.Fatalf("list %+v %v", list, err)
+	}
+}
+
+// A country missing from the catalogue gives no code rather than an error.
+func TestOrderCountryISOEmptyForUnknownCountry(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	o, err := e.buy("k1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE orders SET country = 'atlantis' WHERE id = $1`, o.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.svc.Get(ctx, e.user, o.PublicID)
+	if err != nil || got.CountryISO != "" {
+		t.Fatalf("get CountryISO = %q, %v; want empty", got.CountryISO, err)
+	}
+}
