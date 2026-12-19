@@ -1,0 +1,52 @@
+/*
+ * The signed-out homepage (docs/superpowers/specs/2026-12-19-landing-redesign-design.md).
+ * Every rule here is lp- prefixed. Pieces shared with other pages (the logo
+ * pill, the header, the footer) live in globals.css.
+ *
+ * Motion: --spring for presses, pops, toasts and drops; --ios for pushes,
+ * sheets and anything that moves sideways. Only transform and opacity animate.
+ */
+:root {
+  --spring: linear(0, .009, .035 2.1%, .141 4.4%, .723 12.9%, .938 16.7%, 1.017 19.4%, 1.043 21.8%, 1.042 24.5%, 1.017 30.1%, .996 37.4%, 1.001 50%, 1);
+  --ios: cubic-bezier(.32, .72, 0, 1);
+}
+
+/* ---------- app tiles ---------- */
+.lp-apptile { display: inline-grid; flex: none; place-items: center; width: var(--ts); height: var(--ts); border-radius: calc(var(--ts) * .3); }
+.lp-apptile svg { width: 56%; height: 56%; fill: currentColor; }
+
+/* ---------- odometer: each window shows one digit of a 0–9 ×3 strip ---------- */
+.lp-odo { display: inline-flex; align-items: center; font-family: "Archivo", sans-serif; font-stretch: 125%; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.lp-odo-d { position: relative; display: block; height: 1em; overflow: hidden; }
+.lp-odo-strip { display: block; transition: transform .9s var(--spring); }
+.lp-odo-strip::before {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  display: block; white-space: pre; line-height: 1em;
+}
+.lp-odo-gap { display: block; width: .3em; }
+
+/* the pulse ring that marks a code landing */
+.lp-ring { position: absolute; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .3); opacity: 0; pointer-events: none; }
+@keyframes lp-ring { 0% { opacity: .75; transform: scale(.3); } 100% { opacity: 0; transform: scale(2.9); } }
+
+/* ---------- the phone hero's rolling code ---------- */
+.lp-rc { position: relative; }
+.lp-rc-code { position: relative; display: flex; justify-content: center; }
+.lp-rc-rings { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.lp-rc-rings i { position: absolute; left: 0; top: 0; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .055); transform: translate(-50%, -50%); }
+.lp-rc-rings i:nth-child(1) { width: 250px; height: 250px; }
+.lp-rc-rings i:nth-child(2) { width: 420px; height: 420px; }
+.lp-rc .lp-ring { left: -120px; top: -120px; width: 240px; height: 240px; animation: lp-ring 1.6s cubic-bezier(.15, .7, .3, 1); }
+.lp-rc-odo { position: relative; font-size: 56px; }
+.lp-rc-odo .lp-odo-strip::before {
+  background: linear-gradient(165deg, #fff 12%, #d3d3d3 44%, #9c9c9c 60%, #ededed 92%) 0 0 / 100% 1em repeat-y;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.lp-rc-cap { display: flex; align-items: center; justify-content: center; gap: 8px; height: 30px; margin: 14px 0 0; color: #cfcfcf; font-size: 13px; animation: lp-cap-in .45s var(--ios); }
+.lp-rc-cap .num { color: #fff; font-size: 12px; }
+@keyframes lp-cap-in { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-odo-strip { transition: none; }
+  .lp-rc .lp-ring, .lp-rc-cap { animation: none; }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./home.css";
 import SiteFooter, { footerPopular } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { AndroidApp } from "@/components/landing/AndroidApp";
