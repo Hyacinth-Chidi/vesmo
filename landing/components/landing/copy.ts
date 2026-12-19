@@ -1,7 +1,6 @@
 export type Totals = { countries: number; apps: number; stock: number };
 
 const en = new Intl.NumberFormat("en-US");
-const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 /** 152 → "150+"; small numbers stay exact so a young catalog never reads "0+". */
 function roundDown(n: number, step: number): string {
@@ -19,11 +18,13 @@ export function homeLead(t: Totals): string {
   return `Receive SMS online with a virtual phone number from ${countries} countries. Verify ${apps} without giving out your own number.`;
 }
 
-/** The three figures under the lead. No delivery times: Vesmo doesn't measure them yet. */
+/**
+ * The hero's figures: countries and apps. No delivery times (Vesmo doesn't
+ * measure them yet) and no stock count (it read as "16B").
+ */
 export function homeFigures(t: Totals): { value: string; label: string }[] {
   return [
     { value: roundDown(t.countries, 10), label: "countries" },
     { value: roundDown(t.apps, 100), label: "apps and websites" },
-    { value: compact.format(t.stock), label: "numbers in stock" },
   ];
 }

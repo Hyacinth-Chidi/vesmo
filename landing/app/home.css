@@ -58,7 +58,8 @@
    lp-tshow, lp-tcopy; and data-phase for the taps and clicks.
    ===================================================================== */
 .lp-coin { display: inline-grid; flex: none; place-items: center; width: var(--cs); height: var(--cs); border-radius: 50%; background: var(--silver); color: #151515; box-shadow: inset 0 0 0 1px #9a9a9a; font-family: "Archivo", sans-serif; font-stretch: 125%; font-weight: 800; font-size: calc(var(--cs) * .5); line-height: 1; }
-.lp-fc { display: block; border-radius: 50%; object-fit: cover; }
+/* a fixed size: never shrunk by the base layer's img { max-width: 100% } (the orbit's 0-wide box would flatten it) */
+.lp-fc { display: block; flex: none; max-width: none; border-radius: 50%; object-fit: cover; }
 .lp-fcoin { display: inline-grid; flex: none; place-items: center; padding: 2px; border-radius: 50%; background: var(--silver); }
 .lp-pd .lp-ring, .lp-bd .lp-ring { width: 120px; height: 120px; margin: -60px 0 0 -60px; border-color: rgba(0, 0, 0, .35); }
 .lp-sheen { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .8) 47%, rgba(255, 255, 255, 0) 62%); mix-blend-mode: overlay; transform: translateX(-130%); }
@@ -310,6 +311,69 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lp-pd *, .lp-pd *::before, .lp-pd *::after, .lp-bd *, .lp-bd *::before, .lp-bd *::after { transition: none !important; animation: none !important; }
+}
+
+/* =====================================================================
+   The page and the hero. One H1 for every screen. Computers: the text
+   beside the app running in a phone, with silver objects around it.
+   Phones: A's hero, the giant rolling code under the H1.
+   ===================================================================== */
+/* glows and rings may reach past the screen's edges; the page never scrolls sideways */
+.lp { overflow-x: clip; }
+
+/* the entrance, the page's one on-load moment */
+.lp-rise { animation: lp-rise .9s var(--ios) both; animation-delay: calc(var(--i, 0) * 90ms + 60ms); }
+@keyframes lp-rise { from { opacity: 0; transform: translateY(18px); } }
+
+.lp-hero { position: relative; isolation: isolate; }
+.lp-hero h1 { margin: 0; font-weight: 800; line-height: .98; }
+.lp-lead { color: #a6a6a6; line-height: 1.55; }
+.lp-hero-cta .pill { justify-content: center; height: 52px; padding: 0 26px; border-radius: 26px; font-size: 15.5px; font-weight: 650; }
+.lp-facts { display: flex; flex-wrap: wrap; gap: 12px 30px; margin: 36px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 14px; }
+.lp-facts b { margin-right: 5px; color: #fff; font-size: 14.5px; }
+.lp-note { margin: 16px 0 0; color: var(--muted); font-size: 13.5px; }
+
+/* the art: the phone, its glow, and the objects bobbing around it (up and down only) */
+.lp-art { position: relative; display: grid; place-items: center; height: 740px; }
+.lp-art-glow { position: absolute; left: 50%; top: 50%; width: 780px; height: 780px; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255, 255, 255, .09), rgba(255, 255, 255, 0)); pointer-events: none; }
+.lp-art-phone { position: relative; z-index: 2; }
+.lp-orb { position: absolute; left: 50%; top: 50%; z-index: 1; width: 0; height: 0; }
+.lp-ob { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%) translate(var(--x), var(--y)) scale(var(--s)); }
+.lp-ob.lp-far { filter: blur(var(--b)); }
+.lp-ob > * { display: grid; animation: lp-bob var(--d) ease-in-out var(--dl) infinite; }
+@keyframes lp-bob { 50% { transform: translateY(-12px); } }
+.lp-ob .lp-apptile { box-shadow: 0 0 0 1.5px rgba(225, 225, 225, .38), 0 14px 30px rgba(0, 0, 0, .6), 0 0 40px rgba(255, 255, 255, .07); }
+.lp-ob .lp-fcoin { padding: 4px; box-shadow: 0 14px 30px rgba(0, 0, 0, .6); }
+.lp-ob .lp-coin { box-shadow: inset 0 0 0 1px #9a9a9a, 0 14px 30px rgba(0, 0, 0, .6), 0 0 40px rgba(255, 255, 255, .1); }
+
+@media (min-width: 900px) {
+  .lp-hero { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 40px; align-items: center; min-height: 770px; }
+  .lp-hero h1 { max-width: 9.6em; font-size: clamp(46px, 5.2vw, 74px); letter-spacing: -.045em; }
+  .lp-lead { max-width: 30em; margin: 24px 0 0; font-size: 18px; }
+  .lp-hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+}
+/* narrower computers: a smaller art column, the art scaled to fit it */
+@media (min-width: 900px) and (max-width: 1279px) {
+  .lp-hero { grid-template-columns: minmax(0, 1fr) 480px; min-height: 0; padding-top: 24px; padding-bottom: 8px; }
+  .lp-art { zoom: .86; }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+  .lp-hero { grid-template-columns: minmax(0, 1fr) 420px; gap: 32px; }
+  .lp-art { zoom: .75; }
+  .lp-lead { font-size: 16px; }
+}
+@media (max-width: 899px) {
+  .lp-hero { padding-top: 26px; text-align: center; }
+  .lp-hero::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 110px; width: 1300px; height: 760px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(255, 255, 255, .075), rgba(255, 255, 255, 0)); pointer-events: none; }
+  .lp-hero h1 { max-width: 11em; margin: 0 auto; font-size: 40px; letter-spacing: -.04em; text-wrap: balance; }
+  .lp-hero-code { margin-top: 22px; }
+  .lp-lead { max-width: 34em; margin: 20px auto 0; font-size: 15.5px; }
+  .lp-hero-cta { display: flex; flex-direction: column; margin-top: 24px; }
+  .lp-hero-cta .pill { width: 100%; height: 50px; border-radius: 25px; font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-rise, .lp-ob > * { animation: none; }
 }
 
 /* =====================================================================

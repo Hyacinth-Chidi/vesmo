@@ -51,13 +51,14 @@ describe("home", () => {
     expect(screen.getByText(
       "Receive SMS online with a virtual phone number from 5 countries. Verify WhatsApp, Telegram, Google and 3 other apps without giving out your own number.",
     )).toBeInTheDocument();
-    const figs = screen.getByRole("list", { name: "Vesmo in numbers" });
+    const figs = screen.getByRole("list", { name: "Vesmo at a glance" });
     expect(within(figs).getByText("5")).toBeInTheDocument();
     expect(within(figs).getByText("countries")).toBeInTheDocument();
     expect(within(figs).getByText("6")).toBeInTheDocument();
     expect(within(figs).getByText("apps and websites")).toBeInTheDocument();
-    expect(within(figs).getByText("2.4M")).toBeInTheDocument();
-    expect(within(figs).getByText("numbers in stock")).toBeInTheDocument();
+    expect(within(figs).getByText("No code, no charge")).toBeInTheDocument();
+    // "Numbers in stock" is gone: it read as "16B" and isn't in the design.
+    expect(screen.queryByText("numbers in stock")).toBeNull();
     expect(screen.queryByText(/minutes? to receive/)).toBeNull();
   });
 
@@ -69,8 +70,25 @@ describe("home", () => {
     expect(homeFigures(totals)).toEqual([
       { value: "150+", label: "countries" },
       { value: "1,200+", label: "apps and websites" },
-      { value: "2.4M", label: "numbers in stock" },
     ]);
+  });
+
+  it("the hero: the rolling code on phones, the app running in a phone on computers, all decorative", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const hero = screen.getByRole("region", { name: "Virtual numbers for SMS verification" });
+    const code = hero.querySelector(".lp-hero-code");
+    expect(code).toHaveClass("phone-only");
+    expect(code?.querySelector(".lp-rc")).toHaveAttribute("aria-hidden", "true");
+    const art = hero.querySelector(".lp-hero-art");
+    expect(art).toHaveClass("desk-only");
+    expect(art?.querySelector(".lp-art")).toHaveAttribute("aria-hidden", "true");
+    expect(art?.querySelectorAll(".lp-ob")).toHaveLength(10);
+    expect(art?.querySelector(".lp-pd")).not.toHaveClass("lp-pd-web");
+    expect(hero.querySelector(".lp-facts")).toHaveClass("desk-only");
+    expect(within(hero).getByText("No code, no charge. Refunds are automatic.")).toHaveClass("phone-only");
+    // The Play button stays a quiet "Coming soon" until the listing exists.
+    expect(within(hero).getByText("Coming soon")).toBeInTheDocument();
   });
 
   it("phone sections appear in order with their headings", async () => {
@@ -92,7 +110,7 @@ describe("home", () => {
     const at = order.map((h) => headings.indexOf(h));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
-    expect(screen.getByRole("link", { name: "Get a virtual number" })).toHaveAttribute("href", "#buy");
+    expect(screen.getByRole("link", { name: "Get a number" })).toHaveAttribute("href", "#buy");
     const hero = screen.getByRole("region", { name: "Virtual numbers for SMS verification" });
     expect(within(hero).getByText("No code, no charge. Refunds are automatic.")).toBeInTheDocument();
     // The steps sit in the stage, under the demo.

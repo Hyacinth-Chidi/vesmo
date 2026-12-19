@@ -4,8 +4,8 @@ import SiteFooter, { footerPopular } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { AndroidApp } from "@/components/landing/AndroidApp";
 import { ClosingCta } from "@/components/landing/ClosingCta";
-import { DeskHero } from "@/components/landing/DeskHero";
 import { Faq } from "@/components/landing/Faq";
+import { Hero } from "@/components/landing/Hero";
 import { HomeShell } from "@/components/landing/HomeShell";
 import { PacksSection } from "@/components/landing/PacksSection";
 import { Stage } from "@/components/landing/Stage";
@@ -38,25 +38,28 @@ export default async function Home() {
   return (
     <HomeShell build={build}>
       <SiteHeader variant="landing" />
-      <main className="home wrap">
-        <DeskHero totals={index.totals} />
+      <main className="lp">
+        <Hero totals={index.totals} />
         <Stage />
-        <section id="buy" className="hs" aria-labelledby="hs-title">
-          <h2 id="hs-title" className="hs-title">Get a virtual number for any app</h2>
-          <p className="hs-sub">Search the app you need to verify, then pick a country.</p>
-          <div className="hs-panel">
-            <BuyPanel popular={build.popular} countries={build.countries} localPrices />
-          </div>
-        </section>
-        <WhyVesmo totals={index.totals} />
-        <UseCases />
-        <AppLinks apps={topApps(index.apps, APP_LINKS)} />
-        <CountryLinks countries={topCountries} />
-        <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
-        <TrustStrip />
-        <AndroidApp />
-        <Faq />
-        <ClosingCta />
+        {/* The sections below get their own wrap as they are redone (Tasks 7 to 9). */}
+        <div className="wrap">
+          <section id="buy" className="hs" aria-labelledby="hs-title">
+            <h2 id="hs-title" className="hs-title">Get a virtual number for any app</h2>
+            <p className="hs-sub">Search the app you need to verify, then pick a country.</p>
+            <div className="hs-panel">
+              <BuyPanel popular={build.popular} countries={build.countries} localPrices />
+            </div>
+          </section>
+          <WhyVesmo totals={index.totals} />
+          <UseCases />
+          <AppLinks apps={topApps(index.apps, APP_LINKS)} />
+          <CountryLinks countries={topCountries} />
+          <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
+          <TrustStrip />
+          <AndroidApp />
+          <Faq />
+          <ClosingCta />
+        </div>
         <JsonLd data={organizationLd()} />
       </main>
       <SiteFooter popular={footerPopular(build)} />
