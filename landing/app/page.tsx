@@ -9,7 +9,6 @@ import { Hero } from "@/components/landing/Hero";
 import { HomeShell } from "@/components/landing/HomeShell";
 import { PacksSection } from "@/components/landing/PacksSection";
 import { Stage } from "@/components/landing/Stage";
-import { TrustStrip } from "@/components/landing/TrustStrip";
 import { UseCases } from "@/components/landing/UseCases";
 import { WhyVesmo } from "@/components/landing/WhyVesmo";
 import { AppLinks, CountryLinks } from "@/components/landing/PhoneLanding";
@@ -53,15 +52,13 @@ export default async function Home() {
         <WhyVesmo totals={index.totals} />
         <UseCases />
         <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
-        {/* The sections below get their own wrap as they are redone (Task 9). */}
-        <div className="wrap">
+        <div id="apps" className="lp-links lp-sec wrap">
           <AppLinks apps={topApps(index.apps, APP_LINKS)} />
           <CountryLinks countries={topCountries} />
-          <TrustStrip />
-          <AndroidApp />
-          <Faq />
-          <ClosingCta />
         </div>
+        <AndroidApp />
+        <Faq />
+        <ClosingCta />
         <JsonLd data={organizationLd()} />
       </main>
       <SiteFooter popular={footerPopular(build)} />

@@ -31,22 +31,49 @@ export const HOME_FAQ = [
   },
 ];
 
-/** "Questions about virtual SMS", as expandable items, with the support address. */
+function Plus() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+/**
+ * "Questions about virtual SMS": the heading and the support address on one
+ * side, the questions on the other. The first is open. Each row's round button
+ * turns its + into × with a spring, and the answer opens smoothly where the
+ * browser can animate <details>.
+ */
 export function Faq() {
   return (
-    <section id="questions" className="sec hq" aria-labelledby="hq-title">
-      <h2 id="hq-title">Questions about virtual SMS</h2>
-      <div className="faq">
-        {HOME_FAQ.map((f) => (
-          <details key={f.q}>
-            <summary>{f.q}</summary>
+    <section id="questions" className="lp-faq lp-sec wrap" aria-labelledby="lp-faq-title">
+      <div className="lp-faq-head">
+        <h2 id="lp-faq-title" className="lp-h2">
+          Questions about virtual SMS
+        </h2>
+        <p className="lp-fq-more">
+          Still stuck? Email <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.
+        </p>
+      </div>
+      <div className="lp-faq-list">
+        {HOME_FAQ.map((f, i) => (
+          <details key={f.q} className="lp-fq" open={i === 0}>
+            <summary className="lp-fq-q">
+              {f.q}
+              <span className="lp-fq-x" aria-hidden="true">
+                <i>
+                  <Plus />
+                </i>
+                <i>
+                  <Plus />
+                </i>
+              </span>
+            </summary>
             <p>{f.a}</p>
           </details>
         ))}
       </div>
-      <p className="hq-more">
-        Still stuck? Email <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.
-      </p>
     </section>
   );
 }

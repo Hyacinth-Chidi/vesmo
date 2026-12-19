@@ -550,3 +550,90 @@
   .lp-stk i { opacity: 1; transform: none; }
   .lp-seen .lp-stk i, .lp-sk { animation: none; }
 }
+
+/* ---------- apps and countries (#apps): two columns of links with live "from" prices ---------- */
+.lp-links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; }
+.lp-ln-sec .lp-h2 { font-size: 30px; letter-spacing: -.03em; }
+.lp-ln-list { display: grid; gap: 2px; margin: 22px 0 0; padding: 0; list-style: none; }
+/* the hover background is a layer that fades in, so only opacity animates */
+.lp-ln { position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; margin: 0 -14px; padding: 11px 14px; border-radius: 16px; }
+.lp-ln::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #0f0f0f; opacity: 0; transition: opacity .25s ease; }
+.lp-ln:focus-visible { border-radius: 16px; outline-offset: 0; }
+.lp-ln:focus-visible::before { opacity: 1; }
+.lp-ln-nm { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 16px; font-weight: 650; }
+.lp-ln-nm small { color: var(--muted); font-size: 13.5px; font-weight: 450; }
+.lp-ln-chev { display: grid; flex: none; margin-left: auto; color: #e5e5e5; opacity: .27; transition: transform .3s var(--ios), opacity .25s ease; }
+.lp-ln-chev svg { width: 18px; height: 18px; }
+@media (hover: hover) {
+  .lp-ln:hover::before { opacity: 1; }
+  .lp-ln:hover .lp-ln-chev { opacity: 1; transform: translateX(3px); }
+}
+/* the flag sits in the same silver ring as the hero's flags, so its own ring goes */
+.lp-ln-flag { padding: 3px; }
+.lp-ln-flag .flag-img, .lp-ln-flag .flag-fallback { display: grid; max-width: none; box-shadow: none; }
+
+/* ---------- Vesmo on your phone (#android, only once the app is on Google Play) ---------- */
+.lp-android { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 64px; align-items: center; }
+.lp-android-points { display: grid; gap: 14px; margin: 28px 0 30px; padding: 0; list-style: none; }
+.lp-android-points li { display: flex; align-items: center; gap: 14px; color: #cfcfcf; font-size: 15.5px; }
+
+/* ---------- questions (#questions): the heading stays in view beside the answers ---------- */
+.lp-faq { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 80px; align-items: start; interpolate-size: allow-keywords; }
+.lp-faq-head { position: sticky; top: 48px; }
+.lp-fq-more { margin: 18px 0 0; color: #9d9d9d; font-size: 15px; line-height: 1.5; }
+.lp-fq-more a, .lp-trust a { color: var(--text); text-decoration: underline; text-decoration-color: #555; text-underline-offset: 4px; }
+.lp-fq { border-bottom: 1px solid #1b1b1b; }
+.lp-fq:first-child { border-top: 1px solid #1b1b1b; }
+.lp-fq-q { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 23px 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; list-style: none; cursor: pointer; }
+.lp-fq-q::-webkit-details-marker { display: none; }
+/* the round button: + turns into x with a spring; the white face fades in over the dark one */
+.lp-fq-x { position: relative; flex: none; width: 30px; height: 30px; transition: transform .55s var(--spring); }
+.lp-fq-x i { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: #171717; color: #d5d5d5; }
+.lp-fq-x i + i { background: #fff; color: #000; opacity: 0; transition: opacity .3s ease; }
+.lp-fq-x svg { width: 14px; height: 14px; }
+.lp-fq[open] .lp-fq-x { transform: rotate(45deg); }
+.lp-fq[open] .lp-fq-x i + i { opacity: 1; }
+.lp-fq p { max-width: 40em; margin: 0; padding-bottom: 24px; color: #a6a6a6; font-size: 15.5px; line-height: 1.6; }
+/* the answer opens smoothly where the browser can animate <details>, instantly elsewhere
+   (kept in a rule of its own: a browser that doesn't know ::details-content drops the rule) */
+.lp-fq::details-content { height: 0; overflow: clip; opacity: 0; transition: height .5s var(--ios), opacity .35s ease, content-visibility .5s allow-discrete; }
+.lp-fq[open]::details-content { height: auto; opacity: 1; }
+
+/* ---------- closing: the big silver mark, one next step, and the facts people check ---------- */
+.lp-close { position: relative; padding-top: 150px; padding-bottom: 120px; text-align: center; }
+.lp-close-glow { position: absolute; left: 50%; top: 70px; width: 820px; height: 560px; margin-left: -410px; background: radial-gradient(closest-side, rgba(255, 255, 255, .085), rgba(255, 255, 255, 0) 72%); pointer-events: none; }
+.lp-close-mark { position: relative; display: inline-block; margin-bottom: 40px; filter: drop-shadow(0 34px 50px rgba(0, 0, 0, .85)) drop-shadow(0 0 70px rgba(255, 255, 255, .09)); }
+.lp-close-mark svg { display: block; width: 190px; height: 190px; }
+.lp-close .lp-h2 { position: relative; font-size: 58px; }
+.lp-close-cta { position: relative; display: flex; justify-content: center; gap: 12px; margin-top: 32px; }
+.lp-close-cta .pill { justify-content: center; height: 52px; padding: 0 26px; border-radius: 26px; font-size: 15.5px; font-weight: 650; }
+.lp-close-cta .ghost { background: none; color: var(--text); box-shadow: inset 0 0 0 1px #333; }
+@media (hover: hover) { .lp-close-cta .ghost:hover { background: var(--panel); } }
+.lp-trust { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 36px; margin: 50px 0 0; padding: 0; color: #9d9d9d; font-size: 14.5px; list-style: none; }
+.lp-trust li { display: flex; align-items: center; gap: 10px; }
+.lp-trust-ic { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 11px; background: #141414; color: #dcdcdc; }
+.lp-trust-ic svg { width: 16px; height: 16px; }
+
+@media (max-width: 899px) {
+  .lp-links { grid-template-columns: 1fr; gap: 56px; }
+  .lp-ln-sec .lp-h2 { font-size: 26px; }
+  .lp-android { grid-template-columns: 1fr; gap: 34px; }
+  .lp-android .pill { width: 100%; justify-content: center; }
+  .lp-faq { grid-template-columns: 1fr; gap: 30px; }
+  .lp-faq-head { position: static; }
+  .lp-fq-q { padding: 19px 0; font-size: 16px; }
+  .lp-fq p { font-size: 14.5px; }
+  .lp-close { padding-top: 110px; padding-bottom: 84px; }
+  .lp-close-glow { width: 520px; margin-left: -260px; }
+  .lp-close-mark svg { width: 140px; height: 140px; }
+  .lp-close .lp-h2 { font-size: 38px; }
+  .lp-close-cta { flex-direction: column; align-items: stretch; }
+  .lp-close-cta .pill { height: 50px; border-radius: 25px; font-size: 15px; }
+  .lp-trust { flex-direction: column; align-items: flex-start; width: fit-content; gap: 14px; margin: 40px auto 0; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-ln::before, .lp-ln-chev, .lp-fq-x, .lp-fq-x i + i { transition: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-fq::details-content { transition: none; }
+}

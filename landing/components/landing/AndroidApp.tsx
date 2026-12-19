@@ -14,14 +14,18 @@ const POINTS: { icon: IconName; text: string }[] = [
 export function AndroidApp({ url = site.playUrl }: { url?: string }) {
   if (!url) return null;
   return (
-    <section id="android" className="sec la" aria-labelledby="la-title">
-      <div className="la-text">
-        <h2 id="la-title">Vesmo on your phone</h2>
-        <p className="lb-sub">The same account and the same balance, in an app built for it.</p>
-        <ul className="la-points">
+    <section id="android" className="lp-android lp-sec wrap" aria-labelledby="lp-android-title">
+      <div className="lp-android-text">
+        <h2 id="lp-android-title" className="lp-h2">
+          Vesmo on your phone
+        </h2>
+        <p className="lp-sub">The same account and the same balance, in an app built for it.</p>
+        <ul className="lp-android-points">
           {POINTS.map((p) => (
             <li key={p.text}>
-              <span className="l-ic sm"><LandingIcon name={p.icon} size={18} /></span>
+              <span className="lp-tile">
+                <LandingIcon name={p.icon} />
+              </span>
               {p.text}
             </li>
           ))}

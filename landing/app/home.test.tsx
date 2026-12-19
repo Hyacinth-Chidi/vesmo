@@ -193,14 +193,44 @@ describe("home", () => {
     expect(objs[3].querySelector(".lp-tile svg")).not.toBeNull();
   });
 
-  it("a trust strip: Korapay, refunds, local prices and the support email", async () => {
+  it("the closing section lists Korapay, refunds, local prices and the support email", async () => {
     mockFetch({ "GET /v1/packs": { body: packs } });
     await renderHome();
-    const strip = screen.getByRole("region", { name: "Payments and support" });
+    const closing = screen.getByRole("region", { name: "Get your first virtual number" });
+    const facts = within(closing).getByRole("list", { name: "Payments and support" });
     for (const t of ["Payments by Korapay", "No code, no charge", "Prices in your currency"]) {
-      expect(within(strip).getByText(t)).toBeInTheDocument();
+      expect(within(facts).getByText(t)).toBeInTheDocument();
     }
-    expect(within(strip).getByRole("link", { name: /support@techfamz\.com/ })).toHaveAttribute("href", "mailto:support@techfamz.com");
+    expect(within(facts).getByRole("link", { name: /support@techfamz\.com/ })).toHaveAttribute("href", "mailto:support@techfamz.com");
+    // The facts are no longer a strip of their own.
+    expect(screen.queryByRole("region", { name: "Payments and support" })).toBeNull();
+  });
+
+  it("the app and country lists sit together under #apps, each row with a chevron", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const apps = document.getElementById("apps") as HTMLElement;
+    expect(apps).toHaveClass("lp-links");
+    expect(within(apps).getByRole("heading", { level: 2, name: "Virtual numbers for popular apps" })).toBeInTheDocument();
+    expect(within(apps).getByRole("heading", { level: 2, name: "Virtual phone numbers by country" })).toBeInTheDocument();
+    for (const name of [/WhatsApp virtual number/, /United Kingdom number/]) {
+      const row = within(apps).getByRole("link", { name });
+      expect(row).toHaveClass("lp-ln");
+      expect(row.querySelector(".lp-ln-chev")).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
+  it("the first question is open, the rest closed", async () => {
+    mockFetch({ "GET /v1/packs": { body: packs } });
+    await renderHome();
+    const questions = screen.getByRole("region", { name: "Questions about virtual SMS" });
+    const items = [...questions.querySelectorAll("details")];
+    expect(items).toHaveLength(7);
+    expect(items[0]).toHaveAttribute("open");
+    for (const d of items.slice(1)) expect(d).not.toHaveAttribute("open");
+    // The round + button is decoration; the question is the summary's name.
+    expect(items[0].querySelector("summary .lp-fq-x")).toHaveAttribute("aria-hidden", "true");
+    expect(within(questions).getByRole("link", { name: "support@techfamz.com" })).toHaveAttribute("href", "mailto:support@techfamz.com");
   });
 
   it("no Android section until the Play Store listing exists", async () => {
@@ -215,7 +245,7 @@ describe("home", () => {
     const cta = screen.getByRole("region", { name: "Get your first virtual number" });
     expect(within(cta).getByRole("button", { name: "Create account" })).toBeInTheDocument();
     expect(within(cta).getByRole("link", { name: "See prices" })).toHaveAttribute("href", "#prices");
-    expect(within(cta).getByText("No code, no charge. Refunds are automatic.")).toBeInTheDocument();
+    expect(cta.querySelector(".lp-close-mark")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("the footer has columns: Vesmo, Popular apps, Legal and Support", async () => {
@@ -365,6 +395,8 @@ describe("landing sections that depend on the Play Store listing", () => {
     expect(screen.getByRole("heading", { name: "Vesmo on your phone" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Get it on Google Play/ })).toBeInTheDocument();
     expect(screen.getByText("A notification when your code arrives")).toBeInTheDocument();
+    // Its three points sit on the page's silver icon tiles.
+    expect(document.querySelectorAll(".lp-android-points .lp-tile")).toHaveLength(3);
   });
 
   it("the Android section is empty without the listing", () => {

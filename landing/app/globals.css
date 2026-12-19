@@ -88,17 +88,19 @@ a:focus-visible, summary:focus-visible { outline: 2px solid var(--text); outline
 }
 .nav nav { display: flex; gap: 28px; font-size: 14.5px; color: #cfcfcf; }
 .nav nav a:hover { color: var(--text); }
-.foot { padding-top: 44px; padding-bottom: 32px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
-.foot-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) repeat(4, minmax(0, 1fr)); gap: 28px; }
-.foot-brand p { margin: 10px 0 0; max-width: 24em; line-height: 1.55; }
-.foot nav { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.foot-h { margin-bottom: 4px; color: var(--text); font-weight: 650; }
+/* the footer: quiet headings, bright links; #7a7a7a keeps small text at 4.9:1 on black */
+.foot { padding-top: 56px; padding-bottom: 44px; border-top: 1px solid #151515; color: var(--muted); font-size: 13px; }
+.foot-cols { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 32px; }
+.foot-brand p { margin: 18px 0 0; max-width: 24em; font-size: 14px; line-height: 1.55; }
+.foot nav { display: flex; flex-direction: column; align-items: flex-start; gap: 11px; color: #c4c4c4; font-size: 14.5px; }
+.foot-h { margin-bottom: 3px; color: #7a7a7a; font-size: 13px; font-weight: 600; }
 .foot nav a { overflow-wrap: anywhere; }
 .foot nav a:hover { color: var(--text); }
-.foot-base { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 36px; padding-top: 20px; border-top: 1px solid #141414; }
+.foot-base { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 52px; padding-top: 22px; border-top: 1px solid #151515; color: #7a7a7a; }
 @media (max-width: 899px) {
-  .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 20px; }
   .foot-brand { grid-column: 1 / -1; }
+  .foot-base { flex-direction: column; gap: 8px; margin-top: 40px; }
 }
 
 /* ---------- sections ---------- */
