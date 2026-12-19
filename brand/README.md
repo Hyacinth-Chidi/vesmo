@@ -11,8 +11,8 @@ name is set in Hanken Grotesk ExtraBold, lowercase: **vesmo**.
 | `vesmo-mark.svg` | The mark: silver card, black chip frame and V (on dark backgrounds) |
 | `vesmo-mark-mono.svg` | One-colour mark (`currentColor`, chip and V cut out) for print, stamps, light backgrounds |
 | `vesmo-icon.svg` | App-icon tile: the mark on black, rounded (also the site/admin favicon) |
-| `png/icon-1024.png` | Launcher icon source (black square, card at 92%) |
-| `png/icon-fg-1024.png` | Android adaptive-icon foreground (transparent, card at 73% = inside the round safe zone) |
+| `png/icon-1024.png` | Launcher icon source (black square, card at 80%, placed by its visual centre) |
+| `png/icon-fg-1024.png` | Android adaptive-icon foreground (transparent, card at 62%, placed by its visual centre, well inside the round safe zone) |
 | `png/splash-1152.png` | Launch-screen image (transparent, card at 76%, fits Android 12's circle) |
 | `archive/split-v-*` | The previous mark (the split V on its own), kept in case it's wanted again |
 
