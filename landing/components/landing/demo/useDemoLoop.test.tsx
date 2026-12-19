@@ -6,9 +6,9 @@ import { useDemoLoop } from "./useDemoLoop";
 
 function Probe() {
   const ref = useRef<HTMLDivElement>(null);
-  const { at, cycle, still, restart } = useDemoLoop(ref);
+  const { at, cycle, still, playing, restart } = useDemoLoop(ref);
   return (
-    <div ref={ref} data-testid="probe" data-at={at} data-cycle={cycle} data-still={String(still)}>
+    <div ref={ref} data-testid="probe" data-at={at} data-cycle={cycle} data-still={String(still)} data-playing={String(playing)}>
       <button type="button" onClick={restart}>
         Again
       </button>
@@ -42,6 +42,24 @@ describe("useDemoLoop", () => {
     advance(5600); // 12,000 ms: the second run starts
     expect(probe()).toHaveAttribute("data-at", "0");
     expect(probe()).toHaveAttribute("data-cycle", "1");
+  });
+
+  it("says it is playing only while on screen with the tab visible", () => {
+    const io = stubIntersection(true);
+    render(<Probe />);
+    expect(probe()).toHaveAttribute("data-playing", "true");
+    io.setVisible(false);
+    expect(probe()).toHaveAttribute("data-playing", "false");
+    io.setVisible(true);
+    setTabVisibility("hidden");
+    expect(probe()).toHaveAttribute("data-playing", "false");
+  });
+
+  it("never says it is playing with reduced motion", () => {
+    stubIntersection(true);
+    stubMatchMedia({ "(prefers-reduced-motion: reduce)": true });
+    render(<Probe />);
+    expect(probe()).toHaveAttribute("data-playing", "false");
   });
 
   it("stands still off screen", () => {

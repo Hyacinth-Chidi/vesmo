@@ -311,3 +311,73 @@
 @media (prefers-reduced-motion: reduce) {
   .lp-pd *, .lp-pd *::before, .lp-pd *::after, .lp-bd *, .lp-bd *::before, .lp-bd *::after { transition: none !important; animation: none !important; }
 }
+
+/* =====================================================================
+   The stage (#how): the mobile app and the website doing the whole job,
+   with the three steps lighting up under them.
+   ===================================================================== */
+.lp-stage { position: relative; margin-top: 84px; padding-bottom: 20px; }
+.lp-st-glow { position: absolute; left: 50%; top: 120px; width: min(1400px, 100%); height: 720px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0)); pointer-events: none; }
+
+/* the switch: two equal buttons and a capsule that glides between them */
+.lp-sw { position: relative; display: grid; grid-template-columns: 1fr 1fr; width: max-content; margin: 0 auto 30px; padding: 4px; border-radius: 999px; background: #0c0c0c; box-shadow: inset 0 0 0 1px #242424; }
+.lp-sw-cap { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 999px; background: #2c2c2c; transition: transform .5s var(--ios); }
+.lp-stage[data-view="web"] .lp-sw-cap { transform: translateX(100%); }
+.lp-sw button { position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: #fff; opacity: .56; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .3s; }
+.lp-sw button svg { width: 16px; height: 16px; }
+.lp-sw button[aria-pressed="true"] { opacity: 1; }
+@media (hover: hover) { .lp-sw button[aria-pressed="false"]:hover { opacity: .8; } }
+
+/* the steps follow the run: the bar fills while its step is on */
+.lp-st-steps { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; max-width: 1000px; margin: 26px auto 0; padding: 0; list-style: none; }
+.lp-stp { position: relative; padding-top: 18px; }
+.lp-bar { position: absolute; left: 0; right: 0; top: 0; height: 2px; border-radius: 2px; background: #1f1f1f; overflow: hidden; }
+.lp-bar::after { content: ""; position: absolute; inset: 0; background: #e9e9e9; transform: scaleX(0); transform-origin: 0 50%; }
+.lp-stp.lp-on .lp-bar::after { animation: lp-fill 3600ms linear forwards; }
+.lp-stp.lp-done .lp-bar::after { transform: none; }
+@keyframes lp-fill { to { transform: none; } }
+.lp-stp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.lp-stp h3 { margin: 0; color: var(--text); font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.lp-stp p { margin: 0; color: #c8c8c8; font-size: 14px; line-height: 1.5; }
+/* resting steps stay readable: about #939393 and #787878 on black */
+.lp-stp h3, .lp-stp p { opacity: .6; transition: opacity .5s; }
+.lp-stp.lp-on h3, .lp-stp.lp-on p { opacity: 1; }
+.lp-stp-n { position: relative; display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1c1c1c; color: #8a8a8a; font-size: 11px; font-weight: 700; }
+.lp-stp-n::before { content: attr(data-n); position: absolute; inset: 0; display: grid; place-items: center; border-radius: inherit; background: var(--silver); color: #111; opacity: 0; transition: opacity .4s; }
+.lp-stp.lp-on .lp-stp-n::before, .lp-stp.lp-done .lp-stp-n::before { opacity: 1; }
+
+/* computers: the browser and the phone share one scene, scaled to fit (--fit, set by Stage) */
+@media (min-width: 900px) {
+  .lp-st-dev { --fit: 1; position: relative; height: calc(640px * var(--fit)); }
+  .lp-st-scene { position: absolute; top: 0; left: 50%; width: 1010px; height: 640px; margin-left: -505px; transform: scale(var(--fit)); transform-origin: 50% 0; }
+  .lp-st-web { position: absolute; top: 40px; left: 0; z-index: 1; width: 860px; transition: opacity .6s, transform .8s var(--ios); }
+  .lp-st-webphone { display: none; }
+  .lp-st-phone { position: absolute; top: 0; left: 705px; z-index: 2; transition: opacity .6s, transform .8s var(--ios); }
+  .lp-stage[data-view="app"] .lp-st-web { opacity: .42; transform: scale(.97); }
+  .lp-stage[data-view="web"] .lp-st-phone { opacity: .42; transform: scale(.95) translateY(12px); }
+  .lp-stage[data-view="web"] .lp-st-web { z-index: 3; }
+}
+/* the first paint, before Stage measures: close to the real fit, never wider */
+@media (min-width: 900px) and (max-width: 1120px) { .lp-st-dev { --fit: .88; } }
+@media (min-width: 900px) and (max-width: 1009px) { .lp-st-dev { --fit: .78; } }
+
+/* phones: one device at a time; the website shows in a phone's browser */
+@media (max-width: 899px) {
+  .lp-stage { margin-top: 56px; }
+  .lp-st-glow { top: 90px; height: 640px; }
+  .lp-sw { margin-bottom: 22px; }
+  .lp-sw button { padding: 0 16px; font-size: 13.5px; }
+  .lp-st-browser { display: none; }
+  .lp-st-phone .lp-pd, .lp-st-webphone .lp-pd { margin: 0 auto; }
+  .lp-stage[data-view="app"] .lp-st-web, .lp-stage[data-view="web"] .lp-st-phone { display: none; }
+  .lp-st-web, .lp-st-phone { animation: lp-swapin .6s var(--ios); }
+  .lp-st-steps { grid-template-columns: 1fr; gap: 18px; }
+}
+@keyframes lp-swapin { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+/* the narrowest phones: the 300px device would overflow a 280px column */
+@media (max-width: 359px) { .lp-st-phone .lp-pd, .lp-st-webphone .lp-pd { zoom: .9; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-sw-cap, .lp-sw button, .lp-st-web, .lp-st-phone, .lp-stp h3, .lp-stp p, .lp-stp-n::before { transition: none; }
+  .lp-st-web, .lp-st-phone, .lp-stp .lp-bar::after { animation: none; }
+}

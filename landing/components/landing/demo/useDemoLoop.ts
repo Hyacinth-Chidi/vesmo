@@ -62,6 +62,8 @@ export type DemoLoop = {
   cycle: number;
   /** True when the demo shows one still frame: reduced motion, or no IntersectionObserver. */
   still: boolean;
+  /** True while the run is going: on screen, with the tab visible. */
+  playing: boolean;
   /** Starts the run again from home. */
   restart: () => void;
 };
@@ -104,6 +106,6 @@ export function useDemoLoop(ref: RefObject<Element | null>): DemoLoop {
   }, [running, run]);
 
   const restart = useCallback(() => setRun((n) => n + 1), []);
-  if (still) return { at: STILL_AT, cycle: 0, still: true, restart };
-  return { at: clock.at, cycle: clock.cycle, still: false, restart };
+  if (still) return { at: STILL_AT, cycle: 0, still: true, playing: false, restart };
+  return { at: clock.at, cycle: clock.cycle, still: false, playing: running, restart };
 }

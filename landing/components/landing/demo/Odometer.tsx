@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import { usePrefersReducedMotion } from "./useDemoLoop";
 
 /** How long one digit's roll takes, plus a little, before it settles (CSS: .lp-odo-strip). */
 const ROLL_MS = 950;
@@ -19,11 +20,14 @@ function settle(strip: HTMLElement, digit: number) {
  * (drawn by CSS, so the page's text stays clean) and normally shows the middle
  * copy. A new value rolls each strip forward through a full turn onto the
  * third copy, staggered left to right, then settles back on the middle copy.
- * With `roll` off the digits jump. A space in `value` is a gap.
+ * With `roll` off, or when the visitor prefers reduced motion, the digits
+ * jump. A space in `value` is a gap.
  */
 export function Odometer({ value, roll = true, className }: { value: string; roll?: boolean; className?: string }) {
   const box = useRef<HTMLSpanElement>(null);
   const shown = useRef(value);
+  const reduced = usePrefersReducedMotion();
+  const rolls = roll && !reduced;
 
   useLayoutEffect(() => {
     if (shown.current === value) return;
@@ -33,7 +37,7 @@ export function Odometer({ value, roll = true, className }: { value: string; rol
     const timers: ReturnType<typeof setTimeout>[] = [];
     strips.forEach((strip, i) => {
       const d = Number(digits[i] ?? 0);
-      if (!roll) {
+      if (!rolls) {
         settle(strip, d);
         return;
       }
@@ -42,7 +46,7 @@ export function Odometer({ value, roll = true, className }: { value: string; rol
       timers.push(setTimeout(() => settle(strip, d), ROLL_MS + i * STAGGER_MS));
     });
     return () => timers.forEach(clearTimeout);
-  }, [value, roll]);
+  }, [value, rolls]);
 
   return (
     <span ref={box} className={className ? `lp-odo ${className}` : "lp-odo"} data-value={value}>

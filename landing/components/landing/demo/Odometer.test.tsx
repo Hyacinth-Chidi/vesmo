@@ -1,5 +1,6 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubMatchMedia } from "@/test/env";
 import { Odometer } from "./Odometer";
 
 const transforms = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(".lp-odo-strip")].map((s) => s.style.transform);
@@ -26,6 +27,15 @@ describe("Odometer", () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
+    expect(transforms(container)).toEqual(["translateY(-13em)", "translateY(-14em)"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("with reduced motion it never rolls: the digits jump and no timer starts", () => {
+    stubMatchMedia({ "(prefers-reduced-motion: reduce)": true });
+    vi.useFakeTimers();
+    const { container, rerender } = render(<Odometer value="12" />);
+    rerender(<Odometer value="34" />);
     expect(transforms(container)).toEqual(["translateY(-13em)", "translateY(-14em)"]);
     expect(vi.getTimerCount()).toBe(0);
   });

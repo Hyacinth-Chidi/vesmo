@@ -79,8 +79,8 @@ describe("home", () => {
     const headings = screen.getAllByRole("heading").map((h) => h.textContent);
     const order = [
       "Virtual numbers for SMS verification",
-      "Get a virtual number for any app",
       "How to receive SMS online",
+      "Get a virtual number for any app",
       "Verify any app. Keep your own number.",
       "What people use Vesmo for",
       "Virtual numbers for popular apps",
@@ -95,8 +95,11 @@ describe("home", () => {
     expect(screen.getByRole("link", { name: "Get a virtual number" })).toHaveAttribute("href", "#buy");
     const hero = screen.getByRole("region", { name: "Virtual numbers for SMS verification" });
     expect(within(hero).getByText("No code, no charge. Refunds are automatic.")).toBeInTheDocument();
+    // The steps sit in the stage, under the demo.
+    const how = document.getElementById("how") as HTMLElement;
+    expect(within(how).getByRole("heading", { level: 2 })).toHaveTextContent("How to receive SMS online");
     for (const step of ["Choose the app and a country", "Use your virtual number", "Read the SMS code here"]) {
-      expect(screen.getByRole("heading", { name: step })).toBeInTheDocument();
+      expect(within(how).getByRole("heading", { level: 3, name: step })).toBeInTheDocument();
     }
     const main = screen.getByRole("main");
     expect(within(main).getByRole("link", { name: /WhatsApp virtual number/ })).toHaveAttribute("href", "/virtual-number/whatsapp/");
