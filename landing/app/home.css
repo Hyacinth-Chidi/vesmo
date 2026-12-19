@@ -510,3 +510,43 @@
   .lp-use-list h3 { font-size: 16px; }
   .lp-use-list p { font-size: 14px; }
 }
+
+/* ---------- prices (#prices): each pack a stack of silver coins that drop in once ---------- */
+.lp-pr-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.lp-pr-cur { padding-bottom: 6px; color: var(--muted); font-size: 14.5px; }
+.lp-packs { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 24px; align-items: end; margin: 40px 0 0; padding: 0; list-style: none; }
+.lp-pack { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.lp-pack.lp-best::before { content: ""; position: absolute; left: 50%; bottom: 90px; width: 300px; height: 260px; margin-left: -150px; background: radial-gradient(closest-side, rgba(255, 255, 255, .11), rgba(255, 255, 255, 0)); pointer-events: none; }
+.lp-stk { position: relative; width: 112px; height: calc(var(--n) * 11px + 48px); margin-bottom: 26px; }
+.lp-stk i { position: absolute; left: 0; bottom: calc(var(--k) * 11px + 6px); width: 112px; height: 42px; border-radius: 50%; background: var(--silver); box-shadow: 0 5px 0 #a3a3a3, 0 6px 0 #6c6c6c, 0 16px 26px rgba(0, 0, 0, .75); opacity: 0; transform: translateY(-80px); }
+.lp-stk i:last-of-type::after { content: "V"; position: absolute; inset: 0; display: grid; place-items: center; color: #2b2b2b; font-family: "Archivo", sans-serif; font-stretch: 125%; font-weight: 800; font-size: 30px; transform: scaleY(.6); }
+.lp-seen .lp-stk i { animation: lp-coin-drop .75s var(--spring) forwards; animation-delay: calc(var(--pd, 0ms) + var(--k) * 65ms); }
+@keyframes lp-coin-drop { from { opacity: 0; transform: translateY(-80px); } 35% { opacity: 1; } to { opacity: 1; transform: none; } }
+.lp-badge { position: absolute; left: 50%; bottom: calc(100% + 16px); display: grid; place-items: center; height: 26px; padding: 0 12px; border-radius: 13px; background: #fff; color: #000; font-size: 12px; font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+.lp-pv { font-size: 34px; line-height: 1; }
+.lp-pl { margin-top: 7px; color: var(--muted); font-size: 13px; }
+.lp-pp { margin-top: 16px; font-size: 19px; }
+.lp-pa { margin-top: 6px; color: #9d9d9d; font-size: 13.5px; }
+/* loading: quiet stacks and bars that breathe */
+.lp-sk { animation: lp-breathe 1.4s ease-in-out infinite; }
+.lp-sk .lp-stk i { opacity: 1; transform: none; background: #161616; box-shadow: 0 5px 0 #101010; animation: none; }
+.lp-sk .lp-stk i:last-of-type::after { content: none; }
+.lp-skl { width: 64px; height: 12px; margin-top: 10px; border-radius: 6px; background: #161616; }
+.lp-skl-v { width: 88px; height: 26px; border-radius: 8px; }
+@keyframes lp-breathe { 50% { opacity: .5; } }
+.lp-pr-foot { display: flex; align-items: center; gap: 24px; margin-top: 56px; }
+.lp-pr-foot p { max-width: 34em; margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+@media (max-width: 899px) {
+  .lp-pr-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .lp-packs { grid-template-columns: 1fr 1fr; gap: 44px 12px; margin-top: 56px; }
+  .lp-stk { width: 96px; }
+  .lp-stk i { width: 96px; height: 36px; }
+  .lp-pv { font-size: 27px; }
+  .lp-pp { font-size: 17px; }
+  .lp-pr-foot { flex-direction: column; align-items: stretch; gap: 16px; margin-top: 44px; }
+  .lp-pr-foot .pill { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-stk i { opacity: 1; transform: none; }
+  .lp-seen .lp-stk i, .lp-sk { animation: none; }
+}

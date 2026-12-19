@@ -1,18 +1,43 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SheetButton } from "@/components/SheetButton";
-import VCoin from "@/components/VCoin";
 import { digits, getPacks, type PackList } from "@/lib/api";
 import { countryFromTimeZone, currencyName, formatMinor, visitorTimeZone } from "@/lib/currency";
 
+/** How many coins a pack's stack has, by its rank from the smallest pack: 2, 4, 6, then 9 for every bigger one. */
+export function coinCount(rank: number): number {
+  return [2, 4, 6, 9][Math.min(rank, 3)];
+}
+
+const noSubscribe = () => () => {};
+const canObserve = () => typeof IntersectionObserver !== "undefined";
+
+/** A pack's stack of silver coins, seen at an angle; the top coin shows a V. */
+function Stack({ n, badge }: { n: number; badge?: string }) {
+  return (
+    <div className="lp-stk" style={{ "--n": n } as CSSProperties}>
+      {badge && <span className="lp-badge">{badge}</span>}
+      {Array.from({ length: n }, (_, k) => (
+        <i key={k} aria-hidden="true" style={{ "--k": k } as CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
 /**
  * "Top up once, spend on any app": the live packs in the visitor's currency
- * (from the browser's time zone; `timeZone` is for tests), each with how many
- * numbers of a popular app it buys. Quiet when the API is down.
+ * (from the browser's time zone; `timeZone` is for tests), each a stack of
+ * silver coins that grows with the pack, with how many numbers of a popular
+ * app it buys. The coins drop in once, the first time the section is on
+ * screen. Skeleton stacks while the packs load; quiet when the API is down.
  */
 export function PacksSection({ perApp, timeZone }: { perApp: { name: string; from: number } | null; timeZone?: string }) {
-  const [list, setList] = useState<PackList | null>(null);
+  /** undefined while loading, null when the API is down. */
+  const [list, setList] = useState<PackList | null | undefined>(undefined);
+  const section = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(false);
+  const observable = useSyncExternalStore(noSubscribe, canObserve, () => true);
 
   useEffect(() => {
     let live = true;
@@ -22,27 +47,63 @@ export function PacksSection({ perApp, timeZone }: { perApp: { name: string; fro
     };
   }, [timeZone]);
 
+  useEffect(() => {
+    const el = section.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        setInView(true);
+        io.disconnect();
+      },
+      { threshold: 0.2 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const seen = inView || !observable;
   const currency = list?.currency ?? null;
+  const packs = currency && list ? list.packs : [];
+  const rank = new Map([...packs].sort((a, b) => a.credits - b.credits).map((p, i) => [p.id, i]));
+
   return (
-    <section id="prices" className="sec hp" aria-labelledby="hp-title">
-      <div className="hp-head">
-        <h2 id="hp-title">Top up once, spend on any app</h2>
-        {currency && list && list.packs.length > 0 && <span className="hp-cur">Prices in {currencyName(currency.code)}</span>}
+    <section
+      ref={section}
+      id="prices"
+      className={seen ? "lp-prices lp-sec wrap lp-seen" : "lp-prices lp-sec wrap"}
+      aria-labelledby="lp-prices-title"
+      aria-busy={list === undefined}
+    >
+      <div className="lp-pr-head">
+        <h2 id="lp-prices-title" className="lp-h2">
+          Top up once, spend on any app
+        </h2>
+        {currency && packs.length > 0 && <span className="lp-pr-cur">Prices in {currencyName(currency.code)}</span>}
       </div>
-      {currency && list && list.packs.length > 0 && (
-        <ul className="hp-packs" aria-label="vCredit packs">
-          {list.packs.map((p) => {
+      {list === undefined && (
+        <ul className="lp-packs" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="lp-pack lp-sk">
+              <Stack n={coinCount(i)} />
+              <span className="lp-skl lp-skl-v" />
+              <span className="lp-skl" />
+            </li>
+          ))}
+        </ul>
+      )}
+      {currency && packs.length > 0 && (
+        <ul className="lp-packs" aria-label="vCredit packs">
+          {packs.map((p, i) => {
             const n = perApp && perApp.from > 0 ? Math.floor(p.credits / perApp.from) : 0;
             return (
-              <li key={p.id} className={p.badge ? "hp-pack on" : "hp-pack"}>
-                {p.badge && <span className="hp-badge">{p.badge}</span>}
-                <span className="hp-v">
-                  <VCoin size={20} />
-                  <span className="num">{digits(p.credits)}</span>
-                </span>
-                <span className="hp-price num">{formatMinor(p.price_minor, currency)}</span>
+              <li key={p.id} className={p.badge ? "lp-pack lp-best" : "lp-pack"} style={{ "--pd": `${i * 150}ms` } as CSSProperties}>
+                <Stack n={coinCount(rank.get(p.id) ?? 0)} badge={p.badge || undefined} />
+                <b className="lp-pv num">{digits(p.credits)}</b>
+                <span className="lp-pl">vCredits</span>
+                <span className="lp-pp num">{formatMinor(p.price_minor, currency)}</span>
                 {perApp && n > 0 && (
-                  <span className="hp-about">
+                  <span className="lp-pa">
                     About {digits(n)} {perApp.name} numbers
                   </span>
                 )}
@@ -51,7 +112,7 @@ export function PacksSection({ perApp, timeZone }: { perApp: { name: string; fro
           })}
         </ul>
       )}
-      <div className="hp-foot">
+      <div className="lp-pr-foot">
         <SheetButton sheet="create-account" next="/wallet/" className="pill">
           Create account to top up
         </SheetButton>

@@ -52,11 +52,11 @@ export default async function Home() {
         </section>
         <WhyVesmo totals={index.totals} />
         <UseCases />
-        {/* The sections below get their own wrap as they are redone (Tasks 8 and 9). */}
+        <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
+        {/* The sections below get their own wrap as they are redone (Task 9). */}
         <div className="wrap">
           <AppLinks apps={topApps(index.apps, APP_LINKS)} />
           <CountryLinks countries={topCountries} />
-          <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
           <TrustStrip />
           <AndroidApp />
           <Faq />

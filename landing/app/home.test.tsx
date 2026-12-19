@@ -101,9 +101,9 @@ describe("home", () => {
       "Get a virtual number for any app",
       "Verify any app. Keep your own number.",
       "What people use Vesmo for",
+      "Top up once, spend on any app",
       "Virtual numbers for popular apps",
       "Virtual phone numbers by country",
-      "Top up once, spend on any app",
       "Questions about virtual SMS",
       "Get your first virtual number",
     ];
