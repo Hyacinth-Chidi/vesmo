@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -32,6 +33,7 @@ import (
 	"vesmo/internal/orders"
 	"vesmo/internal/payments"
 	"vesmo/internal/playstore"
+	"vesmo/internal/ratelimit"
 	"vesmo/internal/secrets"
 )
 
@@ -39,6 +41,7 @@ const usage = `usage: vesmo <command>
 
   serve                         run the API server and background workers
   migrate                       apply database migrations
+  healthcheck                   ask the running server if it is up (exit 0 or 1)
   settings show                 print pricing settings
   settings set [flags]          change pricing settings (see: vesmo settings set -h)
   settings markup <service> <percent>|--clear
@@ -71,6 +74,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	}
 	if len(args) >= 2 && args[0] == "secrets" && args[1] == "keygen" {
 		return keygen(stdout)
+	}
+	if args[0] == "healthcheck" {
+		return healthcheck(ctx, getenv("HTTP_ADDR"))
 	}
 	cfg, err := config.LoadFrom(getenv)
 	if err != nil {
@@ -168,7 +174,8 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 	}
 	adm := &admin.Service{DB: pool, Secrets: sec, Now: time.Now}
 	handler := httpapi.New(httpapi.Deps{Catalog: store, Auth: asvc, Orders: osvc, Payments: psvc, DB: pool, Log: log,
-		Admin: adm, Secrets: sec, Mail: mailer})
+		Admin: adm, Secrets: sec, Mail: mailer, AdminHost: cfg.AdminHost})
+	handler = ratelimit.RealIP(cfg.TrustedProxies, handler)
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
@@ -219,6 +226,37 @@ func serve(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, log *slog
 	wg.Wait()
 	pusher.Wait()
 	return result
+}
+
+// healthcheck asks the server listening on addr (HTTP_ADDR) whether it is up.
+// The image has no shell or curl, so Docker's health check runs this.
+func healthcheck(ctx context.Context, addr string) error {
+	if addr == "" {
+		addr = config.DefaultHTTPAddr
+	}
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("healthcheck: HTTP_ADDR: %w", err)
+	}
+	if ip := net.ParseIP(host); host == "" || ip != nil && ip.IsUnspecified() {
+		host = "127.0.0.1"
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+net.JoinHostPort(host, port)+"/healthz", nil)
+	if err != nil {
+		return fmt.Errorf("healthcheck: %w", err)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("healthcheck: %w", err)
+	}
+	defer res.Body.Close()
+	var body struct{ OK bool }
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil || res.StatusCode != http.StatusOK || !body.OK {
+		return fmt.Errorf("healthcheck: unhealthy (status %d)", res.StatusCode)
+	}
+	return nil
 }
 
 func isNotSet(err error) bool { return errors.Is(err, secrets.ErrNotSet) }

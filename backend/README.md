@@ -21,6 +21,8 @@ stored encrypted in the database**, never an environment variable.
 | `JWT_SECRET` | — | required for `serve`, at least 32 bytes |
 | `SETTINGS_ENCRYPTION_KEY` | — | required for `serve` and `secrets`; base64 of 32 bytes (`vesmo secrets keygen`). Losing it makes stored secrets unreadable. |
 | `HTTP_ADDR` | `127.0.0.1:8080` | nginx proxies to this |
+| `TRUSTED_PROXIES` | none | networks (`10.0.0.0/8,…`) whose `X-Real-IP` is believed, besides this machine; for a proxy in a container |
+| `ADMIN_HOST` | any | the only host name that serves `/admin/` |
 | `FIVESIM_BASE_URL` | `https://5sim.net/v1` | |
 | `FIVESIM_RPS` | `20` | must be > 0; 5SIM bans at 100/s |
 | `KORAPAY_BASE_URL` | `https://api.korapay.com` | test vs live mode follows the key, not the URL |

@@ -8,8 +8,10 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -22,6 +24,12 @@ type Config struct {
 	JWTSecret             string
 	SettingsEncryptionKey string
 
+	// TrustedProxies are the networks whose X-Real-IP is believed, besides
+	// this machine itself: the reverse proxy's, when it runs in a container.
+	TrustedProxies []netip.Prefix
+	// AdminHost, when set, is the only host name that serves /admin/.
+	AdminHost string
+
 	CatalogRefresh    time.Duration
 	PollInterval      time.Duration
 	RecoverEvery      time.Duration
@@ -30,6 +38,9 @@ type Config struct {
 	LedgerCheckEvery  time.Duration
 	CurrencyRefresh   time.Duration
 }
+
+// DefaultHTTPAddr is where `serve` listens when HTTP_ADDR is not set.
+const DefaultHTTPAddr = "127.0.0.1:8080"
 
 const minJWTSecret = 32
 
@@ -41,11 +52,12 @@ func Load() (Config, error) { return LoadFrom(os.Getenv) }
 func LoadFrom(getenv func(string) string) (Config, error) {
 	c := Config{
 		DatabaseURL:           getenv("DATABASE_URL"),
-		HTTPAddr:              or(getenv("HTTP_ADDR"), "127.0.0.1:8080"),
+		HTTPAddr:              or(getenv("HTTP_ADDR"), DefaultHTTPAddr),
 		FiveSimBaseURL:        or(getenv("FIVESIM_BASE_URL"), "https://5sim.net/v1"),
 		KorapayBaseURL:        or(getenv("KORAPAY_BASE_URL"), "https://api.korapay.com"),
 		JWTSecret:             getenv("JWT_SECRET"),
 		SettingsEncryptionKey: getenv("SETTINGS_ENCRYPTION_KEY"),
+		AdminHost:             getenv("ADMIN_HOST"),
 	}
 	if c.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL is required")
@@ -55,6 +67,15 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("config: FIVESIM_RPS must be a positive number (rate limiting cannot be disabled)")
 	}
 	c.FiveSimRPS = rps
+	if list := getenv("TRUSTED_PROXIES"); list != "" {
+		for _, s := range strings.Split(list, ",") {
+			p, err := netip.ParsePrefix(strings.TrimSpace(s))
+			if err != nil {
+				return Config{}, fmt.Errorf("config: TRUSTED_PROXIES must be networks like 10.0.0.0/8, separated by commas: %w", err)
+			}
+			c.TrustedProxies = append(c.TrustedProxies, p)
+		}
+	}
 	for _, d := range []struct {
 		env, def string
 		dst      *time.Duration

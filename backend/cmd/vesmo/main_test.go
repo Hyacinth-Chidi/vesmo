@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -220,5 +222,37 @@ func TestCLIAdminCreate(t *testing.T) {
 	err := run(context.Background(), []string{"admin", "create", "--email", "p@x.io"}, func(k string) string { return env[k] }, strings.NewReader("7chars!\n"), &b)
 	if err == nil {
 		t.Fatal("weak password accepted")
+	}
+}
+
+func TestHealthcheck(t *testing.T) {
+	check := func(status int, body, addr string) error {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/healthz" {
+				status = 404
+			}
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, body)
+		}))
+		defer srv.Close()
+		_, port, _ := net.SplitHostPort(srv.Listener.Addr().String())
+		// No DATABASE_URL: the check asks the running server only.
+		env := map[string]string{"HTTP_ADDR": addr + ":" + port}
+		return run(context.Background(), []string{"healthcheck"}, func(k string) string { return env[k] }, strings.NewReader(""), io.Discard)
+	}
+	for _, addr := range []string{"127.0.0.1", "0.0.0.0", ""} {
+		if err := check(200, `{"ok":true}`, addr); err != nil {
+			t.Errorf("healthy on %q: %v", addr, err)
+		}
+	}
+	if check(500, `{"ok":true}`, "0.0.0.0") == nil {
+		t.Error("a 500 counted as healthy")
+	}
+	if check(200, `<html>login</html>`, "0.0.0.0") == nil {
+		t.Error("another program's page counted as healthy")
+	}
+	env := map[string]string{"HTTP_ADDR": "127.0.0.1:1"}
+	if run(context.Background(), []string{"healthcheck"}, func(k string) string { return env[k] }, strings.NewReader(""), io.Discard) == nil {
+		t.Error("nothing listening counted as healthy")
 	}
 }

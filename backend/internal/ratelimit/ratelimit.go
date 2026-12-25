@@ -4,6 +4,7 @@ package ratelimit
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -56,6 +57,33 @@ func (l *Limiter) Allow(key string) bool {
 	}
 	e.seen = now
 	return e.lim.AllowN(now, 1)
+}
+
+// RealIP takes the caller's address from X-Real-IP when the direct peer is in
+// one of the trusted networks (a reverse proxy running in a container), so
+// ClientIP sees the customer rather than the proxy. Everyone else's X-Real-IP
+// is ignored.
+func RealIP(trusted []netip.Prefix, next http.Handler) http.Handler {
+	if len(trusted) == 0 {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if peer, err := netip.ParseAddrPort(r.RemoteAddr); err == nil && contains(trusted, peer.Addr().Unmap()) {
+			if real, err := netip.ParseAddr(r.Header.Get("X-Real-IP")); err == nil {
+				r.RemoteAddr = netip.AddrPortFrom(real.Unmap(), peer.Port()).String()
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func contains(nets []netip.Prefix, a netip.Addr) bool {
+	for _, n := range nets {
+		if n.Contains(a) {
+			return true
+		}
+	}
+	return false
 }
 
 // ClientIP returns the caller's IP. X-Real-IP is trusted only when the direct

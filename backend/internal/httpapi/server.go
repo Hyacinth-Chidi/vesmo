@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -55,6 +56,9 @@ type Deps struct {
 	// Admin and Secrets power the admin API (/admin/v1); optional.
 	Admin   *admin.Service
 	Secrets *secrets.Store
+	// AdminHost, when set, is the only host name that answers /admin/; on any
+	// other name (the public API's) those routes don't exist.
+	AdminHost string
 	// AdminLimiter limits admin sign-in per IP; nil means 5 burst, one per 12 s.
 	AdminLimiter *ratelimit.Limiter
 
@@ -153,8 +157,21 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return w.ResponseWriter.Write(b)
 }
 
-// middleware adds panic recovery, the body limit and one access-log line per
-// request (method, path, status, duration — never bodies or headers).
+// onAdminHost reports whether the request may use the admin API.
+func (a *api) onAdminHost(r *http.Request) bool {
+	if a.AdminHost == "" {
+		return true
+	}
+	host := r.Host
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.EqualFold(host, a.AdminHost)
+}
+
+// middleware adds panic recovery, the security headers, the admin host check,
+// the body limit and one access-log line per request (method, path, status,
+// duration — never bodies or headers).
 func (a *api) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -172,6 +189,14 @@ func (a *api) middleware(next http.Handler) http.Handler {
 			a.Log.InfoContext(r.Context(), "http", "method", r.Method, "path", r.URL.Path,
 				"status", sw.status, "duration_ms", time.Since(start).Milliseconds())
 		}()
+		h := sw.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		if strings.HasPrefix(r.URL.Path, "/admin/") && !a.onAdminHost(r) {
+			writeError(sw, http.StatusNotFound, "not_found", "Not found.", nil)
+			return
+		}
 		r.Body = http.MaxBytesReader(sw, r.Body, bodyLimit(r))
 		next.ServeHTTP(sw, r)
 	})

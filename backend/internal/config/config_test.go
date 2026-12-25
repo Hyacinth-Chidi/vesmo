@@ -86,3 +86,32 @@ func TestKorapayBaseURL(t *testing.T) {
 		t.Fatalf("override = %q, %v", c.KorapayBaseURL, err)
 	}
 }
+
+func TestTrustedProxies(t *testing.T) {
+	m := valid()
+	c, err := LoadFrom(env(m))
+	if err != nil || len(c.TrustedProxies) != 0 {
+		t.Fatalf("default = %v, %v; want none", c.TrustedProxies, err)
+	}
+	m["TRUSTED_PROXIES"] = "10.0.0.0/8, 172.16.0.0/12"
+	c, err = LoadFrom(env(m))
+	if err != nil || len(c.TrustedProxies) != 2 || c.TrustedProxies[0].String() != "10.0.0.0/8" ||
+		c.TrustedProxies[1].String() != "172.16.0.0/12" {
+		t.Fatalf("got %v, %v", c.TrustedProxies, err)
+	}
+	for _, bad := range []string{"10.0.0.0", "everyone", "10.0.0.0/8,,"} {
+		m["TRUSTED_PROXIES"] = bad
+		if _, err := LoadFrom(env(m)); err == nil {
+			t.Fatalf("TRUSTED_PROXIES=%q accepted", bad)
+		}
+	}
+}
+
+func TestAdminHost(t *testing.T) {
+	m := valid()
+	m["ADMIN_HOST"] = "admin.vesmo.techfamz.com"
+	c, err := LoadFrom(env(m))
+	if err != nil || c.AdminHost != "admin.vesmo.techfamz.com" {
+		t.Fatalf("got %q, %v", c.AdminHost, err)
+	}
+}
