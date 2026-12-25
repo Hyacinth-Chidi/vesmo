@@ -1,0 +1,101 @@
+# The website's container: the built pages (out/) and, under /v1/, the API on
+# the same address, so the browser never makes a cross-origin call and the
+# sign-in cookie stays first-party. Payment webhooks and the admin API are not
+# reachable on this name.
+# nginx's image fills in ${API_UPSTREAM} when it starts, for example
+#   API_UPSTREAM=http://<the API app's name in Dokploy>:8420
+#
+# Content-Security-Policy, kept identical in every location that sets headers
+# (a location with its own add_header drops the server's):
+#   Google sign-in:  accounts.google.com/gsi/ (script, style, frame, connect)
+#   Korapay pop-up:  korablobstorage.blob.core.windows.net (script, font, icon),
+#                    api.korapay.com (the script starts the charge),
+#                    checkout.korapay.com and test-checkout.korapay.com (the payment frame)
+
+server {
+    listen 80;
+
+    root /usr/share/nginx/html;
+    index index.html;
+    error_page 404 /404.html; # with status 404, so search engines drop dead links
+
+    # Traefik (or the server's nginx, for now) handles HTTPS and the public
+    # port, so redirects must not mention this container's own http://…:80.
+    absolute_redirect off;
+    server_tokens off;
+    # Container logs are kept without a limit, and the privacy policy allows
+    # IP addresses in logs for 14 days at most.
+    access_log off;
+
+    gzip on;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_types text/css application/javascript image/svg+xml application/xml text/plain;
+
+    # The customer's address, as passed on by the proxy in front. Only private
+    # addresses are believed: this container has no public port.
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    set_real_ip_from 127.0.0.0/8;
+    real_ip_header X-Real-IP;
+
+    # Docker's own name server. Looking the API up while running, instead of
+    # once at the start, keeps the site up when the API is redeployed.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api ${API_UPSTREAM};
+
+    # The API sends its own copies of these; the site's values below win.
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header Referrer-Policy;
+
+    add_header X-Frame-Options DENY always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://korablobstorage.blob.core.windows.net; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https://korablobstorage.blob.core.windows.net; font-src 'self' https://korablobstorage.blob.core.windows.net; connect-src 'self' https://accounts.google.com/gsi/ https://api.korapay.com; frame-src https://accounts.google.com/gsi/ https://checkout.korapay.com https://test-checkout.korapay.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+
+    # Not on this name: Korapay and Google call the API's own address, and the admin has its own site.
+    location ^~ /v1/webhooks/ { return 404; }
+    location ^~ /admin/ { return 404; }
+
+    # Every customer route: sign-in, catalog, orders, wallet, support, account.
+    location ^~ /v1/ {
+        proxy_pass $api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 30s;
+        client_max_body_size 64k;
+        gzip off;
+    }
+
+    # Hashed build assets and fonts never change.
+    location /_next/static/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+    location /fonts/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        try_files $uri $uri/ $uri.html =404;
+    }
+
+    # Signed-in pages: never cached. Must come before the .html location (first matching regex wins).
+    location ~ ^/(numbers|wallet|support|account)/ {
+        try_files $uri $uri/ =404;
+        add_header Cache-Control "no-store" always;
+        add_header X-Frame-Options DENY always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://korablobstorage.blob.core.windows.net; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https://korablobstorage.blob.core.windows.net; font-src 'self' https://korablobstorage.blob.core.windows.net; connect-src 'self' https://accounts.google.com/gsi/ https://api.korapay.com; frame-src https://accounts.google.com/gsi/ https://checkout.korapay.com https://test-checkout.korapay.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    }
+
+    location ~* \.html$ {
+        add_header Cache-Control "public, max-age=300";
+        add_header X-Frame-Options DENY always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://korablobstorage.blob.core.windows.net; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https://korablobstorage.blob.core.windows.net; font-src 'self' https://korablobstorage.blob.core.windows.net; connect-src 'self' https://accounts.google.com/gsi/ https://api.korapay.com; frame-src https://accounts.google.com/gsi/ https://checkout.korapay.com https://test-checkout.korapay.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    }
+}

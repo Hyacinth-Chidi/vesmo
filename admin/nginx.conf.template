@@ -1,0 +1,82 @@
+# The admin panel's container: the built pages (out/) and, under /admin/v1/, the
+# API on the same address, so the browser never makes a cross-origin call.
+# nginx's image fills in ${API_UPSTREAM} when it starts, for example
+#   API_UPSTREAM=http://<the API app's name in Dokploy>:8420
+
+server {
+    listen 80;
+
+    root /usr/share/nginx/html;
+    index index.html;
+    error_page 404 /404.html; # with status 404, so search engines drop dead links
+
+    # Traefik (or the server's nginx, for now) handles HTTPS and the public
+    # port, so redirects must not mention this container's own http://…:80.
+    absolute_redirect off;
+    server_tokens off;
+    # Container logs are kept without a limit, and the privacy policy allows
+    # IP addresses in logs for 14 days at most.
+    access_log off;
+
+    gzip on;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_types text/css application/javascript image/svg+xml application/xml text/plain;
+
+    # The customer's address, as passed on by the proxy in front. Only private
+    # addresses are believed: this container has no public port.
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    set_real_ip_from 127.0.0.0/8;
+    real_ip_header X-Real-IP;
+
+    # Docker's own name server. Looking the API up while running, instead of
+    # once at the start, keeps the site up when the API is redeployed.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+    set $api ${API_UPSTREAM};
+
+    # The API sends its own copies of these; the site's values below win.
+    proxy_hide_header X-Frame-Options;
+    proxy_hide_header X-Content-Type-Options;
+    proxy_hide_header Referrer-Policy;
+
+    add_header X-Frame-Options DENY always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+
+    location /admin/v1/ {
+        proxy_pass $api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        # Logo uploads are up to 256 KB; legal pages up to 100 KB of text.
+        client_max_body_size 300k;
+        gzip off;
+    }
+
+    # Public app-logo tiles for order tables (same origin, so plain <img> works).
+    location /v1/logos/ {
+        limit_except GET { deny all; }
+        proxy_pass $api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    # Hashed build assets never change.
+    location /_next/static/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        try_files $uri $uri/ $uri.html =404;
+    }
+
+    location ~* \.html$ {
+        add_header Cache-Control "no-store";
+        add_header X-Frame-Options DENY always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+    }
+}
