@@ -1,5 +1,8 @@
 # Deploying Vesmo
 
+> Moving to Dokploy: see [`dokploy.md`](dokploy.md). This page is the setup
+> with the server's own nginx, used until the move is done.
+
 Every push gets checked by GitHub Actions
 ([`.github/workflows/ci-cd.yml`](../.github/workflows/ci-cd.yml)), but only
 the parts it changed. Every merge into `main` then deploys those parts to the

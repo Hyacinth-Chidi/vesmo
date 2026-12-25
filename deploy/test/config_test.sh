@@ -85,5 +85,17 @@ check scheduleRebuildsLandingDaily "has '$W' '- cron: \"23 4 * * *\"'"
 check scheduleRebuildsLandingDaily "grep -A2 'EVENT\" == schedule' '$W' | grep -qF 'backend=false\\nadmin=false\\nlanding=true\\ndeploy_tools=false'"
 check scheduleRebuildsLandingDaily "has '$W' '\"\$EVENT\" == push || \"\$EVENT\" == workflow_dispatch || \"\$EVENT\" == schedule'"
 
+# The Dokploy containers carry the same rules as the nginx sites (their
+# behaviour is checked by web-rules.mjs in the web_image job).
+policy() { grep -oE 'Content-Security-Policy "[^"]+"' "$1" | sort -u; }
+for part in admin landing; do
+  T="$REPO/$part/nginx.conf.template"
+  check containersKeepTheRules "[[ -n \"\$(policy '$T')\" && \"\$(policy '$T')\" == \"\$(policy '$D/nginx/vesmo-$part.conf')\" ]]"
+  check containersKeepTheRules "has '$T' 'set \$api \${API_UPSTREAM};'"
+  check containersKeepTheRules "has '$T' 'access_log off;'"
+done
+check oneDeployAtATime "has '$W' \"vars.DEPLOY_VIA != 'dokploy' &&\""
+check oneDeployAtATime "has '$W' \"vars.DEPLOY_VIA == 'dokploy' && vars.DOKPLOY_URL != ''\""
+
 echo "$passed passed, $failed failed"
 [[ $failed -eq 0 ]]

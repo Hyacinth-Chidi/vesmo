@@ -1,4 +1,7 @@
-# Checks every push and pull request; deploys main to the VPS.
+# Checks every push and pull request; deploys main.
+# Where to is the repository variable DEPLOY_VIA (Settings → Secrets and variables → Actions):
+#   not set   the server's own nginx setup, over SSH (job "deploy")
+#   dokploy   Dokploy, once DOKPLOY_URL is set too (job "dokploy", deploy/dokploy.md)
 # Design: docs/superpowers/specs/2026-12-11-ci-cd-design.md · Runbook: deploy/README.md
 name: CI/CD
 
@@ -122,6 +125,7 @@ jobs:
           if ! curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8420/healthz; then
             docker logs smoke; exit 1
           fi
+          docker exec smoke /vesmo healthcheck # what Docker and Dokploy ask
           docker rm -f smoke
       - name: Save the image for deploy
         if: needs.changes.outputs.deploying == 'true'
@@ -169,6 +173,41 @@ jobs:
           path: ${{ matrix.part }}/${{ matrix.part }}-site.tar.gz
           retention-days: 1
 
+  # The two sites' containers, as Dokploy builds them, checked against a stand-in API.
+  web_image:
+    needs: changes
+    if: needs.changes.outputs.web_parts != '[]'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.web_parts) }}
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.changes.outputs.sha }}
+      - name: Build the container
+        # The website's build downloads the catalogue; here, the sample one.
+        run: |
+          args=()
+          if [[ "$PART" == landing ]]; then
+            mkdir -p "$RUNNER_TEMP/api/v1/catalog"
+            cp landing/test/fixtures/catalog.json "$RUNNER_TEMP/api/v1/catalog/export"
+            python3 -m http.server 8299 --bind 127.0.0.1 --directory "$RUNNER_TEMP/api" &
+            curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:8299/v1/catalog/export
+            args=(--build-arg VESMO_API=http://127.0.0.1:8299)
+          fi
+          docker build "${args[@]}" -t "vesmo-$PART" "$PART"
+      - name: Check what it serves, passes on and refuses
+        run: |
+          docker run -d --name site --network host -e API_UPSTREAM=http://127.0.0.1:8291 "vesmo-$PART"
+          if ! curl --retry 20 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1/ ||
+             ! node deploy/test/web-rules.mjs "$PART" http://127.0.0.1 8291; then
+            docker logs site; exit 1
+          fi
+
   deploy_tools:
     needs: changes
     if: needs.changes.outputs.deploy_tools == 'true'
@@ -197,6 +236,7 @@ jobs:
     needs: [changes, backend, web]
     if: >-
       always() && needs.changes.result == 'success' && needs.changes.outputs.deploying == 'true' &&
+      vars.DEPLOY_VIA != 'dokploy' &&
       (needs.backend.result == 'success' || needs.web.result == 'success' || needs.web.result == 'failure')
     runs-on: ubuntu-24.04
     environment: production
@@ -231,3 +271,38 @@ jobs:
             [[ -f "$f" ]] || continue
             ssh -o BatchMode=yes "root@$HOST" "web $part $SHA" < "$f"
           done
+
+  # The same, once Vesmo runs on Dokploy: tells it which apps to build and
+  # start. Dokploy builds the latest main, so "version" above has no effect;
+  # to go back, use the app's Deployments tab in Dokploy.
+  dokploy:
+    needs: [changes, backend, web, web_image]
+    if: >-
+      always() && needs.changes.result == 'success' && needs.changes.outputs.deploying == 'true' &&
+      vars.DEPLOY_VIA == 'dokploy' && vars.DOKPLOY_URL != ''
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy the parts that passed
+        env:
+          URL: ${{ vars.DOKPLOY_URL }}
+          KEY: ${{ secrets.DOKPLOY_API_KEY }}
+          BACKEND_ID: ${{ vars.DOKPLOY_BACKEND_ID }}
+          ADMIN_ID: ${{ vars.DOKPLOY_ADMIN_ID }}
+          LANDING_ID: ${{ vars.DOKPLOY_LANDING_ID }}
+          BACKEND_OK: ${{ needs.backend.result == 'success' }}
+          WEB_OK: ${{ needs.web.result == 'success' && needs.web_image.result == 'success' }}
+          WEB_PARTS: ${{ needs.changes.outputs.web_parts }}
+        run: |
+          deploy() { # name, application ID
+            [[ -n "$2" ]] || { echo "::error::set the repository variable with the $1 app's ID"; exit 1; }
+            curl -fsS --retry 3 -o /dev/null -X POST "${URL%/}/api/application.deploy" \
+              -H "x-api-key: $KEY" -H 'Content-Type: application/json' -d "{\"applicationId\":\"$2\"}"
+            echo "$1: deploy started"
+          }
+          if [[ "$BACKEND_OK" == true ]]; then deploy backend "$BACKEND_ID"; fi
+          if [[ "$WEB_OK" == true && "$WEB_PARTS" == *admin* ]]; then deploy admin "$ADMIN_ID"; fi
+          if [[ "$WEB_OK" == true && "$WEB_PARTS" == *landing* ]]; then deploy landing "$LANDING_ID"; fi
