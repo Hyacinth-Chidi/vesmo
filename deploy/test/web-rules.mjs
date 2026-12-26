@@ -112,6 +112,15 @@ if (part === "landing") {
     assert.equal(reached(await ask("POST", "/v1/support/threads", { body: kb(60) })).size, 60 * 1024);
     assert.equal((await ask("POST", "/v1/support/threads", { body: kb(70) })).status, 413);
   });
+  check("the public price list is compressed, other API replies are not", async () => {
+    const gzip = { headers: { "Accept-Encoding": "gzip" } };
+    const list = await ask("GET", "/v1/catalog/export", gzip);
+    assert.equal(list.status, 200);
+    assert.equal(list.headers["content-encoding"], "gzip");
+    const orders = await ask("GET", "/v1/orders", gzip);
+    assert.equal(orders.status, 200);
+    assert.equal(orders.headers["content-encoding"], undefined);
+  });
 } else {
   check("logo uploads fit, larger requests are refused", async () => {
     assert.equal(reached(await ask("PUT", "/admin/v1/services/x/logo", { body: kb(256) })).size, 256 * 1024);

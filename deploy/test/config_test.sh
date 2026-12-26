@@ -29,7 +29,7 @@ check apiSiteProxiesAndHidesAdmin "grep -A2 'location /admin/v1/' '$A' | grep -q
 # One port for Vesmo on the server, the same everywhere. 8080 is Stalwart's.
 PORT=8420
 check onePortEverywhere "has '$C' 'HTTP_ADDR: 127.0.0.1:$PORT'"
-check onePortEverywhere "[[ \$(grep -rh 'proxy_pass' '$D/nginx' | wc -l) -eq 4 ]]"
+check onePortEverywhere "[[ \$(grep -rh 'proxy_pass' '$D/nginx' | wc -l) -eq 5 ]]"
 check onePortEverywhere "[[ -z \"\$(grep -rh 'proxy_pass' '$D/nginx' | grep -vF 'proxy_pass http://127.0.0.1:$PORT;')\" ]]"
 check onePortEverywhere "has '$D/vesmo-deploy' 'http://127.0.0.1:$PORT/healthz'"
 check onePortEverywhere "has '$REPO/.github/workflows/ci-cd.yml' 'HTTP_ADDR=127.0.0.1:$PORT'"
@@ -60,6 +60,7 @@ check landingProxiesAllCustomerRoutes "grep -A6 'location ^~ /v1/ {' '$L' | grep
 check landingProxiesAllCustomerRoutes "grep -A6 'location ^~ /v1/ {' '$L' | grep -qF 'client_max_body_size 64k;'"
 check landingProxiesAllCustomerRoutes "grep -A6 'location ^~ /v1/ {' '$L' | grep -qF 'proxy_read_timeout 30s;'"
 check landingProxiesAllCustomerRoutes "! grep -q 'limit_except' '$L'"
+check landingCompressesPriceList "grep -A9 'location = /v1/catalog/export {' '$L' | grep -qF 'gzip_types application/json;'"
 check landingHidesWebhooksAndAdmin "has '$L' 'location ^~ /v1/webhooks/ { return 404; }'"
 check landingHidesWebhooksAndAdmin "has '$L' 'location ^~ /admin/ { return 404; }'"
 check landingCspAllowsGoogle "allows script-src https://accounts.google.com/gsi/client"
