@@ -51,7 +51,7 @@ export default async function Home() {
         </section>
         <WhyVesmo totals={index.totals} />
         <UseCases />
-        <PacksSection perApp={whatsapp ? { name: whatsapp.name, from: whatsapp.from } : null} />
+        <PacksSection perApp={whatsapp ? { slug: whatsapp.apiSlug, name: whatsapp.name, from: whatsapp.from } : null} />
         <div id="apps" className="lp-links lp-sec wrap">
           <AppLinks apps={topApps(index.apps, APP_LINKS)} />
           <CountryLinks countries={topCountries} />

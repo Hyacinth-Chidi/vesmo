@@ -4,6 +4,7 @@ import { type CSSProperties, useEffect, useRef, useState, useSyncExternalStore }
 import { SheetButton } from "@/components/SheetButton";
 import { digits, getPacks, type PackList } from "@/lib/api";
 import { countryFromTimeZone, currencyName, formatMinor, visitorTimeZone } from "@/lib/currency";
+import { useLivePrices } from "@/lib/livePrices";
 
 /** How many coins a pack's stack has, by its rank from the smallest pack: 2, 4, 6, then 9 for every bigger one. */
 export function coinCount(rank: number): number {
@@ -32,7 +33,9 @@ function Stack({ n, badge }: { n: number; badge?: string }) {
  * app it buys. The coins drop in once, the first time the section is on
  * screen. Skeleton stacks while the packs load; quiet when the API is down.
  */
-export function PacksSection({ perApp, timeZone }: { perApp: { name: string; from: number } | null; timeZone?: string }) {
+/** `perApp`: the app the packs are counted in ("About 20 WhatsApp numbers"), with its API slug and the build's price. */
+export function PacksSection({ perApp, timeZone }: { perApp: { slug?: string; name: string; from: number } | null; timeZone?: string }) {
+  const live = useLivePrices(Boolean(perApp?.slug));
   /** undefined while loading, null when the API is down. */
   const [list, setList] = useState<PackList | null | undefined>(undefined);
   const section = useRef<HTMLElement>(null);
@@ -95,7 +98,8 @@ export function PacksSection({ perApp, timeZone }: { perApp: { name: string; fro
       {currency && packs.length > 0 && (
         <ul className="lp-packs" aria-label="vCredit packs">
           {packs.map((p, i) => {
-            const n = perApp && perApp.from > 0 ? Math.floor(p.credits / perApp.from) : 0;
+            const per = perApp ? ((perApp.slug ? live?.app(perApp.slug) : undefined) ?? perApp.from) : 0;
+            const n = per > 0 ? Math.floor(p.credits / per) : 0;
             return (
               <li key={p.id} className={p.badge ? "lp-pack lp-best" : "lp-pack"} style={{ "--pd": `${i * 150}ms` } as CSSProperties}>
                 <Stack n={coinCount(rank.get(p.id) ?? 0)} badge={p.badge || undefined} />

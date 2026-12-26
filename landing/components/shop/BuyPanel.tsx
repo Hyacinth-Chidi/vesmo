@@ -6,6 +6,7 @@ import CountryFlag from "@/components/CountryFlag";
 import { digits, getAllApps, getCountriesFor, getPacks, getServicesIn, searchServices, type ListedApp, type PackList, type Service } from "@/lib/api";
 import { countryFromTimeZone, creditEquivalent, visitorTimeZone } from "@/lib/currency";
 import type { AppRow, CountryRow } from "@/lib/catalog";
+import { useLivePrices } from "@/lib/livePrices";
 import { useBuy } from "./useBuy";
 
 type View =
@@ -38,7 +39,8 @@ function startView(open: PanelOpen | undefined, popular: AppRow[], countries: Co
 
 /**
  * Search an app or country, pick one, see live prices, buy. The popular apps
- * and countries come from the build, so the panel shows them before any request.
+ * and countries come from the build, so the panel shows them before any request,
+ * and their prices change to today's once the server answers.
  * `localPrices` (the homepage) adds what each price is worth in the visitor's money.
  */
 export function BuyPanel({ popular, countries, open, localPrices = false }: { popular: AppRow[]; countries: CountryRow[]; open?: PanelOpen; localPrices?: boolean }) {
@@ -54,6 +56,9 @@ export function BuyPanel({ popular, countries, open, localPrices = false }: { po
   const [allFailed, setAllFailed] = useState(false);
   const [packs, setPacks] = useState<PackList | null>(null);
   const eq = useMemo<Equivalent>(() => creditEquivalent(packs), [packs]);
+  const live = useLivePrices();
+  const appFrom = (slug: string, built: number) => live?.app(slug) ?? built;
+  const countryFrom = (slug: string, built: number) => live?.country(slug) ?? built;
   const { buy, busy } = useBuy((b) => setPrices((p) => ({ ...p, [`${b.service}/${b.country}`]: b.credits })));
 
   // The visitor's packs, for "≈ ₦15" under each price.
@@ -127,8 +132,8 @@ export function BuyPanel({ popular, countries, open, localPrices = false }: { po
   if (view.kind === "all-apps" || view.kind === "all-countries") {
     const appsView = view.kind === "all-apps";
     const items = appsView
-      ? (allApps ?? []).filter((a) => match(a.name)).map((a) => ({ key: a.slug, name: a.name, from: a.from, pick: (): View => ({ kind: "app", slug: a.slug, name: a.name }), mark: <AppLogo slug={a.slug} name={a.name} size={28} lazy /> }))
-      : [...countries].sort((a, b) => a.name.localeCompare(b.name)).filter((c) => match(c.name)).map((c) => ({ key: c.apiSlug, name: c.name, from: c.credits, pick: (): View => ({ kind: "country", slug: c.apiSlug, name: c.name, iso: c.iso }), mark: <CountryFlag iso={c.iso} /> }));
+      ? (allApps ?? []).filter((a) => match(a.name)).map((a) => ({ key: a.slug, name: a.name, from: appFrom(a.slug, a.from), pick: (): View => ({ kind: "app", slug: a.slug, name: a.name }), mark: <AppLogo slug={a.slug} name={a.name} size={28} lazy /> }))
+      : [...countries].sort((a, b) => a.name.localeCompare(b.name)).filter((c) => match(c.name)).map((c) => ({ key: c.apiSlug, name: c.name, from: countryFrom(c.apiSlug, c.credits), pick: (): View => ({ kind: "country", slug: c.apiSlug, name: c.name, iso: c.iso }), mark: <CountryFlag iso={c.iso} /> }));
     const loading = appsView && allApps === null && !allFailed;
     const total = appsView ? allApps?.length ?? null : countries.length;
     return (
@@ -229,7 +234,7 @@ export function BuyPanel({ popular, countries, open, localPrices = false }: { po
 
   const apps: { slug: string; name: string; from: number | null }[] = popular
     .filter((a) => match(a.name))
-    .map((a) => ({ slug: a.apiSlug, name: a.name, from: a.credits }));
+    .map((a) => ({ slug: a.apiSlug, name: a.name, from: appFrom(a.apiSlug, a.credits) }));
   for (const s of found) {
     if (!apps.some((a) => a.slug === s.slug)) apps.push({ slug: s.slug, name: s.name, from: s.from_credits });
   }
@@ -296,7 +301,7 @@ export function BuyPanel({ popular, countries, open, localPrices = false }: { po
                 <button type="button" className="bp-row" onClick={() => go({ kind: "country", slug: c.apiSlug, name: c.name, iso: c.iso })}>
                   <CountryFlag iso={c.iso} />
                   <span className="nm">{c.name}</span>
-                  <PriceTag credits={c.credits} from eq={eq} />
+                  <PriceTag credits={countryFrom(c.apiSlug, c.credits)} from eq={eq} />
                 </button>
               </li>
             ))}

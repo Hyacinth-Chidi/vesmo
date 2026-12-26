@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Home, { metadata } from "./page";
 import RootLayout from "./layout";
@@ -13,6 +13,9 @@ import { WhyVesmo } from "@/components/landing/WhyVesmo";
 import { HINT_SCRIPT, setAccessToken, setHint } from "@/lib/client";
 import { SessionProvider } from "@/lib/session";
 import { mockFetch } from "@/test/mockFetch";
+import fixture from "@/test/fixtures/catalog.json";
+import type { CatalogExport } from "@/lib/catalog";
+import { forgetLivePrices } from "@/lib/livePrices";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push, prefetch: vi.fn() }) }));
@@ -28,6 +31,7 @@ async function renderHome() {
 
 beforeEach(() => {
   push.mockReset();
+  forgetLivePrices();
   setAccessToken(null);
   localStorage.clear();
   sessionStorage.clear();
@@ -127,6 +131,22 @@ describe("home", () => {
     expect(apps.textContent).toMatch(/from V\u00a0\d/);
     const uk = screen.getByRole("link", { name: /United Kingdom number/ });
     expect(uk.textContent).toMatch(/from V\u00a0\d/);
+  });
+
+  it("the app and country lists and the packs' WhatsApp line switch to today's prices", async () => {
+    // WhatsApp in Nigeria dropped from 99 to 6 since the site was built.
+    const catalog = fixture as CatalogExport;
+    const today = { ...catalog, listings: catalog.listings.map((l) => (l.service === "whatsapp" && l.country === "nigeria" ? { ...l, credits: 6 } : l)) };
+    const m = mockFetch({ "GET /v1/packs": { body: packs }, "GET /v1/catalog/export": { body: today } });
+    await renderHome();
+    const main = screen.getByRole("main");
+    const wa = within(main).getByRole("link", { name: /WhatsApp virtual number/ });
+    await waitFor(() => expect(wa).toHaveTextContent("from V 6 in 4 countries"));
+    expect(within(main).getByRole("link", { name: /Nigeria number/ })).toHaveTextContent("from V 6");
+    expect(within(main).getByRole("link", { name: /United Kingdom number/ })).toHaveTextContent("from V 175");
+    // 500 credits at 6 each.
+    expect(await screen.findByText("About 83 WhatsApp numbers")).toBeInTheDocument();
+    expect(m.calls.filter((c) => c.path === "/v1/catalog/export")).toHaveLength(1);
   });
 
   it("the buy panel shows prices in the visitor's money, sharing one packs request with the prices section", async () => {

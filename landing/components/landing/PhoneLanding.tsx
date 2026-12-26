@@ -1,7 +1,8 @@
 import Link from "next/link";
 import AppLogo from "@/components/AppLogo";
 import CountryFlag from "@/components/CountryFlag";
-import { digits, vc } from "@/lib/api";
+import { LivePrice } from "@/components/LivePrice";
+import { digits } from "@/lib/api";
 import type { AppPage, CountryPage } from "@/lib/catalog";
 
 /** The row's arrow: it slides 3px right when the row is hovered. */
@@ -15,7 +16,7 @@ function Chevron() {
   );
 }
 
-/** "Virtual numbers for popular apps": links to each app's page, with live "from" prices as of the build. */
+/** "Virtual numbers for popular apps": links to each app's page, with "from" prices that update to today's. */
 export function AppLinks({ apps }: { apps: AppPage[] }) {
   return (
     <section className="lp-ln-sec" aria-labelledby="lp-apps-title">
@@ -30,7 +31,7 @@ export function AppLinks({ apps }: { apps: AppPage[] }) {
               <span className="lp-ln-nm">
                 {a.name} virtual number
                 <small>
-                  from {vc(a.from)} in {digits(a.countries.length)} {a.countries.length === 1 ? "country" : "countries"}
+                  from <LivePrice app={a.apiSlug} initial={a.from} /> in {digits(a.countries.length)} {a.countries.length === 1 ? "country" : "countries"}
                 </small>
               </span>
               <Chevron />
@@ -58,7 +59,9 @@ export function CountryLinks({ countries }: { countries: CountryPage[] }) {
               </span>
               <span className="lp-ln-nm">
                 {c.name} number
-                <small>from {vc(c.from)}</small>
+                <small>
+                  from <LivePrice country={c.apiSlug} initial={c.from} />
+                </small>
               </span>
               <Chevron />
             </Link>

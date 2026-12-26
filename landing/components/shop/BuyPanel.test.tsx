@@ -10,11 +10,13 @@ import { SessionProvider } from "@/lib/session";
 import { ToastHost } from "@/components/Toast";
 import SheetHost from "@/components/sheets/SheetHost";
 import { BuyPanel } from "@/components/shop/BuyPanel";
+import { forgetLivePrices } from "@/lib/livePrices";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: push, prefetch: vi.fn() }) }));
 
-const index = buildIndex(fixture as CatalogExport);
+const catalog = fixture as CatalogExport;
+const index = buildIndex(catalog);
 const popular: AppRow[] = index.apps.filter((a) => a.rank !== null)
   .map((a) => ({ apiSlug: a.apiSlug, slug: a.slug, name: a.name, rank: a.rank, credits: a.from, stock: a.stock }));
 const countries: CountryRow[] = index.countries
@@ -71,6 +73,7 @@ async function pickWhatsApp() {
 
 beforeEach(() => {
   push.mockReset();
+  forgetLivePrices();
   setAccessToken(null);
   localStorage.clear();
   sessionStorage.clear();
@@ -79,7 +82,7 @@ beforeEach(() => {
 });
 
 describe("BuyPanel", () => {
-  it("lists popular apps and countries from the build data before any request", () => {
+  it("lists popular apps and countries from the build data before the server answers", () => {
     const m = mockFetch({});
     renderShop();
     expect(screen.getByRole("button", { name: /WhatsApp/ })).toHaveTextContent("V 99");
@@ -87,7 +90,27 @@ describe("BuyPanel", () => {
     expect(screen.getByRole("button", { name: /United Kingdom/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View all apps" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "View all 5 countries" })).toBeInTheDocument();
-    expect(m.calls).toHaveLength(0);
+    expect(m.calls.filter((c) => c.path !== "/v1/catalog/export")).toHaveLength(0);
+  });
+
+  it("swaps the build's prices for today's from the server, in every list", async () => {
+    // WhatsApp in Nigeria dropped from 99 to 6 since the site was built.
+    const today = { ...catalog, listings: catalog.listings.map((l) => (l.service === "whatsapp" && l.country === "nigeria" ? { ...l, credits: 6 } : l)) };
+    mockFetch({
+      "GET /v1/catalog/export": { body: today },
+      "GET /apps.json": { body: { apps: [{ slug: "whatsapp", name: "WhatsApp", from: 99 }] } },
+    });
+    renderShop();
+    await waitFor(() => expect(screen.getByRole("button", { name: /WhatsApp/ })).toHaveTextContent("V 6"));
+    expect(screen.getByRole("button", { name: /Nigeria/ })).toHaveTextContent("V 6");
+    expect(screen.getByRole("button", { name: /Telegram/ })).toHaveTextContent("V 120");
+
+    await userEvent.click(screen.getByRole("button", { name: "View all 5 countries" }));
+    expect(screen.getByRole("button", { name: /Nigeria/ })).toHaveTextContent("V 6");
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "View all apps" }));
+    expect(await screen.findByRole("button", { name: /WhatsApp/ })).toHaveTextContent("V 6");
   });
 
   it("filters the lists as you type", async () => {

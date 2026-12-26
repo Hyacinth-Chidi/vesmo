@@ -1,4 +1,5 @@
 import AppLogo from "@/components/AppLogo";
+import { CheapestCountry, LivePrice } from "@/components/LivePrice";
 import { APP_CONTENT, type AppContent } from "@/content/apps";
 import { digits } from "@/lib/api";
 import type { AppPage, FrameBuild, SiteIndex } from "@/lib/catalog";
@@ -77,7 +78,14 @@ export function AppPageView({ page, index, build }: { page: AppPage; index: Site
         lead={content.intro}
         label={`${page.name} in numbers`}
         figures={[
-          { value: `V ${digits(page.from)}`, label: `cheapest, ${cheapest.name}` },
+          {
+            value: <LivePrice app={page.apiSlug} initial={page.from} />,
+            label: (
+              <>
+                cheapest, <CheapestCountry app={page.apiSlug} initial={cheapest.name} />
+              </>
+            ),
+          },
           { value: digits(n), label: n === 1 ? "country" : "countries" },
           { value: digits(page.stock), label: "numbers in stock" },
         ]}

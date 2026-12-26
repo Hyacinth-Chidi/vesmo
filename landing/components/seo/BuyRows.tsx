@@ -5,6 +5,7 @@ import AppLogo from "@/components/AppLogo";
 import CountryFlag from "@/components/CountryFlag";
 import { useBuy } from "@/components/shop/useBuy";
 import { digits } from "@/lib/api";
+import { useLivePrices } from "@/lib/livePrices";
 
 export type BuyRow = { key: string; service: string; country: string; name: string; credits: number } & (
   | { flag: string }
@@ -12,21 +13,23 @@ export type BuyRow = { key: string; service: string; country: string; name: stri
 );
 
 /**
- * Price rows with a Buy pill each, as of the last build. The server checks the
- * price when someone buys, so a stale price shows the new one instead of
- * charging it. Long lists show `limit` rows and a button for the rest.
+ * Price rows with a Buy pill each: the build's prices, then today's once the
+ * server answers. The server checks the price when someone buys, so a stale
+ * price shows the new one instead of charging it. Long lists show `limit` rows
+ * and a button for the rest.
  */
 export function BuyRows({ rows, limit, more }: { rows: BuyRow[]; limit?: number; more?: string }) {
   const [all, setAll] = useState(false);
   const [prices, setPrices] = useState<Record<string, number>>({});
   const { buy, busy } = useBuy((b) => setPrices((p) => ({ ...p, [`${b.service}/${b.country}`]: b.credits })));
+  const live = useLivePrices();
   const shown = all || !limit ? rows : rows.slice(0, limit);
 
   return (
     <>
       <ul className="bp-list vp-rows">
         {shown.map((r) => {
-          const credits = prices[`${r.service}/${r.country}`] ?? r.credits;
+          const credits = prices[`${r.service}/${r.country}`] ?? live?.listing(r.service, r.country) ?? r.credits;
           return (
             <li key={r.key} className="bp-row">
               {"flag" in r ? <CountryFlag iso={r.flag} /> : <AppLogo slug={r.logo} name={r.name} size={28} />}

@@ -5,14 +5,14 @@ import CountryFlag from "@/components/CountryFlag";
 import SiteFooter, { footerPopular } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { BuyPanel } from "@/components/shop/BuyPanel";
-import { vc } from "@/lib/api";
+import { LivePrice } from "@/components/LivePrice";
 import type { AppPage, CountryPage, FrameBuild } from "@/lib/catalog";
 import { faqLd } from "@/lib/seo";
 import { Breadcrumbs } from "./Breadcrumbs";
 import { JsonLd } from "./JsonLd";
 
 export type Faq = { q: string; a: string }[];
-export type Figure = { value: string; label: string };
+export type Figure = { value: ReactNode; label: ReactNode };
 
 /**
  * The frame of an app or country page: the landing header, the buy panel on
@@ -44,19 +44,19 @@ export function SeoPage(p: {
 }
 
 /** The page's headline, its lead sentences and three figures. */
-export function SeoHero({ logo, h1, lead, figures, label }: { logo: ReactNode; h1: string; lead: string[]; figures: Figure[]; label: string }) {
+export function SeoHero({ logo, h1, lead, figures, label }: { logo: ReactNode; h1: string; lead: ReactNode[]; figures: Figure[]; label: string }) {
   return (
     <header className="vp-hero">
       <div className="vp-logo">{logo}</div>
       <h1>{h1}</h1>
-      {lead.map((l) => (
-        <p key={l} className="vp-lead">
+      {lead.map((l, i) => (
+        <p key={i} className="vp-lead">
           {l}
         </p>
       ))}
       <ul className="hh-figs vp-figs" aria-label={label}>
-        {figures.map((f) => (
-          <li key={f.label}>
+        {figures.map((f, i) => (
+          <li key={i}>
             <b className="num">{f.value}</b>
             <span>{f.label}</span>
           </li>
@@ -97,7 +97,9 @@ export function AlsoPopular({ pages }: { pages: (AppPage | CountryPage)[] }) {
               {p.kind === "app" ? <AppLogo slug={p.apiSlug} name={p.name} size={30} /> : <CountryFlag iso={p.iso} size={26} />}
               <span className="nm">
                 {p.name} virtual number
-                <small>from {vc(p.from)}</small>
+                <small>
+                  from {p.kind === "app" ? <LivePrice app={p.apiSlug} initial={p.from} /> : <LivePrice country={p.apiSlug} initial={p.from} />}
+                </small>
               </span>
             </Link>
           </li>

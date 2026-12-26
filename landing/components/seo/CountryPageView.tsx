@@ -1,5 +1,6 @@
 import CountryFlag from "@/components/CountryFlag";
-import { digits, vc } from "@/lib/api";
+import { LivePrice } from "@/components/LivePrice";
+import { digits } from "@/lib/api";
 import type { CountryPage, FrameBuild, SiteIndex } from "@/lib/catalog";
 import { shortName } from "@/lib/seo";
 import { BuyRows } from "./BuyRows";
@@ -57,12 +58,15 @@ export function CountryPageView({ page, index, build }: { page: CountryPage; ind
         h1={`${short} virtual phone number`}
         lead={[
           `Get a ${short} virtual phone number (${page.prefix}) and receive SMS verification codes online.`,
-          `${short} numbers work with ${digits(n)} ${n === 1 ? "app" : "apps"} on Vesmo, from ${vc(page.from)}. Each number is for one sign-up, and if no code comes, your vCredits come back.`,
+          <>
+            {short} numbers work with {digits(n)} {n === 1 ? "app" : "apps"} on Vesmo, from <LivePrice country={page.apiSlug} initial={page.from} />. Each number is
+            for one sign-up, and if no code comes, your vCredits come back.
+          </>,
         ]}
         label={`${short} numbers in figures`}
         figures={[
           { value: page.prefix, label: "country code" },
-          { value: `V ${digits(page.from)}`, label: "cheapest" },
+          { value: <LivePrice country={page.apiSlug} initial={page.from} />, label: "cheapest" },
           { value: digits(page.stock), label: "numbers in stock" },
         ]}
       />
