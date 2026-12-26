@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, finishPendingSignOut, hasHint, logout, onSignedOut, refreshSession, setAccessToken, setHint, type Me, type SignedIn } from "@/lib/client";
+import { api, finishPendingSignOut, hasHint, logout, onSignedOut, refreshSession, setAccessToken, setHint, showSignedOut, type Me, type SignedIn } from "@/lib/client";
 
 export type SessionStatus = "loading" | "signedOut" | "signedIn";
 
@@ -45,7 +45,9 @@ export function SessionProvider({ children, eager = false }: { children: ReactNo
       } catch {
         // Offline or the server is down: show signed out, but keep the hint
         // so the next visit tries again.
-        if (live) setStatus("signedOut");
+        if (!live) return;
+        showSignedOut();
+        setStatus("signedOut");
       }
     })();
     return () => {

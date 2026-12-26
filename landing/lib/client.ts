@@ -27,6 +27,14 @@ export const HINT_SCRIPT =
   'try{if(localStorage.getItem("vesmo.signedIn")==="1")document.documentElement.dataset.session="1"}catch(e){}';
 
 const HINT_KEY = "vesmo.signedIn";
+/**
+ * Shows the signed-out parts of a page again, which the head script hid, and
+ * keeps the hint: the visitor may still be signed in, but not right now.
+ */
+export function showSignedOut(): void {
+  delete document.documentElement.dataset.session;
+}
+
 /** Set when signing out couldn't reach the server, so the next visit ends the cookie there. */
 const SIGN_OUT_KEY = "vesmo.signOutPending";
 let accessToken: string | null = null;

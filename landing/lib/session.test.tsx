@@ -40,6 +40,16 @@ describe("SessionProvider", () => {
     expect(hasHint()).toBe(false);
   });
 
+  it("a server error shows the signed-out page instead of hiding it, and tries again next visit", async () => {
+    setHint(true);
+    mockFetch({ "POST /v1/auth/refresh": { status: 500, body: { error: { code: "internal", message: "Something went wrong." } } } });
+    render(<SessionProvider><Probe /></SessionProvider>);
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("signedOut"));
+    // globals.css hides .signed-out-only while this is set: with nothing signed in, that's a blank page.
+    expect(document.documentElement.dataset.session).toBeUndefined();
+    expect(hasHint()).toBe(true);
+  });
+
   it("an eager provider refreshes without a hint and loads /v1/me", async () => {
     const m = mockFetch({
       "POST /v1/auth/refresh": { body: { access_token: "t1", access_expires_at: "2026-12-16T12:00:00Z" } },

@@ -113,6 +113,10 @@ function check(c: unknown): CatalogExport {
   if (!v || !Array.isArray(v.services) || !Array.isArray(v.countries) || !Array.isArray(v.listings)) {
     throw new Error("catalog: the export is missing services, countries or listings");
   }
+  if (v.listings.length === 0) {
+    // Every app and country page comes from this list, so there is no site to build.
+    throw new Error("catalog: the price list is empty. Set the Credit value on the admin's Pricing page, then build the website again");
+  }
   return v as CatalogExport;
 }
 

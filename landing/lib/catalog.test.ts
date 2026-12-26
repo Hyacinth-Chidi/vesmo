@@ -92,6 +92,12 @@ describe("loadCatalog", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ services: [] }), { status: 200 })));
     await expect(loadCatalog()).rejects.toThrow(/catalog: /);
   });
+
+  it("says what to do when nothing is for sale yet", async () => {
+    vi.stubEnv("VESMO_CATALOG_FILE", "");
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ services: [], countries: [], listings: [] }), { status: 200 })));
+    await expect(loadCatalog()).rejects.toThrow(/price list is empty.*Credit value/);
+  });
 });
 
 describe("topApps", () => {
