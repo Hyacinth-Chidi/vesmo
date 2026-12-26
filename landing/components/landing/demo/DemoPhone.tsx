@@ -4,20 +4,22 @@ import { Odometer } from "./Odometer";
 import { ChipV, Coin, Countdown, CountdownAtRest, DemoFlag, DemoIcon, DemoToast } from "./parts";
 import { deviceClass, phaseAt, reached } from "./timeline";
 
+// Sample prices in vCredits, from the live catalog on 26 Dec 2026 ($0.05 a
+// vCredit, 20% markup). The demo is a picture, so they don't change with it.
 const POPULAR: readonly (readonly [DemoApp, string, number])[] = [
-  ["whatsapp", "38 countries", 99],
-  ["tiktok", "33 countries", 72],
-  ["telegram", "41 countries", 114],
-  ["google", "52 countries", 86],
+  ["whatsapp", "10 countries", 6],
+  ["tiktok", "10 countries", 2],
+  ["telegram", "8 countries", 6],
+  ["google", "32 countries", 3],
 ];
 
-/** WhatsApp's countries in the demo, cheapest first (sample prices in vCredits). */
+/** WhatsApp's countries in the demo, cheapest first. The United Kingdom is the row the demo buys. */
 export const DEMO_COUNTRIES: readonly (readonly [string, string, number])[] = [
-  ["id", "Indonesia", 64],
-  ["gb", "United Kingdom", 99],
-  ["ph", "Philippines", 104],
-  ["us", "United States", 120],
-  ["ca", "Canada", 131],
+  ["id", "Indonesia", 6],
+  ["gb", "United Kingdom", 23],
+  ["pt", "Portugal", 36],
+  ["us", "United States", 44],
+  ["mx", "Mexico", 48],
 ];
 
 function AppTop() {

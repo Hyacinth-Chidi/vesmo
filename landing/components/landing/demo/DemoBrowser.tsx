@@ -8,12 +8,13 @@ import { Odometer } from "./Odometer";
 import { ChipV, Coin, Countdown, CountdownAtRest, DemoFlag, DemoIcon, DemoToast } from "./parts";
 import { type Cursor, cursorAt, deviceClass, phaseAt, reached } from "./timeline";
 
+/** Sample "from" prices, like DemoPhone's. */
 const APPS: readonly (readonly [DemoApp, number])[] = [
-  ["whatsapp", 99],
-  ["telegram", 114],
-  ["tiktok", 72],
-  ["google", 86],
-  ["instagram", 64],
+  ["whatsapp", 6],
+  ["telegram", 6],
+  ["tiktok", 2],
+  ["google", 3],
+  ["instagram", 2],
 ];
 
 /** Where the cursor points for each stop: an element, and how far across and down it. */

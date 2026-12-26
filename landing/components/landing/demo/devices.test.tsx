@@ -12,7 +12,7 @@ const digits = (root: Element) => root.querySelector(".lp-code-digits .lp-odo")?
 describe("DemoPhone", () => {
   it("draws the app: home, WhatsApp's countries, the number sheet and the code toast", () => {
     render(<DemoPhone at={0} />);
-    for (const text of ["Who needs to text you?", "Pick a country. Cheapest first.", "Buy for V 99", "+44 7700 900412", "Waiting for the code"]) {
+    for (const text of ["Who needs to text you?", "Pick a country. Cheapest first.", "Buy for V 23", "+44 7700 900412", "Waiting for the code"]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
     expect(screen.getByText(/^Your code is/)).toHaveTextContent("Your code is 482 913");
@@ -77,7 +77,7 @@ describe("DemoPhone", () => {
 describe("DemoBrowser", () => {
   it("draws the website: the buy panel, your numbers with the card, and earlier numbers", () => {
     render(<DemoBrowser at={0} />);
-    for (const text of ["vesmo.techfamz.com", "Buy a number", "Your numbers", "No active number", "Earlier numbers", "Buy for V 99"]) {
+    for (const text of ["vesmo.techfamz.com", "Buy a number", "Your numbers", "No active number", "Earlier numbers", "Buy for V 23"]) {
       expect(screen.getByText(text)).toBeInTheDocument();
     }
   });
