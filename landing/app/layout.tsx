@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   title: "Vesmo: a number for every app that needs to text you",
   description: "Get SMS verification codes for WhatsApp, Telegram and 1,600 more apps. Pay in your own currency; if no code comes, your vCredits come back.",
   metadataBase: new URL("https://vesmo.techfamz.com"),
+  // Google Search Console's proof that the site is ours.
+  verification: { google: "4FYKO26HyOrmUSDInaXUqfoLgq_jR5fVgnyfGQZSHhY" },
 };
 
 export const viewport: Viewport = { themeColor: "#000000", colorScheme: "dark" };

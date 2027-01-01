@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Home, { metadata } from "./page";
-import RootLayout from "./layout";
+import RootLayout, { metadata as siteMetadata } from "./layout";
 import PlayButton from "@/components/PlayButton";
 import { SiteHeader } from "@/components/SiteHeader";
 import SiteNav from "@/components/SiteNav";
@@ -379,6 +379,10 @@ describe("home", () => {
     expect(screen.getByText(/sometimes block/)).toBeInTheDocument();
     expect(screen.queryByText(/as naira/)).toBeNull();
     expect(screen.queryByText(/usually within a minute/)).toBeNull();
+  });
+
+  it("every page carries the Google Search Console verification tag", () => {
+    expect(siteMetadata.verification?.google).toBe("4FYKO26HyOrmUSDInaXUqfoLgq_jR5fVgnyfGQZSHhY");
   });
 
   it("metadata: title, description, canonical /", () => {
